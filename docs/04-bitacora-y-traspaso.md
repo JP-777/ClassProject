@@ -92,9 +92,9 @@ La más reciente arriba.
 
 ### 2026-11-26 · Cat (8)
 
-- Hecho: con lo que reportaron JP y Kit (K-004), reescrito C-E001: ahora prueba que Kit escriba en el repo en modo Codex. Kit Bridge postergado.
-- Decidido: niveles de escritura de Kit actualizados (ver registro).
-- Pendiente: JP abre un chat de Kit en modo Codex y dice "encargo nuevo"; Cat revisa los commits de la prueba.
+- Hecho: Cat malinterpretó lo del modo Codex y reescribió C-E001; JP lo corrigió: Kit trabaja siempre en chat normal para no depender de la cuota de Codex. C-E001 vuelve a ser la prueba del Kit Bridge.
+- Decidido: Kit siempre en chat normal (ver registro).
+- Pendiente: Kit ejecuta C-E001 (necesita el token de grano fino de JP, solo para el secreto del Site); Cat revisa los commits de la prueba.
 
 ### 2026-11-26 · Cat (7)
 
