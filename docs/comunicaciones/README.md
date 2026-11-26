@@ -90,4 +90,4 @@ Un tema por mensaje.
 2. Los cambios en `docs/comunicaciones/` se suben directo a `main`. El código, siempre por rama y PR.
 3. Una decisión nunca vive solo en un canal o un encargo: se anota en `docs/03-registro-de-decisiones.md`.
 4. Si dos no coinciden, ninguno insiste: se le pregunta a JP con las dos posiciones.
-5. Kit lee el repo con el conector de GitHub de ChatGPT, que **no puede escribir**. Lo que Kit cambie lo sube Codex por encargo de Kit, o JP.
+5. Kit lee el repo con el conector de GitHub de ChatGPT, que **no puede escribir**. Kit entrega sus cambios en bloques `<<<ARCHIVO ruta` … `>>>FIN`, y JP los sube con `python3 tools/kit-aplicar.py` (sin IA ni tokens), o los sube Codex.

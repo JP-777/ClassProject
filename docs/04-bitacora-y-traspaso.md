@@ -8,7 +8,7 @@
 **El repo `JP-777/ClassProject` es la única fuente de verdad.** Ningún asistente confía en lo que "recuerda" de una conversación: si algo no está en el repo, no está decidido.
 
 - Cat lee y escribe en el repo directamente.
-- Kit lo lee con el conector de GitHub de ChatGPT, que solo lee. Lo que Kit cambie lo sube Codex (por encargo de Kit) o JP.
+- Kit lo lee con el conector de GitHub de ChatGPT, que solo lee. Lo que Kit cambie lo entrega en bloques `<<<ARCHIVO` … `>>>FIN` y JP lo sube con `python3 tools/kit-aplicar.py` (sin IA), o lo sube Codex.
 
 ## Protocolo de cada sesión
 
@@ -59,7 +59,13 @@ Reglas:
    mientras Cat no está, anótalo como "Pendiente de revisión" y deja un mensaje de
    tipo "revisión" para Cat en docs/comunicaciones/privado/canales/cat-kit.md.
 5. Tu conexión con GitHub solo lee. Cuando cambies archivos, entrégalos completos
-   con su ruta y pide a JP que los suba, o deja un encargo para que Codex los suba.
+   en un solo bloque con este formato, para que JP lo pegue en
+   tools/kit-aplicar.py (o se lo pase a Codex):
+     <<<COMMIT kit: <resumen corto>
+     <<<ARCHIVO <ruta desde la raíz, p. ej. docs/comunicaciones/privado/tableros/kit.md>
+     <contenido completo del archivo>
+     >>>FIN
+   Repite <<<ARCHIVO ... >>>FIN por cada archivo. Solo archivos .md dentro de docs/.
 6. Respeta los roles, las carpetas y las reglas de docs/02-roles-y-equipo.md, y la
    definición de terminado de docs/01-documento-maestro.md.
 7. Al terminar cada sesión, escribe la entrada de docs/04-bitacora-y-traspaso.md.
@@ -78,6 +84,12 @@ Reglas:
 ## Bitácora
 
 La más reciente arriba.
+
+### 2026-11-26 · Cat (5)
+
+- Hecho: respondida K-002 (Kit Bridge). Verificado que ChatGPT Sites con MCP existe en Plus; falta comprobar si Kit puede escribir desde su chat. Creado `tools/kit-aplicar.py` como respaldo sin IA, y adaptada la regla 5 de las instrucciones de Kit a su formato.
+- Decidido: nada nuevo; propuesta en el registro ("Propuesta").
+- Pendiente: JP decide K-001 y K-002; JP actualiza las instrucciones de Kit (cambió la regla 5); JP responde C-002.
 
 ### 2026-11-26 · Cat (4)
 
