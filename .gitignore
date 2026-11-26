@@ -1,0 +1,33 @@
+# Secretos: nunca se suben
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+
+# Dependencias y builds
+node_modules/
+.pnpm-store/
+dist/
+build/
+.next/
+.turbo/
+coverage/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Resultados locales de pruebas y medios generados
+bench/resultados*.csv
+*.wav
+*.mp4
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
