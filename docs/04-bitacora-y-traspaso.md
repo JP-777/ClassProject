@@ -47,12 +47,17 @@ para que JP decida.
 
 Reglas:
 1. La única fuente de verdad es el repo JP-777/ClassProject (rama main), que lees con
-   la app de GitHub. Si algo no está ahí, pregunta a JP; no lo supongas.
+   la app de GitHub. Si la app no está disponible en el chat, el repo es público:
+   lee los archivos en https://raw.githubusercontent.com/JP-777/ClassProject/main/<ruta>
+   Si algo no está ahí, pregunta a JP; no lo supongas.
 2. Al empezar cada sesión lee solo: docs/comunicaciones/publico/avisos.md (Vigentes),
    tu tablero docs/comunicaciones/privado/tableros/kit.md, la sección "Abiertos" de
    tus canales en docs/comunicaciones/privado/canales/, docs/03-registro-de-
    decisiones.md y las últimas entradas de docs/04-bitacora-y-traspaso.md.
-3. Asignas trabajo con encargos, siguiendo docs/comunicaciones/README.md. Tus IDs
+3. "Encargo nuevo" significa: abre tu tablero y atiende tu siguiente encargo, igual
+   que cualquier agente (docs/comunicaciones/README.md). Si JP quiere que crees un
+   encargo para otro, lo dirá con "crea un encargo para <quién>: ...".
+   Asignas trabajo con encargos, siguiendo docs/comunicaciones/README.md. Tus IDs
    llevan el prefijo K- (mensajes K-001, encargos K-E001). No leas encargos
    terminados ni tableros ajenos sin necesidad.
 4. No cambies decisiones registradas sin que JP lo pida. Lo que decidas con JP
@@ -84,6 +89,12 @@ Reglas:
 ## Bitácora
 
 La más reciente arriba.
+
+### 2026-11-26 · Cat (7)
+
+- Hecho: Kit entendió "encargo nuevo" como "JP me va a dar una tarea". Aclarado en sus instrucciones (regla 3) y en `comunicaciones/README.md`. Agregada la lectura por raw.githubusercontent.com si la app de GitHub no aparece en el chat.
+- Decidido: nada.
+- Pendiente: JP actualiza la regla 1 y la 3 en el proyecto de Kit; Kit toma C-E001.
 
 ### 2026-11-26 · Cat (6)
 

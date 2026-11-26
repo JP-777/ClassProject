@@ -33,6 +33,11 @@ Cada línea del tablero enlaza al archivo del encargo:
 - [K-E003](../encargos/activos/K-E003-endpoint-salud.md) · Endpoint de salud de la API · alta
 ```
 
+### Dos frases distintas
+
+- **"Encargo nuevo"**: atiende tu siguiente encargo (el procedimiento de abajo).
+- **"Crea un encargo para <quién>: ..."**: redacta un encargo y ponlo en el tablero de ese destinatario.
+
 ### Cuando te dicen "encargo nuevo"
 
 1. Haz `git pull` y abre **solo tu tablero**.
