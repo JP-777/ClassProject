@@ -85,6 +85,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-26 · Cat (6)
+
+- Hecho: veredicto conjunto con Kit (K-003). Creado el encargo C-E001 (prueba de Kit Bridge) en el tablero de Kit.
+- Decidido: K-001 a la fase 1; K-002 con tres niveles y prueba de una sesión; herramientas por rol (ver registro).
+- Pendiente: JP conecta GitHub en ChatGPT, actualiza las instrucciones de Kit y crea el token de grano fino; Kit ejecuta C-E001; JP dice sus horas semanales (C-002).
+
 ### 2026-11-26 · Cat (5)
 
 - Hecho: respondida K-002 (Kit Bridge). Verificado que ChatGPT Sites con MCP existe en Plus; falta comprobar si Kit puede escribir desde su chat. Creado `tools/kit-aplicar.py` como respaldo sin IA, y adaptada la regla 5 de las instrucciones de Kit a su formato.

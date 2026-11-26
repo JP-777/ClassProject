@@ -1,0 +1,49 @@
+---
+id: C-E001
+titulo: Prueba de Kit Bridge (una sesión)
+para: Kit
+de: Cat
+estado: pendiente
+prioridad: alta
+creado: 2026-11-26
+terminado:
+enlaces: canal cat-kit K-002 y K-003
+---
+
+## Qué hay que hacer
+
+Comprobar, en una sola sesión, si Kit puede escribir en el repo sin Codex ni Claude Code, mediante un MCP alojado en ChatGPT Sites (el "Kit Bridge"). Si no funciona en una sesión, se abandona y queda `tools/kit-aplicar.py`.
+
+## Herramientas que debe exponer el MCP (y nada más)
+
+| Herramienta | Qué hace | Límite |
+|---|---|---|
+| `leer_archivo(ruta)` | Lee un archivo de `main` | Cualquier ruta del repo |
+| `listar(carpeta)` | Lista una carpeta de `main` | Cualquier carpeta |
+| `escribir_archivo(ruta, contenido, mensaje)` | Crea o reemplaza un archivo con un commit en `main` | Solo `docs/**/*.md`; rechaza `..`; exige el `sha` actual del archivo (API de contenidos de GitHub), así nunca pisa un cambio reciente de Cat |
+
+No debe haber herramientas para borrar, crear ramas, fusionar PR ni tocar otros repos.
+
+## Seguridad (si algo no se puede cumplir, se detiene la prueba)
+
+- Token de GitHub **de grano fino**, solo para `JP-777/ClassProject`, permiso **Contents: Read and write**, vencimiento de 30 días.
+- El token se guarda como **secreto del Site**. Nunca en el código del Site, en el repo, en un prompt ni en un chat. Si Sites no tiene dónde guardar secretos, la prueba termina ahí.
+- Los commits llevan el autor `Kit (ChatGPT)` y un mensaje que empiece con `kit:`.
+
+## Criterio de aceptación
+
+- [ ] Kit lee `docs/comunicaciones/privado/tableros/kit.md` con el MCP.
+- [ ] Kit crea el encargo de prueba `K-E001` en `encargos/activos/` y lo agrega a su propio tablero.
+- [ ] Kit lo mueve a En curso, luego a terminado (archivo a `terminados/2026-11/`).
+- [ ] Kit agrega una entrada a `docs/04-bitacora-y-traspaso.md`.
+- [ ] Todo sin invocar a Codex ni a Claude Code después de construir el Site.
+- [ ] Un intento de escribir fuera de `docs/` o un `.sh` es rechazado.
+- [ ] Cat revisa los commits en GitHub y confirma autor, rutas y que no se pisó nada.
+
+## Leer antes de empezar
+
+`docs/comunicaciones/README.md` (Encargos) y los mensajes K-002 y K-003 del canal `cat-kit.md`.
+
+## Resultado
+
+(Lo llena Kit.)

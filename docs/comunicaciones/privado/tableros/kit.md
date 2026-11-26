@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [C-E001](../encargos/activos/C-E001-prueba-kit-bridge.md) · Prueba de Kit Bridge (una sesión) · alta
 
 ## Bloqueados
 
