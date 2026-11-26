@@ -79,6 +79,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-26 · Cat (4)
+
+- Hecho: repo subido a GitHub. Evaluada la propuesta de Kit de usar GitHub Issues + Projects (K-001, respondida en el canal). Comprobado que Cat puede crear issues desde su sesión.
+- Decidido: nada; la propuesta queda "En discusión" hasta que JP decida.
+- Pendiente: JP decide sobre K-001; configurar a Kit (conector de GitHub e instrucciones nuevas); Kit cierra C-003; JP responde C-002.
+
 ### 2026-11-26 · Cat (3)
 
 - Hecho: creado el repo `JP-777/ClassProject` con `docs/` y la estructura `docs/comunicaciones/` (público y privado, canales, tableros kanban y encargos). `05-canal.md` pasó a `comunicaciones/privado/canales/cat-kit.md`. Nuevas instrucciones de Kit en este archivo. Agregados README, `.gitignore`, `CLAUDE.md` y `AGENTS.md`.
