@@ -94,7 +94,7 @@ La más reciente arriba.
 
 - Hecho: Kit reportó que su chat normal no puede leer el repo (raw, web y API fallan; la terminal no tiene DNS). Cat comprobó que el repo es público. Anotado en C-E001: el Bridge resolvería también la lectura.
 - Decidido: nada.
-- Pendiente: JP pega a Kit su tablero y C-E001; Kit ejecuta C-E001.
+- Pendiente: Kit ejecuta C-E001. Actualización: en un chat nuevo del proyecto, Kit sí pudo leer el repo.
 
 ### 2026-11-26 · Cat (8)
 
