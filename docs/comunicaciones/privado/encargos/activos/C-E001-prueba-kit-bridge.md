@@ -18,6 +18,8 @@ Comprobar, en una sola sesión, si Kit puede escribir en el repo sin Codex ni Cl
 
 Kit trabaja en un **chat normal** de ChatGPT, no en modo Codex ni Work, para seguir disponible cuando se acabe la cuota de Codex. Ese chat no puede escribir en GitHub. El Site se construye una vez (con cuota de Codex) y después debería funcionar sin ella: es lo que hay que comprobar.
 
+Además, el 2026-11-26 se comprobó que el chat normal de Kit **tampoco puede leer** el repo: falla con raw.githubusercontent.com, con la web y la API de GitHub, y la terminal no tiene DNS (el repo sí es público). El Bridge resolvería también la lectura con `leer_archivo` y `listar`.
+
 ## Herramientas que debe exponer el MCP (y nada más)
 
 | Herramienta | Qué hace | Límite |

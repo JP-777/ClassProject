@@ -90,6 +90,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-26 · Cat (9)
+
+- Hecho: Kit reportó que su chat normal no puede leer el repo (raw, web y API fallan; la terminal no tiene DNS). Cat comprobó que el repo es público. Anotado en C-E001: el Bridge resolvería también la lectura.
+- Decidido: nada.
+- Pendiente: JP pega a Kit su tablero y C-E001; Kit ejecuta C-E001.
+
 ### 2026-11-26 · Cat (8)
 
 - Hecho: Cat malinterpretó lo del modo Codex y reescribió C-E001; JP lo corrigió: Kit trabaja siempre en chat normal para no depender de la cuota de Codex. C-E001 vuelve a ser la prueba del Kit Bridge.
