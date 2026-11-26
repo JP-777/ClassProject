@@ -90,6 +90,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-26 · Cat (8)
+
+- Hecho: con lo que reportaron JP y Kit (K-004), reescrito C-E001: ahora prueba que Kit escriba en el repo en modo Codex. Kit Bridge postergado.
+- Decidido: niveles de escritura de Kit actualizados (ver registro).
+- Pendiente: JP abre un chat de Kit en modo Codex y dice "encargo nuevo"; Cat revisa los commits de la prueba.
+
 ### 2026-11-26 · Cat (7)
 
 - Hecho: Kit entendió "encargo nuevo" como "JP me va a dar una tarea". Aclarado en sus instrucciones (regla 3) y en `comunicaciones/README.md`. Agregada la lectura por raw.githubusercontent.com si la app de GitHub no aparece en el chat.
