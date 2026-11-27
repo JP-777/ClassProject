@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [C-E002](../encargos/activos/C-E002-prueba-kit-aplicar.md) · Prueba de escritura de Kit con kit-aplicar.py · alta
 
 ## Bloqueados
 

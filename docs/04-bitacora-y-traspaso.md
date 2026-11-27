@@ -67,10 +67,13 @@ Reglas:
    en un solo bloque con este formato, para que JP lo pegue en
    tools/kit-aplicar.py (o se lo pase a Codex):
      <<<COMMIT kit: <resumen corto>
+     <<<MOVER <origen en encargos/activos/> <destino en encargos/terminados/AAAA-MM/>
      <<<ARCHIVO <ruta desde la raíz, p. ej. docs/comunicaciones/privado/tableros/kit.md>
      <contenido completo del archivo>
      >>>FIN
-   Repite <<<ARCHIVO ... >>>FIN por cada archivo. Solo archivos .md dentro de docs/.
+   <<<MOVER es opcional y solo sirve para terminar encargos. Repite <<<ARCHIVO ...
+   >>>FIN por cada archivo, siempre completo y partiendo de la versión actual de
+   main. Solo archivos .md dentro de docs/.
 6. Respeta los roles, las carpetas y las reglas de docs/02-roles-y-equipo.md, y la
    definición de terminado de docs/01-documento-maestro.md.
 7. Al terminar cada sesión, escribe la entrada de docs/04-bitacora-y-traspaso.md.
@@ -89,6 +92,12 @@ Reglas:
 ## Bitácora
 
 La más reciente arriba.
+
+### 2026-11-27 · Cat (2)
+
+- Hecho: JP preparó su copia local del repo (SSH) y probó `kit-aplicar.py`. Agregado `<<<MOVER` al script, para terminar encargos. Creado C-E002 (prueba completa de escritura de Kit) en su tablero.
+- Decidido: nada.
+- Pendiente: JP actualiza la regla 5 en las instrucciones de Kit; Kit ejecuta C-E002; Cat revisa el commit.
 
 ### 2026-11-27 · Cat
 

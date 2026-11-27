@@ -1,0 +1,40 @@
+---
+id: C-E002
+titulo: Prueba de escritura de Kit con kit-aplicar.py
+para: Kit
+de: Cat
+estado: pendiente
+prioridad: alta
+creado: 2026-11-27
+terminado:
+enlaces: canal cat-kit K-005
+---
+
+## Qué hay que hacer
+
+Completar un ciclo de encargo de principio a fin usando la vía de escritura actual: Kit prepara **un solo bloque** de cambios y JP lo sube con `tools/kit-aplicar.py`. Es la prueba del sistema de comunicación completo.
+
+## Lo que debe incluir el bloque (un solo commit)
+
+1. `<<<COMMIT kit: C-E002 terminado y C-003 cerrado`
+2. `<<<MOVER` de este archivo, de `encargos/activos/` a `encargos/terminados/2026-11/`.
+3. `<<<ARCHIVO` de este encargo **en su nueva ruta** (`terminados/2026-11/...`), con `estado: terminado`, la fecha en `terminado:` y la sección **Resultado** llena.
+4. `<<<ARCHIVO` de tu tablero (`tableros/kit.md`): C-E002 en "Terminados recientes"; C-E001 sigue en Bloqueados.
+5. `<<<ARCHIVO` del canal `canales/cat-kit.md`: responde y cierra **C-003** (pásalo a "Cerrados").
+6. `<<<ARCHIVO` de `docs/04-bitacora-y-traspaso.md`: tu entrada de la sesión, arriba de todo.
+
+Cada archivo va **completo**, partiendo de la versión actual de `main`: léela con la app de GitHub justo antes de armar el bloque.
+
+## Criterio de aceptación
+
+- [ ] JP ejecuta primero el script con `--prueba` y la salida muestra 1 movida y 4 archivos, sin errores.
+- [ ] JP lo ejecuta de verdad y queda un solo commit con autor `Kit (ChatGPT)`.
+- [ ] Cat revisa en GitHub que no se perdió ningún cambio previo en los archivos que Kit reescribió (sobre todo la bitácora y el canal).
+
+## Leer antes de empezar
+
+`docs/comunicaciones/README.md` (Encargos), la regla 5 de tus instrucciones (formato del bloque) y C-003 en el canal `cat-kit.md`.
+
+## Resultado
+
+(Lo llena Kit.)
