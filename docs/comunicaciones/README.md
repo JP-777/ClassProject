@@ -89,6 +89,14 @@ Un tema por mensaje.
 - Mensajes nuevos arriba, en "Abiertos". Los cerrados pasan a "Cerrados" y se guardan los últimos 10.
 - Al empezar una sesión, lee solo la sección "Abiertos" de tus canales.
 
+## Varios chats del mismo asistente
+
+Puede haber varios chats de Kit (o de Cat) a la vez, cada uno con un tema: uno para un encargo, otro para una herramienta. No se ven entre sí; lo único que comparten es el repo.
+
+- Un chat por tema. Al cambiar de tema, chat nuevo.
+- Los archivos compartidos (bitácora, canal, tableros) los puede reescribir cualquiera de esos chats: **releer `main` justo antes de armar cada bloque**, no al principio de la conversación.
+- Los bloques se aplican de a uno. Si un bloque se armó antes de que se aplicara otro, el script lo detecta (líneas que "desaparecen") y hay que pedir que se rehaga.
+
 ## Reglas generales
 
 1. **Haz `git pull` antes de leer y push justo después de cambiar** un tablero, un encargo o un canal.
