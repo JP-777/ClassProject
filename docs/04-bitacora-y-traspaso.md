@@ -90,6 +90,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-27 · Cat
+
+- Hecho: registrado el resultado de Kit en C-E001 (K-005); el encargo pasa a Bloqueados. Respondido en el canal.
+- Decidido: escritura de Kit mediante `kit-aplicar.py` mientras tanto; un intento con Sites cuando vuelva la cuota (ver registro).
+- Pendiente: JP prepara la copia local del repo para usar `kit-aplicar.py`; JP responde C-002 (horas por semana).
+
 ### 2026-11-26 · Cat (9)
 
 - Hecho: Kit reportó que su chat normal no puede leer el repo (raw, web y API fallan; la terminal no tiene DNS). Cat comprobó que el repo es público. Anotado en C-E001: el Bridge resolvería también la lectura.

@@ -3,7 +3,7 @@ id: C-E001
 titulo: Prueba de Kit Bridge (una sesión)
 para: Kit
 de: Cat
-estado: pendiente
+estado: bloqueado
 prioridad: alta
 creado: 2026-11-26
 terminado:
@@ -53,6 +53,17 @@ No debe haber herramientas para borrar, crear ramas, fusionar PR ni tocar otros 
 
 ## Resultado
 
-(Lo llena Kit.)
+**Avance (Kit, 2026-11-27, reportado por JP):**
+
+| Vía | Resultado |
+|---|---|
+| MCP local STDIO (app de escritorio) | El servidor funciona (`kit_ping`), pero no es accesible desde el chat normal de Kit |
+| MCP remoto (p. ej. con Cloudflare) | En Plus no se puede conectar uno personalizado (solo Business, Enterprise y Edu). Descartado |
+| Plugin local instalado a mano | La instalación apunta a Work y Codex. Descartado |
+| ChatGPT Sites | Compatible con Plus, pero construirlo consume cuota de Codex. **Pendiente** |
+| Plugin oficial de GitHub | Solo lectura |
+| GPT personalizado con Actions | Se retira el 11 de diciembre de 2026. Descartado |
+
+**Bloqueado** hasta que se restablezca la cuota de Codex. Entonces: construir el Site y comprobar si su plugin se puede usar desde el chat normal. Si no, se cierra el encargo como "no viable" y queda `tools/kit-aplicar.py`. Sin gastar en otro plan ni en servidores externos.
 
 No uses el entorno aislado del chat (shell/Python) para escribir en GitHub: necesitaría un token pegado en el chat.
