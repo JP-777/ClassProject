@@ -18,7 +18,11 @@ Uso (en la raíz del repo):
     wl-paste | python3 tools/kit-aplicar.py # o desde el portapapeles (Wayland)
     xclip -o -sel clip | python3 tools/kit-aplicar.py   # (X11)
 
-Opciones: --prueba (muestra qué haría, sin escribir) · --sin-push
+Opciones: --prueba (muestra qué haría, sin escribir) · --sin-push · --forzar
+
+Protección: si un archivo reescrito pierde líneas que hoy existen en main (por
+ejemplo, porque Kit partió de una versión vieja o el texto llegó cortado), el
+script muestra cuáles y se detiene. Con --forzar se aplica igual.
 
 Por seguridad solo acepta archivos .md dentro de docs/ y no borra nada (mover no es borrar).
 """
@@ -48,7 +52,7 @@ def parsear(texto):
                 movidas.append(tuple(partes))
             elif linea.startswith("<<<ARCHIVO "):
                 actual, lineas = linea[len("<<<ARCHIVO "):].strip(), []
-        elif linea.strip() == ">>>FIN":
+        elif linea.rstrip() == ">>>FIN":  # solo al inicio de la línea: un ">>>FIN" con sangría es contenido
             archivos.append((actual, "\n".join(lineas).rstrip("\n") + "\n"))
             actual = None
         else:
@@ -78,6 +82,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--prueba", action="store_true", help="no escribe nada")
     ap.add_argument("--sin-push", action="store_true", help="hace commit pero no push")
+    ap.add_argument("--forzar", action="store_true", help="aplica aunque se pierdan líneas de main")
     args = ap.parse_args()
 
     if sys.stdin.isatty():
@@ -97,11 +102,31 @@ def main():
         if not (raiz / origen).exists():
             sys.exit(f"Error: no existe {origen}")
         print(f"  mueve: {origen} -> {destino}")
-    destinos = {d for _, d in movidas}
+    subprocess.run(["git", "-C", str(raiz), "fetch", "--quiet"], check=False)
+    origen_de = {d: o for o, d in movidas}
+    perdidas_total = 0
     for ruta, contenido in archivos:
-        estado = "modifica" if (raiz / ruta).exists() or ruta in destinos else "crea"
-        print(f"  {estado}: {ruta} ({len(contenido.splitlines())} líneas)")
+        actual = origen_de.get(ruta, ruta)
+        previo = subprocess.run(["git", "-C", str(raiz), "show", f"@{{u}}:{actual}"],
+                                capture_output=True, text=True)
+        if previo.returncode != 0:
+            print(f"  crea: {ruta} ({len(contenido.splitlines())} líneas)")
+            continue
+        nuevas = set(contenido.splitlines())
+        perdidas = [l for l in previo.stdout.splitlines() if l.strip() and l not in nuevas]
+        print(f"  modifica: {ruta} ({len(previo.stdout.splitlines())} -> {len(contenido.splitlines())} líneas"
+              + (f", {len(perdidas)} líneas de main desaparecen)" if perdidas else ")"))
+        for l in perdidas[:8]:
+            print(f"      - {l[:100]}")
+        if len(perdidas) > 8:
+            print(f"      ... y {len(perdidas) - 8} más")
+        perdidas_total += len(perdidas)
     print(f"  commit: {mensaje}")
+    if perdidas_total and not args.forzar:
+        print("\nATENCIÓN: se perderían líneas que hoy están en main. Si es a propósito (por ejemplo,")
+        print("mover un mensaje a Cerrados o editar una línea), revisa la lista y usa --forzar.")
+        print("Si no, pide a Kit que rehaga el bloque leyendo la versión actual de main.")
+        sys.exit(2)
     if args.prueba:
         print("Modo prueba: no se escribió nada.")
         return

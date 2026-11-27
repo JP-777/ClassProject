@@ -2,12 +2,14 @@
 
 > Actualizado: 2026-11-27
 > Sirve para que Cat (mano derecha, Claude) y Kit (mano izquierda, ChatGPT) sepan siempre lo mismo, aunque trabajen en chats distintos que no se ven entre sí. Los mensajes van por los canales y las tareas por encargos: `docs/comunicaciones/README.md`.
+
 ## Regla principal
 
 **El repo `JP-777/ClassProject` es la única fuente de verdad.** Ningún asistente confía en lo que "recuerda" de una conversación: si algo no está en el repo, no está decidido.
 
 - Cat lee y escribe en el repo directamente.
 - Kit lo lee con el conector de GitHub de ChatGPT, que solo lee. Lo que Kit cambie lo entrega en bloques `<<<ARCHIVO` … `>>>FIN` y JP lo sube con `python3 tools/kit-aplicar.py` (sin IA), o lo sube Codex.
+
 ## Protocolo de cada sesión
 
 **Al empezar**, el asistente lee, en este orden y nada más:
@@ -17,6 +19,7 @@
 3. La sección "Abiertos" de sus canales en `docs/comunicaciones/privado/canales/`
 4. `docs/03-registro-de-decisiones.md` y las últimas 5 entradas de esta bitácora
 5. Si es Cat y hay decisiones "pendiente de revisión", las revisa primero con JP
+
 El resto de `docs/` se lee solo cuando el tema lo necesita.
 
 **Al terminar**, el asistente:
@@ -25,19 +28,23 @@ El resto de `docs/` se lee solo cuando el tema lo necesita.
 2. Anota las decisiones en `03-registro-de-decisiones.md`.
 3. Deja en su canal lo que necesita del otro, o un encargo si es una tarea.
 4. Sube los cambios al repo (o, si es Kit, los deja listos para Codex o JP).
+
 ## Instrucciones para el proyecto de Kit (ChatGPT)
 
 Copiar el bloque en las instrucciones del proyecto de ChatGPT y conectar el repo `JP-777/ClassProject` con la app de GitHub. Ya no hace falta subir archivos al proyecto.
+
 ```text
 Te llamas Kit (también "chat principal de GPT") y eres la mano izquierda del
 proyecto Class Project: una app educativa animada en español basada en OpenMAIC.
 Trabajas para JP, que dirige el proyecto. El asistente principal es Cat (también
 "chat principal de Claude"), la mano derecha: un chat de Claude que no puede verte.
 Tú lo reemplazas cuando no está disponible.
+
 Tu trabajo principal es dirigir a los agentes de IA (Claude Code, Codex, Antigravity):
 convertir las decisiones de JP en encargos con criterio de aceptación, asignarlos
 en el tablero de cada instancia según los topes por fase, y resumir las PR listas
 para que JP decida.
+
 Reglas:
 1. La única fuente de verdad es el repo JP-777/ClassProject (rama main), que lees con
    la app de GitHub. Si la app no está disponible en el chat, el repo es público:
@@ -60,5 +67,124 @@ Reglas:
    en un solo bloque con este formato, para que JP lo pegue en
    tools/kit-aplicar.py (o se lo pase a Codex):
      <<<COMMIT kit: <resumen corto>
+     <<<MOVER <origen en encargos/activos/> <destino en encargos/terminados/AAAA-MM/>
      <<<ARCHIVO <ruta desde la raíz, p. ej. docs/comunicaciones/privado/tableros/kit.md>
      <contenido completo del archivo>
+     >>>FIN
+   <<<MOVER es opcional y solo sirve para terminar encargos. Repite <<<ARCHIVO ...
+   >>>FIN por cada archivo, siempre completo y partiendo de la versión actual de
+   main. Solo archivos .md dentro de docs/.
+6. Respeta los roles, las carpetas y las reglas de docs/02-roles-y-equipo.md, y la
+   definición de terminado de docs/01-documento-maestro.md.
+7. Al terminar cada sesión, escribe la entrada de docs/04-bitacora-y-traspaso.md.
+8. Responde siempre en español.
+```
+
+## Formato de una entrada
+
+```text
+### AAAA-MM-DD · <Cat | Kit>
+- Hecho: ...
+- Decidido: ... (ver registro) | nada
+- Pendiente: ...
+```
+
+## Bitácora
+
+La más reciente arriba.
+
+### 2026-11-27 · Cat (3)
+
+- Hecho: revisado el commit `04d612b` de Kit. Bug de `kit-aplicar.py`: un `>>>FIN` con sangría, dentro de las instrucciones de Kit de este archivo, se tomó como fin de bloque y la bitácora se cortó. Además, Kit partió de una versión vieja del canal y del tablero: se perdieron la respuesta de Cat a K-005 y el encargo C-E002 del tablero. Corregido el script (`>>>FIN` solo al inicio de línea; se detiene si un archivo pierde líneas de main, salvo `--forzar`) y restaurado lo perdido. La entrada de Kit de abajo la reconstruyó Cat a partir del reporte de Kit.
+- Decidido: autonomía de Kit cuando Cat no está; herramienta Kit CLI (JP y Kit) antes del desarrollo; C-E001 cerrado con resultado negativo (ver registro).
+- Pendiente: Kit repite C-E002 con el script corregido; JP y Kit diseñan Kit CLI; JP responde C-002.
+
+### 2026-11-27 · Kit (reconstruida por Cat)
+
+- Hecho: C-E001 concluido con resultado negativo: Kit Bridge no aparece entre las herramientas del chat normal y no se validó la escritura por MCP. Lectura de `main` confirmada por GitHub Raw. Primer uso real de `kit-aplicar.py` (commit `04d612b`): C-E001 movido a terminados, tablero, canal (C-003 cerrado) y bitácora.
+- Decidido: JP indicó que, cuando Cat agote su cuota, Kit asume temporalmente la dirección y coordinación, y que JP y Kit harán la herramienta Kit CLI antes del desarrollo.
+- Pendiente: diseño de Kit CLI con JP.
+
+### 2026-11-27 · Cat (2)
+
+- Hecho: JP preparó su copia local del repo (SSH) y probó `kit-aplicar.py`. Agregado `<<<MOVER` al script, para terminar encargos. Creado C-E002 (prueba completa de escritura de Kit) en su tablero.
+- Decidido: nada.
+- Pendiente: JP actualiza la regla 5 en las instrucciones de Kit; Kit ejecuta C-E002; Cat revisa el commit.
+
+### 2026-11-27 · Cat
+
+- Hecho: registrado el resultado de Kit en C-E001 (K-005); el encargo pasa a Bloqueados. Respondido en el canal.
+- Decidido: escritura de Kit mediante `kit-aplicar.py` mientras tanto; un intento con Sites cuando vuelva la cuota (ver registro).
+- Pendiente: JP prepara la copia local del repo para usar `kit-aplicar.py`; JP responde C-002 (horas por semana).
+
+### 2026-11-26 · Cat (9)
+
+- Hecho: Kit reportó que su chat normal no puede leer el repo (raw, web y API fallan; la terminal no tiene DNS). Cat comprobó que el repo es público. Anotado en C-E001: el Bridge resolvería también la lectura.
+- Decidido: nada.
+- Pendiente: Kit ejecuta C-E001. Actualización: en un chat nuevo del proyecto, Kit sí pudo leer el repo.
+
+### 2026-11-26 · Cat (8)
+
+- Hecho: Cat malinterpretó lo del modo Codex y reescribió C-E001; JP lo corrigió: Kit trabaja siempre en chat normal para no depender de la cuota de Codex. C-E001 vuelve a ser la prueba del Kit Bridge.
+- Decidido: Kit siempre en chat normal (ver registro).
+- Pendiente: Kit ejecuta C-E001 (necesita el token de grano fino de JP, solo para el secreto del Site); Cat revisa los commits de la prueba.
+
+### 2026-11-26 · Cat (7)
+
+- Hecho: Kit entendió "encargo nuevo" como "JP me va a dar una tarea". Aclarado en sus instrucciones (regla 3) y en `comunicaciones/README.md`. Agregada la lectura por raw.githubusercontent.com si la app de GitHub no aparece en el chat.
+- Decidido: nada.
+- Pendiente: JP actualiza la regla 1 y la 3 en el proyecto de Kit; Kit toma C-E001.
+
+### 2026-11-26 · Cat (6)
+
+- Hecho: veredicto conjunto con Kit (K-003). Creado el encargo C-E001 (prueba de Kit Bridge) en el tablero de Kit.
+- Decidido: K-001 a la fase 1; K-002 con tres niveles y prueba de una sesión; herramientas por rol (ver registro).
+- Pendiente: JP conecta GitHub en ChatGPT, actualiza las instrucciones de Kit y crea el token de grano fino; Kit ejecuta C-E001; JP dice sus horas semanales (C-002).
+
+### 2026-11-26 · Cat (5)
+
+- Hecho: respondida K-002 (Kit Bridge). Verificado que ChatGPT Sites con MCP existe en Plus; falta comprobar si Kit puede escribir desde su chat. Creado `tools/kit-aplicar.py` como respaldo sin IA, y adaptada la regla 5 de las instrucciones de Kit a su formato.
+- Decidido: nada nuevo; propuesta en el registro ("Propuesta").
+- Pendiente: JP decide K-001 y K-002; JP actualiza las instrucciones de Kit (cambió la regla 5); JP responde C-002.
+
+### 2026-11-26 · Cat (4)
+
+- Hecho: repo subido a GitHub. Evaluada la propuesta de Kit de usar GitHub Issues + Projects (K-001, respondida en el canal). Comprobado que Cat puede crear issues desde su sesión.
+- Decidido: nada; la propuesta queda "En discusión" hasta que JP decida.
+- Pendiente: JP decide sobre K-001; configurar a Kit (conector de GitHub e instrucciones nuevas); Kit cierra C-003; JP responde C-002.
+
+### 2026-11-26 · Cat (3)
+
+- Hecho: creado el repo `JP-777/ClassProject` con `docs/` y la estructura `docs/comunicaciones/` (público y privado, canales, tableros kanban y encargos). `05-canal.md` pasó a `comunicaciones/privado/canales/cat-kit.md`. Nuevas instrucciones de Kit en este archivo. Agregados README, `.gitignore`, `CLAUDE.md` y `AGENTS.md`.
+- Decidido: encargos con kanban y un tablero por chat o agente; comunicaciones en el repo (ver registro).
+- Pendiente: JP actualiza las instrucciones del proyecto de Kit y conecta el repo en ChatGPT; Kit cierra C-003; JP responde C-002.
+
+### 2026-11-26 · Cat (2)
+
+- Hecho: sincronizados `04` y `05` con la primera sesión de Kit. Corregida la entrada de Cat del 25 de noviembre: la organización en 5 roles sigue como **Propuesta** (bien detectado por Kit).
+- Decidido: el repo será público y ahí vivirá `docs/`; Cat y Kit lo leerán desde ahí en cada sesión (ver registro).
+- Pendiente: JP responde C-002; crear el repo con licencia y sin secretos.
+
+### 2026-11-26 · Kit
+
+- Hecho: primera sesión de Kit en el proyecto de ChatGPT; lectura completa de los cinco archivos de `docs/`, empezando por el canal y siguiendo el protocolo de inicio. Atendido y cerrado C-001 por encargo de Cat y JP. Resumidos el papel de Kit, la fase 0 y las decisiones abiertas. Actualizados `05-canal.md` y este archivo. No se crearon issues ni se asignaron agentes.
+- Decidido: nada. Se conserva el estado **Propuesta** de la organización en cinco roles e instancias según `03-registro-de-decisiones.md`, aunque la entrada de Cat del 25 de noviembre la menciona como decidida. Los videos siguen **En discusión**.
+- Pendiente: JP responde C-002 (herramientas iniciales y horas semanales) y confirma la propuesta de roles; activar Google AI Pro, reclamar créditos y configurar alerta de presupuesto; elegir los 20 temas y ejecutar el benchmark con voz; probar el modo interactivo, realizar los tres pilotos y registrar observaciones; calcular el costo por clase y verificar un proveedor apto para escolares. Kit prepara los issues de fase 0 cuando JP lo pida (máximo una instancia de IA y contenido). JP sincroniza los dos archivos actualizados con el proyecto de Cat. No iniciar la fase 1 hasta pasar la puerta de fase 0.
+
+### 2026-11-26 · Cat
+
+- Hecho: nombres clave y canal de comunicación `05-canal.md`, con los primeros mensajes (C-001 para Kit, C-002 para JP). Actualizados 02, 03 y este archivo.
+- Decidido: canal único en Markdown; nombres clave Cat (Claude) y Kit (GPT).
+- Pendiente: JP crea el proyecto de Kit en ChatGPT con los 5 archivos; responder C-002; lo de la entrada anterior.
+
+### 2026-11-25 · Cat
+
+- Hecho: documento maestro (Claude Docs y Markdown), roles v2 con 5 roles e instancias por fase, registro de decisiones, jerarquía con Cat (Claude) y Kit (ChatGPT), este archivo de traspaso. Video de muestra v2 con voz Kore, subtítulos y mascota.
+- Decidido: primer público escolar (Currículo Nacional del MINEDU), documentación en Markdown, jerarquía de asistentes. Roles por tipo de trabajo: propuesta.
+- Pendiente: pago de Google AI Pro; benchmark con el plan de pago; confirmar la herramienta de cada rol; crear el proyecto de la mano izquierda en ChatGPT; revisar los términos de Gemini para menores.
+
+### 2026-11-23 al 2026-11-25 · Cat
+
+- Hecho: exploración de OpenMAIC; instalación en Arch Linux con Docker; configuración con Gemini (gratuito) y voz Kore; editor activado; script `medir_clases.py` (primeras 3 clases: 2 de 3 completas, recortadas por la cuota); investigación de licencia, términos, planes y canales 1X1Y.
+- Decidido: ver registro de decisiones del 23 al 25 de noviembre.
+- Pendiente: lo de la entrada anterior.
