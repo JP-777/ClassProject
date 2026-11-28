@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-28 · Cat (3)
+
+- Hecho: equipo abierto correctamente por JP. Escrita la metodología de trabajo (`05`), con aviso C-006 a Kit.
+- Decidido: metodología de trabajo (ver registro).
+- Pendiente: primera sesión de trabajo (hoy); prepaga de Gemini; solo `ia-ag1` trabaja en la fase 0.
+
 ### 2026-11-28 · Cat (2)
 
 - Hecho: `abrir-equipo.sh` usa el perfil de Konsole "Profile 1" y prepara las carpetas de los agentes antes de abrir. Instancias renombradas: `plat-cl1`, `app-cx1`, `ia-ag1`, `cal-cl1`, con sus tableros. Aviso C-005 a Kit. JP instaló Antigravity CLI (`agy` 1.5.18).

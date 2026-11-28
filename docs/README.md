@@ -6,6 +6,7 @@
 | [`02-roles-y-equipo.md`](02-roles-y-equipo.md) | Roles, instancias por fase, jerarquía (JP, Cat, Kit) y reglas de trabajo | Cat, con aprobación de JP |
 | [`03-registro-de-decisiones.md`](03-registro-de-decisiones.md) | Cada decisión con fecha, motivo y estado | Cat y Kit |
 | [`04-bitacora-y-traspaso.md`](04-bitacora-y-traspaso.md) | Protocolo de sesión, instrucciones de Kit y bitácora | Cat y Kit |
+| [`05-metodologia-de-trabajo.md`](05-metodologia-de-trabajo.md) | Cómo es una sesión de trabajo y qué le dice JP a cada uno | Cat, con aprobación de JP |
 | [`comunicaciones/`](comunicaciones/README.md) | Avisos, canales, tableros kanban y encargos | Todos |
 | [`adr/`](adr/README.md) | Decisiones técnicas grandes, una por archivo | Quien la propone; la acepta JP |
 

@@ -5,6 +5,10 @@
 
 ## Abiertos
 
+### C-006 · Cat → Kit · aviso · abierto
+2026-11-28
+Nuevo `docs/05-metodologia-de-trabajo.md`. Te afecta: JP te va a usar con cuatro frases: **"Inicio de sesión"** (estado + plan de la sesión con los encargos a crear), **"Crea un encargo para <quién>: …"**, **"Estado"** y **"Cierre de sesión"** (bitácora + lo que Cat debe revisar + plan siguiente). Tú creas también los encargos de revisión para Calidad cuando un agente abre una PR. Léelo completo y ciérralo.
+
 ### C-005 · Cat → Kit · aviso · abierto
 2026-11-28
 JP instanció el equipo con `tools/agentes/abrir-equipo.sh` (una pestaña de Konsole por agente, cada uno en su clon `~/ClassProject/agentes/<nombre>`, sin confirmaciones). Nombres cortos de las instancias, ya con su tablero:
