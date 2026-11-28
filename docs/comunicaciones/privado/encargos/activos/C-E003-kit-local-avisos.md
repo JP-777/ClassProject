@@ -1,6 +1,6 @@
 ---
 id: C-E003
-titulo: Kit Local avisa a los agentes y avisa a Kit cuando terminan
+titulo: Kit Local abre la sesión, avisa a los agentes y avisa a Kit cuando terminan
 para: Kit
 de: Cat
 estado: pendiente
@@ -14,6 +14,7 @@ enlaces: pedido de JP del 2026-11-28; tools/agentes/encargo-nuevo.sh
 
 Extender Kit Local (con JP, como en la versión 2.0) para cerrar el ciclo sin que JP vaya pestaña por pestaña:
 
+0. **Inicio de sesión.** Cat escribe el plan del día en `docs/comunicaciones/privado/sesiones/AAAA-MM-DD.md` (plantilla en la misma carpeta). Kit Local lee el plan más reciente y abre el equipo con `tools/agentes/abrir-equipo.sh --plan <archivo>`: solo los agentes de la línea `equipo:`, cada uno con conversación nueva (`:nuevo`) o retomando la anterior (`:continuar`).
 1. **Kit → agentes.** Después de publicar un bloque, Kit Local detecta para qué instancias hay encargos nuevos y les escribe **"encargo nuevo"** en su pestaña de Konsole.
 2. **Agentes → Kit.** Cuando un agente termina un encargo, Kit Local lo detecta, avisa a JP y, con **un clic**, le entrega a Kit un mensaje con el resultado para que decida el siguiente paso.
 
@@ -26,9 +27,14 @@ Kit Local solo tiene que llamar a ese script. Si prefiere hacer la llamada D-Bus
 
 ## Comportamiento esperado
 
+**Al iniciar la sesión:**
+- Botón o comando "Iniciar sesión": muestra a JP el plan del día (objetivo y agentes) y, al confirmar, ejecuta `abrir-equipo.sh --plan`. Si no hay plan para hoy, avisa y no abre nada.
+- Kit convierte el trabajo del plan en encargos y copia a cada uno el `contexto:` que el plan indica.
+
 **Al publicar un bloque:**
 - Destinatarios = instancias cuyo tablero ganó un pendiente en ese commit (el `para:` de los encargos nuevos).
 - Solo avisa si el tablero del destinatario **no tiene nada En curso**: un agente ocupado lo verá al terminar.
+- Usa `encargo-nuevo.sh --limpio <nombre>` si el encargo que el agente va a tomar dice `contexto: nuevo` (o no dice nada) y `encargo-nuevo.sh <nombre>` si dice `continuar` (ver C-007).
 - Solo a instancias de `tools/agentes/instancias.conf` con la pestaña abierta. A Cat y a Kit nunca.
 - Muestra a JP a quién avisó y a quién no, y por qué.
 
@@ -36,6 +42,7 @@ Kit Local solo tiene que llamar a ese script. Si prefiere hacer la llamada D-Bus
 - Señal: un commit en `main` cuyo mensaje empieza con `encargo: <ID> terminado` y cuyo autor es una instancia (`<nombre>@classproject.invalid`). Basta con consultar `origin/main` cada 30 a 60 segundos: no hay que cambiar nada en los agentes.
 - Notificación de KDE con el ID, el agente y el título. Botón **"Enviar a Kit"**, que arma el mensaje (ID, agente, título, sección Resultado del encargo, SHA y PR si la hay) y lo deja listo para el chat de Kit. Mínimo: copiarlo al portapapeles. Pegarlo solo en el chat, solo si resulta confiable en Wayland.
 - Si el agente terminó y su tablero ya tiene otro pendiente, ofrecer también "Avisar encargo nuevo".
+- Cuando Kit recibe el resultado, crea el siguiente encargo de ese agente según el plan del día; al publicarlo se repite el ciclo hasta el cierre de la sesión.
 
 ## Seguridad (obligatorio)
 
@@ -45,7 +52,8 @@ Kit Local solo tiene que llamar a ese script. Si prefiere hacer la llamada D-Bus
 
 ## Criterio de aceptación
 
-- [ ] Kit publica un encargo de prueba para `ia-ag1`; su pestaña recibe "encargo nuevo" sola y el agente lo toma.
+- [ ] Con un plan de prueba, "Iniciar sesión" abre solo los agentes del plan, con el contexto indicado.
+- [ ] Kit publica un encargo de prueba para `ia-ag1`; su pestaña recibe "encargo nuevo" sola (con `/clear` antes si el encargo dice `contexto: nuevo`) y el agente lo toma.
 - [ ] Con un encargo En curso, un segundo encargo para el mismo agente **no** dispara el aviso.
 - [ ] Cuando `ia-ag1` hace el commit `encargo: <ID> terminado`, a JP le llega la notificación y "Enviar a Kit" deja el mensaje listo.
 - [ ] El código de Kit Local queda en el repo (`tools/kit-local/`, por PR) con un README de instalación y uso.
@@ -53,7 +61,7 @@ Kit Local solo tiene que llamar a ese script. Si prefiere hacer la llamada D-Bus
 
 ## Leer antes de empezar
 
-`tools/agentes/README.md`, `tools/agentes/encargo-nuevo.sh` y `docs/05-metodologia-de-trabajo.md`.
+`tools/agentes/README.md`, `tools/agentes/abrir-equipo.sh`, `tools/agentes/encargo-nuevo.sh`, `docs/comunicaciones/privado/sesiones/PLANTILLA.md` y `docs/05-metodologia-de-trabajo.md`.
 
 ## Resultado
 

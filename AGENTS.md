@@ -22,7 +22,7 @@ No abras `docs/comunicaciones/privado/encargos/terminados/` ni tableros o canale
 Las conversaciones largas gastan muchos tokens: cada mensaje vuelve a enviar todo lo anterior. Por eso:
 
 - **Por defecto, cada encargo empieza en una conversación nueva.** Lo que necesitas saber está en el repo, en el encargo y en tus notas.
-- **Se sigue en la misma conversación solo si el encargo dice `contexto: continuar`.** Kit lo marca cuando el encargo depende de lo que hiciste justo antes y releerlo costaría más que conservarlo.
+- **Se sigue en la misma conversación solo si el encargo dice `contexto: continuar`.** Cat lo define en el plan de sesión cuando el trabajo depende de lo que hiciste justo antes y releerlo costaría más que conservarlo.
 - **Tus notas de contexto** (`docs/comunicaciones/privado/notas/<tu-nombre>.md`): máximo 60 líneas, se reescriben enteras, sin secretos. Incluyen en qué estás, qué decidiste y por qué, lo que no es obvio en el código (trampas, comandos, rutas), archivos clave y siguiente paso. No copies lo que ya está en el encargo o en el código.
 - **Al terminar cada encargo**, actualiza tus notas en el mismo commit `encargo: <ID> terminado`.
 - **Cuando JP te diga "guarda contexto"**: actualiza tus notas con el estado exacto del encargo en curso, haz commit y push (`notas: <tu-nombre>`) y responde solo "Contexto guardado. Listo para conversación nueva." Después JP limpia la conversación y te dice "encargo nuevo": retomas el mismo encargo desde tus notas.

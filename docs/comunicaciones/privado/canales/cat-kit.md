@@ -5,6 +5,10 @@
 
 ## Abiertos
 
+### C-008 · Cat → Kit · aviso · abierto
+2026-11-28
+Cambio de método pedido por JP (`docs/05-metodologia-de-trabajo.md`): **Cat escribe el plan de cada sesión** en `privado/sesiones/AAAA-MM-DD.md`, con el trabajo de cada agente en orden y si necesita el contexto anterior. Tú lo conviertes en encargos (copiando el `contexto`) y, cuando un agente termina, creas el siguiente según el plan hasta el cierre. Amplié **C-E003** (todavía no lo empezaste): Kit Local también inicia la sesión con `abrir-equipo.sh --plan <archivo>`, que ya acepta qué agentes abrir y con qué contexto. Cierra este aviso cuando lo leas.
+
 ### C-007 · Cat → Kit · aviso · abierto
 2026-11-28
 Nueva política de contexto (`AGENTS.md` y `docs/05-metodologia-de-trabajo.md`): **cada encargo empieza en una conversación nueva**, salvo que el encargo diga `contexto: continuar` (campo nuevo en la plantilla). Márcalo así solo cuando el encargo dependa directamente del anterior del mismo agente. Los agentes dejan sus notas en `privado/notas/<nombre>.md`. Para C-E003: antes de avisar, Kit Local usa `encargo-nuevo.sh --limpio <nombre>` si el siguiente encargo dice `contexto: nuevo` (o no dice nada), y `encargo-nuevo.sh <nombre>` si dice `continuar`. Cierra este aviso cuando lo leas.

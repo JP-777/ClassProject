@@ -11,6 +11,7 @@
 | `privado/tableros/` | Cada uno lee **solo su tablero** | El kanban de cada chat o agente: en curso, pendientes y bloqueados |
 | `privado/encargos/activos/` | Solo quien tiene el encargo en su tablero | Un archivo por encargo |
 | `privado/encargos/terminados/` | Nadie, salvo que un encargo activo lo enlace | Archivo histórico |
+| `privado/sesiones/` | Kit y Kit Local, al empezar la sesión | Plan de cada sesión, escrito por Cat: objetivo, agentes, trabajo en orden y contexto |
 | `privado/notas/` | Cada agente lee **solo sus notas**, al comenzar una conversación | Notas de contexto de cada agente (máx. 60 líneas) para retomar sin conversaciones largas |
 | `privado/canales/` | Solo los dos participantes del canal | Conversaciones: preguntas, avisos y revisiones entre dos |
 

@@ -5,13 +5,14 @@
 
 ## La idea en una línea
 
-**JP decide y aprueba; Kit organiza y asigna; los agentes ejecutan; Cat revisa y aconseja.** JP no reparte tareas a mano: habla con Kit, y a los agentes solo les dice "encargo nuevo".
+**JP decide y aprueba; Cat define el trabajo de cada sesión y lo revisa al final; Kit lo convierte en encargos y dirige a los agentes; los agentes ejecutan.** JP no reparte tareas a mano: habla con Kit, y a los agentes solo les dice "encargo nuevo".
 
 ## Frases que usa JP
 
 | A quién | Frase | Qué pasa |
 |---|---|---|
-| Kit | **"Inicio de sesión"** | Kit lee avisos, tableros, canal, registro y bitácora; responde con el estado del proyecto y propone el plan de la sesión: qué encargos crear y para quién |
+| Cat | **"Plan de sesión"** | Cat escribe el plan del día (`docs/comunicaciones/privado/sesiones/AAAA-MM-DD.md`): objetivo, qué agentes trabajan, el trabajo de cada uno en orden y si cada trabajo necesita el contexto anterior. JP lo aprueba |
+| Kit | **"Inicio de sesión"** | Kit lee el plan del día, el estado del repo y crea los encargos del primer trabajo de cada agente |
 | Kit | **"Crea un encargo para <quién>: …"** | Kit redacta el encargo y entrega el bloque; JP lo publica con Kit Local |
 | Kit | **"Estado"** | Kit resume qué hace cada agente, qué está bloqueado y qué PR esperan revisión |
 | Kit | **"Cierre de sesión"** | Kit actualiza su bitácora, deja en el canal lo que Cat debe revisar y propone lo de la próxima sesión |
@@ -24,16 +25,14 @@ No hace falta explicarle nada más a un agente: su identidad, sus reglas y su pr
 
 ## Una sesión, paso a paso
 
-1. **Abrir** (2 minutos): `equipo` en la terminal abre una pestaña por agente, cada uno en su carpeta.
-2. **Planificar con Kit** (10 minutos): "Inicio de sesión". JP ajusta el plan y aprueba. Kit entrega los encargos como bloques y JP los publica con Kit Local.
-3. **Arrancar a los agentes**: en la pestaña de cada agente que tenga encargos, "encargo nuevo". Solo los roles permitidos en la fase actual (topes de `02-roles-y-equipo.md`).
-4. **Dejar trabajar**: JP no tiene que mirar cada paso. Responde solo si un agente pregunta algo. Mientras tanto puede trabajar en su parte (diseño, personajes, pruebas con usuarios).
-5. **Cuando un agente termina**:
-   - Si fue un cambio de código, abre una PR. Kit crea el encargo de revisión para Calidad (`cal-cl1` revisa lo de Codex; lo de Claude Code lo revisa una instancia de Codex).
-   - Con la revisión de Calidad, Kit le resume la PR a JP. **JP aprueba y fusiona en GitHub.** Ningún agente fusiona a `main`.
-   - Al mismo agente se le dice otra vez "encargo nuevo" para que siga con lo siguiente.
-6. **Si algo se traba**: el agente mueve su encargo a Bloqueados y avisa. JP se lo cuenta a Kit ("Estado") y deciden. Si es una decisión importante, se consulta a Cat.
-7. **Cerrar** (10 minutos): "Cierre de sesión" a Kit. Al final del día, o al empezar el siguiente, "Revisión" a Cat.
+1. **Plan (Cat, 10 minutos):** JP le dice a Cat "Plan de sesión". Cat revisa el estado y escribe el plan del día con la línea `equipo:` (qué agentes y con qué contexto). JP lo aprueba.
+2. **Arranque (Kit y Kit Local):** JP le dice a Kit "Inicio de sesión". Kit entrega los encargos del primer trabajo de cada agente; JP los publica con Kit Local. Kit Local abre el equipo según el plan (`abrir-equipo.sh --plan`) y escribe "encargo nuevo" en la pestaña de cada agente.
+3. **Trabajo:** los agentes trabajan solos. JP responde solo si preguntan algo y avanza en lo suyo.
+4. **Cuando un agente termina:** Kit Local avisa a JP. Con un clic, el resultado le llega a Kit, que crea el siguiente encargo de ese agente según el plan. JP lo publica y Kit Local se lo avisa al agente. Si fue código, el siguiente paso es la revisión de Calidad y la PR que JP aprueba y fusiona en GitHub.
+5. **Si algo se traba:** el agente mueve su encargo a Bloqueados. JP lo ve con Kit ("Estado"); si es una decisión importante, la consulta con Cat.
+6. **Cierre:** cuando se acaba el plan o el tiempo, "Cierre de sesión" a Kit y "Revisión" a Cat. Cat compara lo hecho con el plan y prepara lo que pasa al siguiente.
+
+Mientras Kit Local no tenga estas funciones (encargo C-E003), los pasos de Kit Local se hacen a mano: `bash tools/agentes/abrir-equipo.sh --plan <archivo>` y "encargo nuevo" en cada pestaña.
 
 ## Cuándo abrir una conversación nueva
 
@@ -42,7 +41,7 @@ Una conversación larga cuesta cada vez más: cada mensaje reenvía todo lo ante
 | Situación | Qué se hace |
 |---|---|
 | Empieza un encargo nuevo (lo normal) | Conversación nueva. El agente se orienta con el encargo y sus notas |
-| El encargo dice `contexto: continuar` | Se sigue en la misma conversación. Kit lo marca solo cuando el encargo depende directamente del anterior del mismo agente |
+| El encargo dice `contexto: continuar` | Se sigue en la misma conversación. Lo define Cat en el plan de sesión, solo cuando el trabajo depende directamente del anterior del mismo agente; Kit lo copia al encargo |
 | A mitad de un encargo, el indicador de contexto de la herramienta pasa del **60 % usado** (Claude Code y Codex lo muestran) | "Guarda contexto" → conversación nueva → "encargo nuevo" |
 | El agente se repite, se confunde o olvida reglas | Igual que el anterior, aunque no llegue al 60 % |
 
@@ -63,7 +62,7 @@ Las notas de contexto de cada agente están en `docs/comunicaciones/privado/nota
 
 | Momento | Qué |
 |---|---|
-| Inicio | Inicio de sesión con Kit; arrancar agentes |
+| Inicio | Plan de sesión con Cat; Inicio de sesión con Kit |
 | Mitad de la mañana y de la tarde | "Estado" a Kit; revisar y fusionar las PR listas |
 | Final | Cierre de sesión con Kit; Revisión con Cat |
 | Viernes | Cat revisa la semana contra la hoja de ruta y la puerta de la fase |

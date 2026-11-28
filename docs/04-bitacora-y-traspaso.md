@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-28 · Cat (7)
+
+- Hecho: `abrir-equipo.sh` acepta qué agentes abrir y con qué contexto (`nombre:nuevo|continuar` y `--plan <archivo>`); plantilla de plan de sesión; metodología reescrita con el nuevo flujo; C-E003 ampliado; aviso C-008 a Kit.
+- Decidido: flujo de sesión con plan de Cat (ver registro).
+- Pendiente: JP da "encargo nuevo" a Kit (C-E003); primera sesión: JP le pide a Cat "Plan de sesión".
+
 ### 2026-11-28 · Cat (6)
 
 - Hecho: política de contexto en `AGENTS.md` y en la metodología; notas de contexto por agente; campo `contexto` en la plantilla de encargos; `encargo-nuevo.sh --limpio`. Aviso C-007 a Kit (afecta a C-E003).

@@ -6,6 +6,8 @@ bash ~/ClassProject/repo/tools/agentes/abrir-equipo.sh
 
 Primero prepara la carpeta de cada agente en `~/ClassProject/agentes/<nombre>`: la clona si no existe y la actualiza si está limpia. Después abre una ventana de Konsole con el perfil **"Profile 1"**: una pestaña por instancia de `instancias.conf`, cada una en su carpeta, y dos pestañas auxiliares (`aux-1`, `aux-2`) en `~/ClassProject/repo` para comandos sueltos.
 
+- Solo algunos agentes, con conversación nueva o retomando: `bash tools/agentes/abrir-equipo.sh ia-ag1:nuevo cal-cl1:continuar`
+- Según el plan de sesión: `bash tools/agentes/abrir-equipo.sh --plan docs/comunicaciones/privado/sesiones/<fecha>.md`
 - Otro perfil: `PERFIL_KONSOLE="Mi perfil" bash tools/agentes/abrir-equipo.sh`
 - Solo preparar las carpetas, sin abrir nada: `bash tools/agentes/abrir-equipo.sh --solo-carpetas`
 
