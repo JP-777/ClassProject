@@ -3,7 +3,7 @@ id: K-E001
 titulo: Validación de Kit Local
 para: Cat
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: baja
 creado: 2026-11-27
 terminado:
