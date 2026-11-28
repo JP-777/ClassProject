@@ -3,7 +3,7 @@ id: K-E002
 titulo: Prueba del ciclo automático
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: alta
 contexto: nuevo
 creado: 2026-11-28

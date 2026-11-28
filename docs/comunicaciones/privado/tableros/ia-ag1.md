@@ -2,11 +2,11 @@
 
 ## En curso
 
-(nada)
+- [K-E002](../encargos/activos/K-E002-prueba-ciclo-automatico.md) · Prueba del ciclo automático · alta
 
 ## Pendientes
 
-- [K-E002](../encargos/activos/K-E002-prueba-ciclo-automatico.md) · Prueba del ciclo automático · alta
+(nada)
 
 ## Bloqueados
 
