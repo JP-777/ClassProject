@@ -111,16 +111,18 @@ El estudiante usa la app; el docente (o nosotros, al inicio) genera y revisa las
 
 ## Hoja de ruta
 
-Trabajando a medio tiempo, el MVP escolar llega en unas 17 a 23 semanas (fases 0 a 3). Ninguna fase empieza sin que la anterior pase su puerta; las duraciones son estimaciones y se corrigen al cerrar cada fase.
+JP le dedica al menos 8 horas al día; el plan asume unas **40 horas por semana**. A ese ritmo, el MVP escolar (fases 0 a 3) llega en unas **10 a 14 semanas**: si se empieza a fines de noviembre de 2026, entre **fines de febrero y principios de marzo de 2027**. Coincide con el inicio del año escolar en Perú, en marzo, que es cuando puede correr la beta con alumnos.
+
+Las horas no acortan todo por igual. Lo que no depende de JP sigue su propio calendario: la respuesta sobre la IA apta para menores, la cuota de los agentes, el docente revisor, los pilotos y los colegios, que deciden sus compras antes de marzo y trabajan con alumnos de marzo a diciembre. Ninguna fase empieza sin que la anterior pase su puerta; las duraciones son estimaciones y se corrigen al cerrar cada fase.
 
 ```mermaid
 flowchart TB
-    f0["0 · Validación — 2 a 3 semanas (fase actual)<br/>Plan Pro, benchmark de 20 temas, pilotos e IA apta para menores"]
-    f1["1 · Base técnica — 3 a 4 semanas<br/>Repo, CI, fork del motor, API mínima y prueba del framework"]
-    f2["2 · Aula animada — 6 a 8 semanas<br/>Estilo visual, personajes en Rive y reproductor de clases"]
-    f3["3 · MVP escolar — 6 a 8 semanas<br/>Cuentas, 2 o 3 cursos del Currículo Nacional, cuestionarios y beta"]
-    f4["4 · Retos y racha — unas 4 semanas<br/>Ejercicios diarios de cada clase, racha, puntos y repaso"]
-    f5["5 · Piloto institucional — unas 8 semanas<br/>Panel docente con un colegio particular y licencia por cuentas"]
+    f0["0 · Validación — 1 a 2 semanas (fase actual)<br/>Plan Pro, benchmark de 20 temas, pilotos e IA apta para menores"]
+    f1["1 · Base técnica — unas 2 semanas<br/>Repo, CI, fork del motor, API mínima y prueba del framework"]
+    f2["2 · Aula animada — 4 a 5 semanas<br/>Estilo visual, personajes en Rive y reproductor de clases"]
+    f3["3 · MVP escolar — 4 a 5 semanas<br/>Cuentas, 2 o 3 cursos del Currículo Nacional, cuestionarios y beta"]
+    f4["4 · Retos y racha — 2 a 3 semanas<br/>Ejercicios diarios de cada clase, racha, puntos y repaso"]
+    f5["5 · Piloto institucional — unas 8 semanas, con el año escolar en curso<br/>Panel docente con un colegio particular y licencia por cuentas"]
     f6["6 · Universitarios y videos — por definir<br/>Catálogo universitario y de oficios, IA abierta para adultos y videos"]
     f0 -- "Puerta: costo por clase conocido y proveedor de IA apto para escolares" --> f1
     f1 -- "Puerta: framework elegido, CI en verde y staging funcionando" --> f2

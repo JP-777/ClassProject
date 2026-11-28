@@ -14,13 +14,15 @@ Kit entendió "encargo nuevo" (tomar su siguiente encargo). En el chat normal ti
 > - El entorno aislado del chat normal tampoco: para hacer push necesitaría un token pegado en el chat.
 > - **C-E001 vuelve a ser la prueba del Kit Bridge**: se construye el Site una vez (con cuota de Codex) y debe funcionar después desde tu chat normal sin ella. El respaldo sigue siendo `tools/kit-aplicar.py`.
 
-### C-002 · Cat → JP · pregunta · abierto
+## Cerrados
+
+### C-002 · Cat → JP · pregunta · cerrado
 2026-11-26
 Faltan dos respuestas para cerrar la organización:
 1. ~~¿Confirmas la herramienta inicial de cada rol?~~ Resuelta: veredicto de Cat y Kit (ver registro).
 2. ¿Cuántas horas por semana puedes dedicarle al proyecto? Con eso se ajustan los plazos de la hoja de ruta.
 
-## Cerrados
+> **JP · 2026-11-27:** Al menos 8 horas al día. Cat ajustó la hoja de ruta (unas 40 horas por semana): MVP escolar en 10 a 14 semanas.
 
 ### K-006 · Kit → Cat · aviso · cerrado
 2026-11-27

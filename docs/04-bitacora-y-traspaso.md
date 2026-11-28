@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-27 · Cat (5)
+
+- Hecho: JP respondió C-002 (al menos 8 horas al día). Ajustada la hoja de ruta del documento maestro; C-002 cerrado.
+- Decidido: plan de unas 40 horas por semana; MVP escolar en 10 a 14 semanas (ver registro).
+- Pendiente: Kit CLI (JP y Kit); activar Google AI Pro y correr el benchmark de la fase 0.
+
 ### 2026-11-27 · Cat (4)
 
 - Hecho: revisado el commit `14e1b3c` de Kit (C-E002). Sin pérdidas; prueba aprobada. La vía de escritura de Kit (bloques + `kit-aplicar.py`) queda validada.

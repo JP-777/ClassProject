@@ -6,6 +6,7 @@
 
 | Fecha | Decisión | Motivo | Estado |
 |---|---|---|---|
+| 2026-11-27 | Dedicación de JP: al menos 8 horas al día (plan con unas 40 horas por semana). Hoja de ruta ajustada: MVP escolar (fases 0 a 3) en 10 a 14 semanas, hacia fines de febrero o principios de marzo de 2027 | Respuesta de JP a C-002; coincide con el inicio del año escolar | Decidida |
 | 2026-11-27 | Cuando Cat agote su cuota, Kit asume temporalmente la dirección y coordinación: no espera "encargo nuevo"; revisa el estado, coordina agentes, detecta bloqueos y propone los siguientes pasos con JP. JP decide lo importante y Cat revisa a su regreso (lo que Kit decida queda "Pendiente de revisión") | Instrucción de JP: que el proyecto no se detenga por los límites de Claude | Decidida |
 | 2026-11-27 | Antes de empezar el desarrollo, JP y Kit hacen **Kit CLI**: herramienta de terminal para Arch que toma del portapapeles el bloque de Kit, lo valida, muestra el diff, pide Enter y hace commit y push. Reutiliza `kit-aplicar.py`, no usa IA ni da credenciales a Kit | Reducir al mínimo la intervención manual de JP | Decidida |
 | 2026-11-27 | C-E001 (Kit Bridge) cerrado con resultado negativo: el plugin no aparece entre las herramientas del chat normal. Queda `kit-aplicar.py` | Ver K-006 | Decidida |
