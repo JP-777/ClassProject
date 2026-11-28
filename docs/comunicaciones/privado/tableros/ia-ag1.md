@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E003](../encargos/activos/K-E003-benchmark-en-repo.md) · Benchmark en el repositorio · alta
 
 ## Bloqueados
 
