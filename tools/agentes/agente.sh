@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Abre una instancia de agente en su propia copia del repo y le da sus indicaciones.
+# Uso: agente.sh <nombre>        (el nombre debe estar en instancias.conf)
+# Variables: MODO_AGENTES=total (sin confirmaciones, por defecto) | seguro
+#            CLASSPROJECT_DIR (por defecto ~/ClassProject)
+set -u
+NOMBRE="${1:?Falta el nombre de la instancia}"
+AQUI="$(dirname "$(readlink -f "$0")")"
+RAIZ="${CLASSPROJECT_DIR:-$HOME/ClassProject}"
+MODO="${MODO_AGENTES:-total}"
+REMOTO="${CLASSPROJECT_REMOTO:-git@github.com:JP-777/ClassProject.git}"
+
+seguir_en_shell() { echo; echo "$1"; exec bash; }
+
+linea="$(grep -E "^${NOMBRE}\|" "$AQUI/instancias.conf")" \
+  || seguir_en_shell "No existe '$NOMBRE' en $AQUI/instancias.conf"
+IFS='|' read -r _ HERR ROL <<<"$linea"
+
+# Cada instancia trabaja en su propio clon: nunca dos agentes en la misma carpeta.
+DIR="$RAIZ/agentes/$NOMBRE"
+if [ ! -d "$DIR/.git" ]; then
+  echo "Clonando el repo para $NOMBRE en $DIR ..."
+  git clone -q "$REMOTO" "$DIR" || seguir_en_shell "No se pudo clonar el repo."
+fi
+cd "$DIR" || seguir_en_shell "No se pudo entrar a $DIR"
+# Commits firmados con el nombre de la instancia, para saber quién hizo qué.
+git config user.name "$NOMBRE"
+git config user.email "$NOMBRE@classproject.invalid"
+if [ -z "$(git status --porcelain)" ] && [ "$(git branch --show-current)" = "main" ]; then
+  git pull -q --rebase || echo "Aviso: no se pudo actualizar main."
+fi
+
+PROMPT="Eres $NOMBRE, la instancia del rol $ROL en Class Project. Lee completos AGENTS.md (o CLAUDE.md), docs/comunicaciones/README.md y la sección de tu rol en docs/02-roles-y-equipo.md. Tu tablero es docs/comunicaciones/privado/tableros/$NOMBRE.md. No empieces ningún trabajo todavía: responde en máximo 5 líneas con tu nombre, tu rol, tus carpetas y qué harás cuando JP te diga \"encargo nuevo\". Luego espera."
+
+echo "════════════════════════════════════════════════════════════"
+echo "  $NOMBRE · rol: $ROL · herramienta: $HERR · modo: $MODO"
+echo "  Carpeta: $DIR"
+echo "════════════════════════════════════════════════════════════"
+
+case "$HERR" in
+  claude)
+    command -v claude >/dev/null || seguir_en_shell "Claude Code no está instalado."
+    if [ "$MODO" = "total" ]; then
+      claude --dangerously-skip-permissions "$PROMPT"
+    else
+      claude --permission-mode auto "$PROMPT"
+    fi ;;
+  codex)
+    command -v codex >/dev/null || seguir_en_shell "Codex CLI no está instalado."
+    if [ "$MODO" = "total" ]; then
+      codex --dangerously-bypass-approvals-and-sandbox "$PROMPT"
+    else
+      codex --full-auto -c sandbox_workspace_write.network_access=true "$PROMPT"
+    fi ;;
+  agy)
+    if ! command -v agy >/dev/null; then
+      seguir_en_shell "Antigravity CLI (agy) no está instalado. Instálalo con las instrucciones
+de https://antigravity.google/product/antigravity-cli y vuelve a abrir esta pestaña con:
+  bash $AQUI/agente.sh $NOMBRE"
+    fi
+    echo "Antigravity no recibe el mensaje inicial automáticamente. Pégale esto:"
+    echo; echo "$PROMPT"; echo
+    echo "Para que no pida confirmación: /config → Tool Permission → proceed-in-sandbox."
+    agy ;;
+  *) seguir_en_shell "Herramienta desconocida: $HERR" ;;
+esac
+
+seguir_en_shell "La sesión de $NOMBRE terminó. Para reabrirla: bash $AQUI/agente.sh $NOMBRE"

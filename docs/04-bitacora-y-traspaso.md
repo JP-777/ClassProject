@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-28 · Cat
+
+- Hecho: `tools/agentes/` (abrir-equipo.sh, agente.sh, instancias.conf, README) y tableros de las 4 instancias. Probado con herramientas simuladas.
+- Decidido: equipo instanciado en modo sin confirmaciones (ver registro).
+- Pendiente: JP abre el equipo e instala Antigravity CLI; JP compra la prepaga mínima de Gemini; en la fase 0 solo trabaja una instancia (IA y contenido), así que Kit no asigna encargos de otros roles hasta pasar la puerta.
+
 ### 2026-11-27 · Cat (8)
 
 - Hecho: revisada la facturación de AI Studio. Los créditos de AI Pro (PEN 34.52) están en la cuenta de facturación, pero el modo Prepago exige un saldo comprado mayor que 0 antes de usarlos. La clave con facturación (…ud7A) queda bloqueada sin ese saldo; JP ya la había puesto en OpenMAIC, así que hace falta una clave gratuita en un proyecto sin facturación. OpenMAIC no soporta Vertex AI de forma nativa.
