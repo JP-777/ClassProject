@@ -38,6 +38,15 @@ if [ -z "$(git status --porcelain)" ] && [ "$(git branch --show-current)" = "mai
 fi
 if [ "$SOLO_PREPARAR" = 1 ]; then echo "  listo: $DIR"; exit 0; fi
 
+# Registra la pestaña de Konsole de esta instancia, para que Kit Local pueda
+# avisarle "encargo nuevo" (ver encargo-nuevo.sh).
+SESIONES="${XDG_STATE_HOME:-$HOME/.local/state}/classproject/sesiones"
+if [ -n "${KONSOLE_DBUS_SERVICE:-}" ] && [ -n "${KONSOLE_DBUS_SESSION:-}" ]; then
+  mkdir -p "$SESIONES"
+  printf 'KONSOLE_SERVICIO=%s\nKONSOLE_SESION=%s\nHERRAMIENTA=%s\n' \
+    "$KONSOLE_DBUS_SERVICE" "$KONSOLE_DBUS_SESSION" "$HERR" > "$SESIONES/$NOMBRE.env"
+fi
+
 PROMPT="Eres $NOMBRE, la instancia del rol $ROL en Class Project. Lee completos AGENTS.md (o CLAUDE.md), docs/comunicaciones/README.md y la sección de tu rol en docs/02-roles-y-equipo.md. Tu tablero es docs/comunicaciones/privado/tableros/$NOMBRE.md. No empieces ningún trabajo todavía: responde en máximo 5 líneas con tu nombre, tu rol, tus carpetas y qué harás cuando JP te diga \"encargo nuevo\". Luego espera."
 
 echo "════════════════════════════════════════════════════════════"

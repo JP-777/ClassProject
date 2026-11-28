@@ -27,6 +27,15 @@ Para el modo seguro: `MODO_AGENTES=seguro bash tools/agentes/abrir-equipo.sh`.
 
 En modo `total`, los agentes ejecutan cualquier comando con los permisos de JP: pueden leer cualquier archivo de su usuario y hacer push con su clave SSH a cualquier repo de su cuenta. Las reglas de `AGENTS.md` (trabajar solo en sus carpetas, nada de secretos, nunca fusionar a `main`) son lo único que los limita. Si un agente hace algo fuera de lo esperado, se cierra su pestaña.
 
+## Avisar "encargo nuevo" sin ir a la pestaña
+
+```bash
+bash tools/agentes/encargo-nuevo.sh ia-ag1          # escribe "encargo nuevo" + Enter en su pestaña
+bash tools/agentes/encargo-nuevo.sh --lista         # qué pestañas están registradas y abiertas
+```
+
+Cada pestaña abierta con `agente.sh` se registra en `~/.local/state/classproject/sesiones/`. El script solo envía ese texto fijo. Kit Local lo usa para avisar a los agentes después de publicar encargos (encargo C-E003). Requiere `qdbus6` (en Arch: `sudo pacman -S qt6-tools`).
+
 ## Agregar o quitar instancias
 
 Edita `instancias.conf` (`nombre|herramienta|rol`) y crea su tablero en `docs/comunicaciones/privado/tableros/<nombre>.md`. Respeta los topes por fase de `docs/02-roles-y-equipo.md`.

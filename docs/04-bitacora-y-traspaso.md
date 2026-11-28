@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-28 · Cat (4)
+
+- Hecho: `agente.sh` registra la pestaña de Konsole de cada instancia; nuevo `encargo-nuevo.sh` (probado con Konsole simulado). Encargo C-E003 para Kit: integrar avisos de ida y vuelta en Kit Local.
+- Decidido: automatización del ciclo de avisos (ver registro).
+- Pendiente: Kit y JP hacen C-E003; probar `encargo-nuevo.sh` en la laptop de JP.
+
 ### 2026-11-28 · Cat (3)
 
 - Hecho: equipo abierto correctamente por JP. Escrita la metodología de trabajo (`05`), con aviso C-006 a Kit.

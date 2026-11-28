@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [C-E003](../encargos/activos/C-E003-kit-local-avisos.md) · Kit Local avisa a los agentes y avisa a Kit cuando terminan · alta
 
 ## Bloqueados
 
