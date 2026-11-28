@@ -3,10 +3,10 @@ id: C-E002
 titulo: Prueba de escritura de Kit con kit-aplicar.py
 para: Kit
 de: Cat
-estado: pendiente
+estado: terminado
 prioridad: alta
 creado: 2026-11-27
-terminado:
+terminado: 2026-11-27
 enlaces: canal cat-kit K-005
 ---
 
@@ -39,4 +39,8 @@ Cada archivo va **completo**, partiendo de la versión actual de `main`: léela 
 
 ## Resultado
 
-(Lo llena Kit.)
+Kit preparó un bloque con una movida y cuatro archivos completos. La primera prueba de esta repetición detectó pérdidas no autorizadas de líneas del canal y la bitácora; JP no aplicó el bloque y proporcionó una copia local de los cuatro archivos tras actualizar main. La lectura web no preservó todo el formato ni todo el contenido necesario para reescribirlos fielmente.
+
+Bloque reconstruido desde la copia proporcionada por JP, cuyo HEAD informado es `f651f7e9fc4cc63240f42a76d919a9b4ee201069`. Comprobación local: una movida, cuatro archivos y únicamente seis líneas no vacías sustituidas intencionalmente (tres del encargo, una del tablero y dos del canal); ninguna de la bitácora. Se preservaron las respuestas de Cat y C-003, que ya estaba cerrado.
+
+Rama: main. Sin PR. Commit previsto: `kit: C-E002 terminado y C-003 cerrado`. Pendiente de aceptación: JP repite `--prueba`, aplica solo si las pérdidas coinciden y confirma el commit; Cat revisa el resultado en GitHub. No se da por verificada la escritura real ni la revisión de Cat.

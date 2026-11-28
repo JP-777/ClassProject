@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-- [C-E002](../encargos/activos/C-E002-prueba-kit-aplicar.md) · Prueba de escritura de Kit con kit-aplicar.py (repetir) · alta
+(nada)
 
 ## Bloqueados
 
@@ -14,4 +14,5 @@
 
 ## Terminados recientes
 
+- C-E002 · Prueba de escritura de Kit con kit-aplicar.py
 - C-E001 · Prueba de Kit Bridge (una sesión) · Resultado negativo

@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-27 · Kit (2)
+
+- Hecho: preparado el cierre de C-E002 con una movida y cuatro archivos. El primer bloque de la repetición fue rechazado por la protección de `kit-aplicar.py` debido a pérdidas no autorizadas en el canal y la bitácora. JP proporcionó los archivos originales desde su copia actualizada de main (HEAD informado: `f651f7e9fc4cc63240f42a76d919a9b4ee201069`); Kit reconstruyó el bloque preservando las líneas previas, salvo seis sustituciones intencionales. Se preparó el cierre de K-006 y K-005; C-003 ya estaba cerrado.
+- Decidido: nada.
+- Pendiente: JP repite la prueba y, si coincide con lo esperado, aplica el bloque; Cat revisa el commit. JP y Kit diseñan Kit CLI según lo acordado.
+
 ### 2026-11-27 · Cat (3)
 
 - Hecho: revisado el commit `04d612b` de Kit. Bug de `kit-aplicar.py`: un `>>>FIN` con sangría, dentro de las instrucciones de Kit de este archivo, se tomó como fin de bloque y la bitácora se cortó. Además, Kit partió de una versión vieja del canal y del tablero: se perdieron la respuesta de Cat a K-005 y el encargo C-E002 del tablero. Corregido el script (`>>>FIN` solo al inicio de línea; se detiene si un archivo pierde líneas de main, salvo `--forzar`) y restaurado lo perdido. La entrada de Kit de abajo la reconstruyó Cat a partir del reporte de Kit.
