@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-28 · Kit
+
+- Hecho: leído C-E003 y la metodología de trabajo. Preparado el inicio del encargo y cierre de C-005 a C-008. Revisado el código local disponible de Kit Local v0.2.0.
+- Decidido: nada nuevo; se mantiene el límite de fase 0 y el flujo de sesión registrado por Cat.
+- Pendiente: publicar este inicio; leer los scripts de agentes y la plantilla de sesión; implementar y probar la ampliación, conservar el código mediante PR y solicitar revisión de Cat.
+
 ### 2026-11-28 · Cat (8)
 
 - Hecho: nada nuevo; cierre de la noche.

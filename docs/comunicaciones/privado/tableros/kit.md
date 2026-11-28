@@ -2,11 +2,11 @@
 
 ## En curso
 
-(nada)
+- [C-E003](../encargos/activos/C-E003-kit-local-avisos.md) · Kit Local abre la sesión, avisa a los agentes y avisa a Kit cuando terminan · alta
 
 ## Pendientes
 
-- [C-E003](../encargos/activos/C-E003-kit-local-avisos.md) · Kit Local abre la sesión, avisa a los agentes y avisa a Kit cuando terminan · alta
+(nada)
 
 ## Bloqueados
 

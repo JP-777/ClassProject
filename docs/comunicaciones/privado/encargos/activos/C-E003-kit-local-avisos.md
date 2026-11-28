@@ -3,7 +3,7 @@ id: C-E003
 titulo: Kit Local abre la sesión, avisa a los agentes y avisa a Kit cuando terminan
 para: Kit
 de: Cat
-estado: pendiente
+estado: en-curso
 prioridad: alta
 creado: 2026-11-28
 terminado:
