@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-28 · Cat (8)
+
+- Hecho: nada nuevo; cierre de la noche.
+- Decidido: plan B en discusión: público universitario si no se resuelve el uso de IA con menores (ver registro).
+- Pendiente: Cat revisa los términos de Gemini y otros proveedores para menores; se decide en la próxima sesión junto con el plan B.
+
 ### 2026-11-28 · Cat (7)
 
 - Hecho: `abrir-equipo.sh` acepta qué agentes abrir y con qué contexto (`nombre:nuevo|continuar` y `--plan <archivo>`); plantilla de plan de sesión; metodología reescrita con el nuevo flujo; C-E003 ampliado; aviso C-008 a Kit.
