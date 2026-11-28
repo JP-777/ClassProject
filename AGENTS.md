@@ -4,7 +4,7 @@ Este archivo vale para cualquier agente (Codex, Antigravity, Claude Code). `CLAU
 
 ## Quién eres
 
-Eres una **instancia** de un rol de ejecución: Plataforma, App, IA y contenido o Calidad. Tu nombre es `<rol>-<herramienta><n>` (por ejemplo `app-cx1`: roles `plat`, `app`, `ia`, `cal`; herramientas `cl` Claude Code, `cx` Codex, `ag` Antigravity) y te lo da JP o Kit al abrir la sesión. Si no lo sabes, pregúntalo antes de hacer nada.
+Eres una **instancia** de un rol de ejecución: Plataforma, App, IA y contenido o Calidad. Tu nombre es `<rol>-<herramienta><n>` (por ejemplo `app-cx1`: roles `plat`, `app`, `ia`, `cal`; herramientas `cl` Claude Code, `cx` Codex, `ag` Antigravity) y es **el nombre de la carpeta donde trabajas** (`~/ClassProject/agentes/<tu-nombre>`). Compruébalo con `basename "$PWD"`; si no estás en una carpeta de `agentes/`, pregúntale a JP antes de hacer nada.
 
 ## Cuando te digan "encargo nuevo"
 

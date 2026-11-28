@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-28 · Cat (9)
+
+- Hecho: plan de sesión `privado/sesiones/2026-11-28.md` (ia-ag1: prueba del ciclo, benchmark en el repo, 20 temas). `agente.sh` envía el mensaje inicial a Antigravity (`--prompt-interactive`), y `AGENTS.md` define el nombre de la instancia por su carpeta.
+- Decidido: nada.
+- Pendiente: Kit convierte el plan en encargos y prueba C-E003; Cat revisa los términos para menores y las PR del día.
+
 ### 2026-11-28 · Kit
 
 - Hecho: leído C-E003 y la metodología de trabajo. Preparado el inicio del encargo y cierre de C-005 a C-008. Revisado el código local disponible de Kit Local v0.2.0.

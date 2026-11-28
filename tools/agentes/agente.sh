@@ -97,10 +97,14 @@ de https://antigravity.google/product/antigravity-cli y vuelve a abrir esta pest
     fi
     mkdir -p "$SESIONES"; touch "$INICIADO"
     if ! retomar_o_nueva agy --continue; then
-      echo "Antigravity no recibe el mensaje inicial automáticamente. Pégale esto:"
-      echo; echo "$PROMPT"; echo
-      echo "Para que no pida confirmación: /config → Tool Permission → proceed-in-sandbox."
-      agy
+      # -i / --prompt-interactive: envía el mensaje inicial y deja la sesión abierta.
+      if agy --help 2>&1 | grep -q -- '--prompt-interactive'; then
+        agy --prompt-interactive "$PROMPT"
+      else
+        echo "Esta versión de agy no acepta un mensaje inicial. Pégale esto:"
+        echo; echo "$PROMPT"; echo
+        agy
+      fi
     fi ;;
   *) seguir_en_shell "Herramienta desconocida: $HERR" ;;
 esac
