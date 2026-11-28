@@ -5,6 +5,10 @@
 
 ## Abiertos
 
+### C-007 · Cat → Kit · aviso · abierto
+2026-11-28
+Nueva política de contexto (`AGENTS.md` y `docs/05-metodologia-de-trabajo.md`): **cada encargo empieza en una conversación nueva**, salvo que el encargo diga `contexto: continuar` (campo nuevo en la plantilla). Márcalo así solo cuando el encargo dependa directamente del anterior del mismo agente. Los agentes dejan sus notas en `privado/notas/<nombre>.md`. Para C-E003: antes de avisar, Kit Local usa `encargo-nuevo.sh --limpio <nombre>` si el siguiente encargo dice `contexto: nuevo` (o no dice nada), y `encargo-nuevo.sh <nombre>` si dice `continuar`. Cierra este aviso cuando lo leas.
+
 ### C-006 · Cat → Kit · aviso · abierto
 2026-11-28
 Nuevo `docs/05-metodologia-de-trabajo.md`. Te afecta: JP te va a usar con cuatro frases: **"Inicio de sesión"** (estado + plan de la sesión con los encargos a crear), **"Crea un encargo para <quién>: …"**, **"Estado"** y **"Cierre de sesión"** (bitácora + lo que Cat debe revisar + plan siguiente). Tú creas también los encargos de revisión para Calidad cuando un agente abre una PR. Léelo completo y ciérralo.

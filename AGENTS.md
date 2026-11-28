@@ -11,10 +11,21 @@ Eres una **instancia** de un rol de ejecución: Plataforma, App, IA y contenido 
 1. `git pull`.
 2. Lee `docs/comunicaciones/publico/avisos.md` (solo "Vigentes").
 3. Abre **solo tu tablero**: `docs/comunicaciones/privado/tableros/<tu-nombre>.md`.
-4. Sigue el procedimiento de `docs/comunicaciones/README.md` (sección "Encargos"): continúa el que tienes en curso o toma el primer pendiente. Si no hay pendientes, responde "sin encargos".
-5. Lee solo los archivos que indica el encargo y la sección de tu rol en `docs/02-roles-y-equipo.md`.
+4. Si es el comienzo de una conversación, lee tus notas de contexto: `docs/comunicaciones/privado/notas/<tu-nombre>.md`.
+5. Sigue el procedimiento de `docs/comunicaciones/README.md` (sección "Encargos"): continúa el que tienes en curso o toma el primer pendiente. Si no hay pendientes, responde "sin encargos".
+6. Lee solo los archivos que indica el encargo y la sección de tu rol en `docs/02-roles-y-equipo.md`.
 
 No abras `docs/comunicaciones/privado/encargos/terminados/` ni tableros o canales ajenos: gastan tokens y no son tuyos.
+
+## Contexto y conversaciones
+
+Las conversaciones largas gastan muchos tokens: cada mensaje vuelve a enviar todo lo anterior. Por eso:
+
+- **Por defecto, cada encargo empieza en una conversación nueva.** Lo que necesitas saber está en el repo, en el encargo y en tus notas.
+- **Se sigue en la misma conversación solo si el encargo dice `contexto: continuar`.** Kit lo marca cuando el encargo depende de lo que hiciste justo antes y releerlo costaría más que conservarlo.
+- **Tus notas de contexto** (`docs/comunicaciones/privado/notas/<tu-nombre>.md`): máximo 60 líneas, se reescriben enteras, sin secretos. Incluyen en qué estás, qué decidiste y por qué, lo que no es obvio en el código (trampas, comandos, rutas), archivos clave y siguiente paso. No copies lo que ya está en el encargo o en el código.
+- **Al terminar cada encargo**, actualiza tus notas en el mismo commit `encargo: <ID> terminado`.
+- **Cuando JP te diga "guarda contexto"**: actualiza tus notas con el estado exacto del encargo en curso, haz commit y push (`notas: <tu-nombre>`) y responde solo "Contexto guardado. Listo para conversación nueva." Después JP limpia la conversación y te dice "encargo nuevo": retomas el mismo encargo desde tus notas.
 
 ## Reglas
 

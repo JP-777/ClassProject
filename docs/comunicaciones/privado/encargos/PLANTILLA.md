@@ -5,6 +5,7 @@ para: plat-cl1
 de: Kit
 estado: pendiente        # pendiente | en-curso | bloqueado | terminado
 prioridad: normal        # alta | normal | baja
+contexto: nuevo          # nuevo (por defecto) | continuar: solo si depende de la conversación anterior del agente
 creado: AAAA-MM-DD
 terminado:
 enlaces:                 # issue, PR o rama, si aplica

@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-28 · Cat (6)
+
+- Hecho: política de contexto en `AGENTS.md` y en la metodología; notas de contexto por agente; campo `contexto` en la plantilla de encargos; `encargo-nuevo.sh --limpio`. Aviso C-007 a Kit (afecta a C-E003).
+- Decidido: política de contexto (ver registro).
+- Pendiente: JP hace `git pull` y prueba los scripts en su laptop.
+
 ### 2026-11-28 · Cat (5)
 
 - Hecho: los agentes retoman su conversación anterior al reabrir el equipo (`--continue` / `resume --last`); `--nuevo` para empezar de cero. Actualizados el README de `tools/agentes` y la metodología.
