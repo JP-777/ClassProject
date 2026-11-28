@@ -95,8 +95,8 @@ La más reciente arriba.
 
 ### 2026-11-27 · Cat (8)
 
-- Hecho: revisada la facturación de AI Studio. Los créditos de AI Pro (PEN 34.52) están en la cuenta de facturación, pero el modo Prepago exige un saldo comprado mayor que 0 antes de usarlos. La clave con facturación (…ud7A) queda bloqueada sin ese saldo; OpenMAIC sigue con la clave anterior (…ugYA, nivel gratuito). OpenMAIC no soporta Vertex AI de forma nativa.
-- Decidido: benchmark en nivel gratuito con Flash y Hydrogen (ver registro).
+- Hecho: revisada la facturación de AI Studio. Los créditos de AI Pro (PEN 34.52) están en la cuenta de facturación, pero el modo Prepago exige un saldo comprado mayor que 0 antes de usarlos. La clave con facturación (…ud7A) queda bloqueada sin ese saldo; JP ya la había puesto en OpenMAIC, así que hace falta una clave gratuita en un proyecto sin facturación. OpenMAIC no soporta Vertex AI de forma nativa.
+- Decidido: no repetir el benchmark gratuito; una clase de prueba con Hydrogen y costo calculado con tokens × precio (ver registro).
 - Pendiente: JP corre el benchmark; Carbon y prepago cuando haya fondos; Cat revisa los términos de Gemini para menores.
 
 ### 2026-11-27 · Cat (7)
