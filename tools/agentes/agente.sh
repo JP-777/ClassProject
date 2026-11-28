@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
 # Abre una instancia de agente en su propia copia del repo y le da sus indicaciones.
-# Uso: agente.sh <nombre>        (el nombre debe estar en instancias.conf)
+# Uso: agente.sh <nombre>             abre el agente (el nombre debe estar en instancias.conf)
+#      agente.sh --preparar <nombre>  solo crea o actualiza su carpeta, sin abrirlo
 # Variables: MODO_AGENTES=total (sin confirmaciones, por defecto) | seguro
 #            CLASSPROJECT_DIR (por defecto ~/ClassProject)
 set -u
+SOLO_PREPARAR=0
+if [ "${1:-}" = "--preparar" ]; then SOLO_PREPARAR=1; shift; fi
 NOMBRE="${1:?Falta el nombre de la instancia}"
 AQUI="$(dirname "$(readlink -f "$0")")"
 RAIZ="${CLASSPROJECT_DIR:-$HOME/ClassProject}"
 MODO="${MODO_AGENTES:-total}"
 REMOTO="${CLASSPROJECT_REMOTO:-git@github.com:JP-777/ClassProject.git}"
 
-seguir_en_shell() { echo; echo "$1"; exec bash; }
+seguir_en_shell() {
+  echo; echo "$1"
+  if [ "$SOLO_PREPARAR" = 1 ]; then exit 1; fi
+  exec bash
+}
 
 linea="$(grep -E "^${NOMBRE}\|" "$AQUI/instancias.conf")" \
   || seguir_en_shell "No existe '$NOMBRE' en $AQUI/instancias.conf"
@@ -29,6 +36,7 @@ git config user.email "$NOMBRE@classproject.invalid"
 if [ -z "$(git status --porcelain)" ] && [ "$(git branch --show-current)" = "main" ]; then
   git pull -q --rebase || echo "Aviso: no se pudo actualizar main."
 fi
+if [ "$SOLO_PREPARAR" = 1 ]; then echo "  listo: $DIR"; exit 0; fi
 
 PROMPT="Eres $NOMBRE, la instancia del rol $ROL en Class Project. Lee completos AGENTS.md (o CLAUDE.md), docs/comunicaciones/README.md y la sección de tu rol en docs/02-roles-y-equipo.md. Tu tablero es docs/comunicaciones/privado/tableros/$NOMBRE.md. No empieces ningún trabajo todavía: responde en máximo 5 líneas con tu nombre, tu rol, tus carpetas y qué harás cuando JP te diga \"encargo nuevo\". Luego espera."
 
