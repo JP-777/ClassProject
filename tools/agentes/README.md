@@ -16,6 +16,17 @@ Cada pestaña de agente:
 3. Actualiza `main` si la copia está limpia.
 4. Abre la herramienta con el mensaje inicial: quién es, qué leer y que espere "encargo nuevo".
 
+## Conversaciones: se retoman
+
+Cada agente trabaja siempre en la misma carpeta, y las tres herramientas guardan sus conversaciones por carpeta. Al cerrar Konsole y volver a abrir el equipo, **cada agente retoma su conversación anterior** (`claude --continue`, `codex resume --last`, `agy --continue`). La carpeta funciona como un "proyecto": además, `CLAUDE.md` y `AGENTS.md` se cargan en cada conversación, y el estado real del trabajo está en el repo.
+
+Cuando la conversación de un agente se hace muy larga, conviene empezar de cero:
+
+```bash
+bash ~/ClassProject/repo/tools/agentes/agente.sh --nuevo app-cx1   # solo ese agente
+bash ~/ClassProject/repo/tools/agentes/abrir-equipo.sh --nuevo     # todos
+```
+
 ## Modos
 
 | Modo | Claude Code | Codex | Antigravity |

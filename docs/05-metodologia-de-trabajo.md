@@ -38,7 +38,8 @@ No hace falta explicarle nada más a un agente: su identidad, sus reglas y su pr
 
 - **Un encargo a la vez por agente.** Si JP quiere que un agente haga más cosas, se agregan como pendientes en su tablero, no se le piden por chat.
 - **Lo que no está en el repo, no existe.** Si JP decide algo hablando con un agente, se lo cuenta a Kit o a Cat para que quede registrado.
-- **Contexto lleno = pestaña nueva.** Cuando la conversación de un agente se hace muy larga, se cierra su pestaña y se vuelve a abrir con `bash ~/ClassProject/repo/tools/agentes/agente.sh <nombre>`. No pierde nada: su trabajo está en el repo y en su tablero.
+- **Cerrar Konsole no borra nada.** Al volver a abrir el equipo, cada agente retoma su conversación anterior.
+- **Contexto lleno = conversación nueva.** Cuando la conversación de un agente se hace muy larga, se cierra su pestaña y se abre de cero con `bash ~/ClassProject/repo/tools/agentes/agente.sh --nuevo <nombre>`. No pierde nada importante: su trabajo está en el repo y en su tablero.
 - **Si un agente hace algo fuera de lo esperado** (toca carpetas ajenas, otros repos o pide secretos), se cierra su pestaña y se le avisa a Kit. Los agentes trabajan sin confirmaciones con los permisos de JP.
 - **El límite real es cuánto puede revisar JP.** Si se acumulan PR sin revisar, se abren menos agentes, no más.
 - **Si se acaba la cuota de Cat**, Kit dirige solo y marca sus decisiones como "pendiente de revisión". Si se acaba la de un agente, sus encargos esperan o Kit los pasa a otra herramienta.

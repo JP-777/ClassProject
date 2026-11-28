@@ -3,6 +3,7 @@
 # por agente (instancias.conf), cada una en su carpeta, más dos auxiliares en
 # ~/ClassProject/repo. Todas usan el perfil de Konsole indicado.
 # Uso: abrir-equipo.sh                  prepara carpetas y abre el equipo (sin confirmaciones)
+#      abrir-equipo.sh --nuevo          todos empiezan con conversación nueva (por defecto retoman la anterior)
 #      abrir-equipo.sh --solo-carpetas  solo crea o actualiza las carpetas
 # Variables: PERFIL_KONSOLE (por defecto "Profile 1") · MODO_AGENTES=total|seguro
 #            CLASSPROJECT_DIR (por defecto ~/ClassProject)
@@ -11,6 +12,7 @@ AQUI="$(dirname "$(readlink -f "$0")")"
 RAIZ="${CLASSPROJECT_DIR:-$HOME/ClassProject}"
 PERFIL="${PERFIL_KONSOLE:-Profile 1}"
 MODO="${MODO_AGENTES:-total}"
+NUEVA=0; [ "${1:-}" = "--nuevo" ] && NUEVA=1
 
 instancias() { grep -v -E '^\s*(#|$)' "$AQUI/instancias.conf" | cut -d'|' -f1; }
 
@@ -30,7 +32,7 @@ fi
 
 TABS="$(mktemp --suffix=.konsole-tabs)"
 for nombre in $(instancias); do
-  echo "title: $nombre ;; workdir: $RAIZ/agentes/$nombre ;; profile: $PERFIL ;; command: env MODO_AGENTES=$MODO bash $AQUI/agente.sh $nombre" >> "$TABS"
+  echo "title: $nombre ;; workdir: $RAIZ/agentes/$nombre ;; profile: $PERFIL ;; command: env MODO_AGENTES=$MODO SESION_NUEVA=$NUEVA bash $AQUI/agente.sh $nombre" >> "$TABS"
 done
 for i in 1 2; do
   echo "title: aux-$i ;; workdir: $RAIZ/repo ;; profile: $PERFIL ;; command: bash" >> "$TABS"
