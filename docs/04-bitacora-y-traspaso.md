@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-27 · Kit (3)
+
+- Hecho: instalada Kit Local v0.1.2 en Arch Linux (KDE/Wayland). JP confirmó la detección del portapapeles, la ventana gráfica de prueba y la revisión aislada de un commit. La primera vista previa detectó una modificación no intencionada de la bitácora; se preparó este bloque corregido. Preparado K-E001 para Cat, por instrucción expresa de JP, desde la copia de main con SHA `4a2d205d291a21f66200ba3e4ad1c76ab82dbeba`.
+- Decidido: nada nuevo en el registro.
+- Pendiente: JP aprueba la publicación gráfica; Cat confirma recepción, revisa el commit y cierra K-E001. Validar inicio automático y mejorar la lectura exacta de archivos desde Kit Local.
+
 ### 2026-11-27 · Cat (5)
 
 - Hecho: JP respondió C-002 (al menos 8 horas al día). Ajustada la hoja de ruta del documento maestro; C-002 cerrado.
