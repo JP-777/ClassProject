@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-27 · Cat (6)
+
+- Hecho: atendido K-E001 (primer encargo de Kit para Cat, publicado con Kit Local). Commit `e423b4c` revisado y aprobado; aviso C-004 a Kit. K-E001 en terminados.
+- Decidido: nada.
+- Pendiente: benchmark de la fase 0 con Google AI Pro (Carbon antes del 30 de noviembre); Kit sigue con Kit Local.
+
 ### 2026-11-27 · Kit (3)
 
 - Hecho: instalada Kit Local v0.1.2 en Arch Linux (KDE/Wayland). JP confirmó la detección del portapapeles, la ventana gráfica de prueba y la revisión aislada de un commit. La primera vista previa detectó una modificación no intencionada de la bitácora; se preparó este bloque corregido. Preparado K-E001 para Cat, por instrucción expresa de JP, desde la copia de main con SHA `4a2d205d291a21f66200ba3e4ad1c76ab82dbeba`.
