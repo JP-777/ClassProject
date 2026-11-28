@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-27 · Cat (7)
+
+- Hecho: JP y Kit cerraron Kit Local 2.0 (con lectura). Se da por concluido el sistema de comunicación.
+- Decidido: sistema de comunicación concluido (ver registro).
+- Pendiente: verificar la API de Gemini con los créditos de AI Pro y correr el benchmark (Carbon antes del 30 de noviembre); revisar los términos vigentes de Gemini para menores. Son las dos condiciones de la puerta de la fase 0.
+
 ### 2026-11-27 · Kit (4)
 
 - Hecho: Cat aprobó e423b4c y cerró K-E001; escritura gráfica de Kit Local v0.1.2 validada de extremo a extremo. JP probó la lectura de respaldo con v0.2.0 y entregó los cinco documentos solicitados, con base 5273d477579e11ae2f295c89565ac9d4d9fa4975. Preparado cierre de C-004.
