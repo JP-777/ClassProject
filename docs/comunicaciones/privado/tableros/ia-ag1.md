@@ -2,7 +2,7 @@
 
 ## En curso
 
-- [K-E002](../encargos/activos/K-E002-prueba-ciclo-automatico.md) · Prueba del ciclo automático · alta
+(nada)
 
 ## Pendientes
 
@@ -14,4 +14,4 @@
 
 ## Terminados recientes
 
-(nada)
+- [K-E002](../encargos/terminados/2026-11/K-E002-prueba-ciclo-automatico.md) · Prueba del ciclo automático
