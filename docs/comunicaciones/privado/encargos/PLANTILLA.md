@@ -1,7 +1,7 @@
 ---
 id: K-E000
 titulo: Título corto
-para: plataforma-claude-1
+para: plat-cl1
 de: Kit
 estado: pendiente        # pendiente | en-curso | bloqueado | terminado
 prioridad: normal        # alta | normal | baja

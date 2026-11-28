@@ -1,4 +1,4 @@
-# Tablero de plataforma-claude-1
+# Tablero de ia-ag1
 
 ## En curso
 

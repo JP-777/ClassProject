@@ -67,7 +67,7 @@ Cuántas instancias trabajan a la vez en cada rol, como máximo. Son topes, no m
 1. **Una instancia = un encargo en curso = una rama = un git worktree propio.** Dos instancias nunca trabajan en la misma rama ni en la misma carpeta de trabajo.
 2. **El encargo es el candado:** cada instancia trabaja solo el encargo que tiene En curso en su tablero (`docs/comunicaciones/privado/tableros/`), uno a la vez. Si el encargo es de código, enlaza su rama y su PR.
 3. **Dos instancias del mismo rol no tocan los mismos archivos a la vez.** Si un encargo lo exige, Dirección los ordena uno tras otro.
-4. **Nombre de cada instancia:** `<rol>-<herramienta>-<n>`, por ejemplo `app-codex-1` o `app-claude-2`, en el título de la rama y de la PR. Así se sabe quién hizo qué.
+4. **Nombre de cada instancia:** `<rol>-<herramienta><n>` abreviado, por ejemplo `app-cx1` o `app-cl2` (roles: `plat`, `app`, `ia`, `cal`; herramientas: `cl` Claude Code, `cx` Codex, `ag` Antigravity), en el título de la rama y de la PR. Así se sabe quién hizo qué.
 5. **Calidad revisa con una herramienta distinta a la del autor.** Una PR de Codex la revisa una instancia de Claude o de Antigravity, y al revés.
 6. Al terminar, la instancia deja en la PR un resumen de lo que hizo, lo que no hizo y lo que queda pendiente, para que otra instancia pueda continuar sin contexto previo.
 
@@ -94,7 +94,7 @@ Solo sirven para escribir más corto en la documentación y en los prompts. Los 
 | **Cat** | Mano derecha: el chat de Claude del proyecto "Class Project" | chat principal de Claude |
 | **Kit** | Mano izquierda: el chat de ChatGPT del proyecto | chat principal de GPT |
 
-Los nombres son solo para los dos chats de dirección. Las instancias de Claude Code, Codex y Antigravity siguen usando `<rol>-<herramienta>-<n>`: `plataforma-claude-1` es un agente, no Cat.
+Los nombres son solo para los dos chats de dirección. Las instancias de Claude Code, Codex y Antigravity siguen usando `<rol>-<herramienta><n>`: `plat-cl1` es un agente, no Cat.
 
 ### Cat: mano derecha (Claude, asistente principal)
 

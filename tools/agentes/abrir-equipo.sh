@@ -4,12 +4,12 @@
 # ~/ClassProject/repo. Todas usan el perfil de Konsole indicado.
 # Uso: abrir-equipo.sh                  prepara carpetas y abre el equipo (sin confirmaciones)
 #      abrir-equipo.sh --solo-carpetas  solo crea o actualiza las carpetas
-# Variables: PERFIL_KONSOLE (por defecto "Perfil 1") · MODO_AGENTES=total|seguro
+# Variables: PERFIL_KONSOLE (por defecto "Profile 1") · MODO_AGENTES=total|seguro
 #            CLASSPROJECT_DIR (por defecto ~/ClassProject)
 set -eu
 AQUI="$(dirname "$(readlink -f "$0")")"
 RAIZ="${CLASSPROJECT_DIR:-$HOME/ClassProject}"
-PERFIL="${PERFIL_KONSOLE:-Perfil 1}"
+PERFIL="${PERFIL_KONSOLE:-Profile 1}"
 MODO="${MODO_AGENTES:-total}"
 
 instancias() { grep -v -E '^\s*(#|$)' "$AQUI/instancias.conf" | cut -d'|' -f1; }

@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-28 · Cat (2)
+
+- Hecho: `abrir-equipo.sh` usa el perfil de Konsole "Profile 1" y prepara las carpetas de los agentes antes de abrir. Instancias renombradas: `plat-cl1`, `app-cx1`, `ia-ag1`, `cal-cl1`, con sus tableros. Aviso C-005 a Kit. JP instaló Antigravity CLI (`agy` 1.5.18).
+- Decidido: nombres cortos de instancia `<rol>-<herramienta><n>`.
+- Pendiente: JP abre el equipo con la versión nueva; Kit cierra C-005; prepaga de Gemini.
+
 ### 2026-11-28 · Cat
 
 - Hecho: `tools/agentes/` (abrir-equipo.sh, agente.sh, instancias.conf, README) y tableros de las 4 instancias. Probado con herramientas simuladas.

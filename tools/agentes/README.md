@@ -4,7 +4,7 @@
 bash ~/ClassProject/repo/tools/agentes/abrir-equipo.sh
 ```
 
-Primero prepara la carpeta de cada agente en `~/ClassProject/agentes/<nombre>`: la clona si no existe y la actualiza si está limpia. Después abre una ventana de Konsole con el perfil **"Perfil 1"**: una pestaña por instancia de `instancias.conf`, cada una en su carpeta, y dos pestañas auxiliares (`aux-1`, `aux-2`) en `~/ClassProject/repo` para comandos sueltos.
+Primero prepara la carpeta de cada agente en `~/ClassProject/agentes/<nombre>`: la clona si no existe y la actualiza si está limpia. Después abre una ventana de Konsole con el perfil **"Profile 1"**: una pestaña por instancia de `instancias.conf`, cada una en su carpeta, y dos pestañas auxiliares (`aux-1`, `aux-2`) en `~/ClassProject/repo` para comandos sueltos.
 
 - Otro perfil: `PERFIL_KONSOLE="Mi perfil" bash tools/agentes/abrir-equipo.sh`
 - Solo preparar las carpetas, sin abrir nada: `bash tools/agentes/abrir-equipo.sh --solo-carpetas`
@@ -12,7 +12,7 @@ Primero prepara la carpeta de cada agente en `~/ClassProject/agentes/<nombre>`: 
 Cada pestaña de agente:
 
 1. Trabaja en su propia copia del repo, nunca en la de otra instancia.
-2. Configura los commits de esa copia con el nombre de la instancia (`app-codex-1 <app-codex-1@classproject.invalid>`).
+2. Configura los commits de esa copia con el nombre de la instancia (`app-cx1 <app-cx1@classproject.invalid>`).
 3. Actualiza `main` si la copia está limpia.
 4. Abre la herramienta con el mensaje inicial: quién es, qué leer y que espere "encargo nuevo".
 

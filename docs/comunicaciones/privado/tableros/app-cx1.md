@@ -1,4 +1,4 @@
-# Tablero de calidad-claude-1
+# Tablero de app-cx1
 
 ## En curso
 

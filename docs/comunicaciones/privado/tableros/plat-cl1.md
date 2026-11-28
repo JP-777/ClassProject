@@ -1,4 +1,4 @@
-# Tablero de ia-antigravity-1
+# Tablero de plat-cl1
 
 ## En curso
 

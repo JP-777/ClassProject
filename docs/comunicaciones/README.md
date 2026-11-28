@@ -62,7 +62,7 @@ Si te bloqueas, muévelo a **Bloqueados** con el motivo en una línea, avisa a q
 2. Agrega la línea al final de **Pendientes** del tablero del destinatario (o más arriba, si es urgente).
 3. Commit `encargo: <ID> nuevo para <destinatario>` y push.
 
-**ID de un encargo:** `<prefijo>-E<número>` con el prefijo de quien lo crea y su propia cuenta: `J-E001` (JP), `C-E001` (Cat), `K-E001` (Kit). Un agente usa el nombre de su instancia: `app-codex-1-E001`. Así dos autores nunca repiten un ID.
+**ID de un encargo:** `<prefijo>-E<número>` con el prefijo de quien lo crea y su propia cuenta: `J-E001` (JP), `C-E001` (Cat), `K-E001` (Kit). Un agente usa el nombre de su instancia: `app-cx1-E001`. Así dos autores nunca repiten un ID.
 
 **Quién da encargos a quién:**
 - JP: a cualquiera.
@@ -72,7 +72,7 @@ Si te bloqueas, muévelo a **Bloqueados** con el motivo en una línea, avisa a q
 
 ## Canales
 
-Un canal es una conversación entre dos: `privado/canales/<a>-<b>.md` (por ejemplo `cat-kit.md`, `kit-plataforma-claude-1.md`). Sirve para preguntas, avisos y revisiones. **Las tareas no van en el canal: van como encargo.**
+Un canal es una conversación entre dos: `privado/canales/<a>-<b>.md` (por ejemplo `cat-kit.md`, `kit-plat-cl1.md`). Sirve para preguntas, avisos y revisiones. **Las tareas no van en el canal: van como encargo.**
 
 Formato de un mensaje:
 
