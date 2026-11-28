@@ -3,7 +3,7 @@ id: K-E003
 titulo: Benchmark en el repositorio
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: alta
 contexto: nuevo
 creado: 2026-11-28
