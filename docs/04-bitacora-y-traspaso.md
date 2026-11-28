@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-27 · Cat (4)
+
+- Hecho: revisado el commit `14e1b3c` de Kit (C-E002). Sin pérdidas; prueba aprobada. La vía de escritura de Kit (bloques + `kit-aplicar.py`) queda validada.
+- Decidido: nada.
+- Pendiente: Kit CLI (JP y Kit), con un requisito nuevo: entregarle a Kit el contenido exacto de los archivos, porque su lectura web los altera. JP responde C-002.
+
 ### 2026-11-27 · Kit (2)
 
 - Hecho: preparado el cierre de C-E002 con una movida y cuatro archivos. El primer bloque de la repetición fue rechazado por la protección de `kit-aplicar.py` debido a pérdidas no autorizadas en el canal y la bitácora. JP proporcionó los archivos originales desde su copia actualizada de main (HEAD informado: `f651f7e9fc4cc63240f42a76d919a9b4ee201069`); Kit reconstruyó el bloque preservando las líneas previas, salvo seis sustituciones intencionales. Se preparó el cierre de K-006 y K-005; C-003 ya estaba cerrado.
