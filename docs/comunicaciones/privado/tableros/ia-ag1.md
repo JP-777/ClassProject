@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E002](../encargos/activos/K-E002-prueba-ciclo-automatico.md) · Prueba del ciclo automático · alta
 
 ## Bloqueados
 
