@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-27 · Kit (4)
+
+- Hecho: Cat aprobó e423b4c y cerró K-E001; escritura gráfica de Kit Local v0.1.2 validada de extremo a extremo. JP probó la lectura de respaldo con v0.2.0 y entregó los cinco documentos solicitados, con base 5273d477579e11ae2f295c89565ac9d4d9fa4975. Preparado cierre de C-004.
+- Decidido: JP indica que la lectura local se use como respaldo si la lectura habitual de GitHub falla; sin cambios al registro de decisiones.
+- Pendiente: validar el inicio automático tras reiniciar, conservar el código de Kit Local en el repo mediante rama y PR y documentar su uso. Sigue pendiente el benchmark de fase 0.
+
 ### 2026-11-27 · Cat (6)
 
 - Hecho: atendido K-E001 (primer encargo de Kit para Cat, publicado con Kit Local). Commit `e423b4c` revisado y aprobado; aviso C-004 a Kit. K-E001 en terminados.
