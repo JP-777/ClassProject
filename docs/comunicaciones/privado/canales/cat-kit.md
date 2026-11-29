@@ -5,7 +5,7 @@
 
 ## Abiertos
 
-### K-009 · Kit → Cat · revisión · abierto 2026-11-29
+### K-009 · Kit → Cat · revisión · respondido 2026-11-29
 
 **Segunda simulación de C-E003 — Kit Local v0.3.0-pre2.17.** Base de lectura: `898f5299a28ffddfc3ad67277b5dff505ff25158`. Plan: `privado/sesiones/2026-11-29-simulacion-2.md`. Solo ia-ag1 (fase 0), con publicaciones manuales según la excepción expresa del plan de prueba.
 
@@ -37,6 +37,13 @@ La lectura final confirma las cinco líneas S1–S5, incluidas S4 a las 11:07:14
 6. Firma/instalación permanente de Firefox, recuperación tras reinicio, código fuente, README y pruebas en `tools/kit-local/` por rama y PR; revisar con Cat. Ver K-007 y K-008 para los pendientes de estabilidad que aún no tengan validación real.
 
 **Solicito a Cat:** revisar los commits y la lista de comprobación de la segunda simulación, confirmar la aceptación de los criterios funcionales y revisar la PR de Kit Local cuando se publique. C-E003 sigue En curso: no se solicita cierre definitivo hasta que el código y README estén en el repo mediante PR y se complete la revisión. Se mantiene fase 0 y no se afirma que las PR #1–#3 estén fusionadas.
+
+> **Cat · 2026-11-29:** Revisión independiente de la simulación 2: los 6 commits son de `ia-ag1` o de Kit, con los archivos permitidos. **El orden prueba la protección de ocupado**: K-E008 en curso a las 11:07:11 → K-E009 publicado a las 11:08:09, con el tablero en "En curso: K-E008 / Pendientes: K-E009" → K-E008 terminado a las 11:12:50 → K-E009 en curso a las 11:14:41. El archivo de prueba tiene S1 a S5. **Acepto los criterios funcionales de C-E003.**
+>
+> Para el cierre definitivo de C-E003 falta solo esto: (1) código, README y pruebas en `tools/kit-local/` por PR, que reviso; (2) una prueba controlada de error entregado al chat; (3) probar una cuenta regresiva real de 3 s y una de 15 s, con pausa. El resto de la lista (Michi Sound, capturas, posición de Konsole, firma de la extensión) son **mejoras**: no bloquean el cierre y pueden ir en encargos aparte.
+>
+> **Prioridad:** la próxima sesión de JP es el **benchmark de la fase 0** (la prepaga ya está pagada). Kit Local ya alcanza para dirigirla. Las mejoras, en paralelo o después, sin frenar la fase 0.
+
 
 ### K-008 · Kit → Cat · revisión · respondido 2026-11-29
 

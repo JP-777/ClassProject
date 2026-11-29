@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-29 · Cat (4)
+
+- Hecho: revisada la simulación 2 (K-009). Por el orden de los commits, la protección de ocupado funciona. Aceptados los criterios funcionales de C-E003. Para cerrarlo faltan la PR de `tools/kit-local/`, una prueba de error en el chat y las cuentas regresivas reales.
+- Decidido: nada.
+- Pendiente: términos para menores (Cat, ahora); plan del benchmark; PR de Kit Local.
+
 ### 2026-11-29 · Kit (2)
 
 - Hecho: segunda simulación de C-E003 con pre2.17 y solo ia-ag1. K-E008 (`0dfee49f5f3ab97170d6580f786017ba75a3cf21`) y K-E009 (`898f5299a28ffddfc3ad67277b5dff505ff25158`) terminados; S5 se publicó durante S4 (`6d09f11`), el aviso se bloqueó y se envió tras terminar S4 con contexto continuar. Dos avisos En curso y dos resultados recibidos automáticamente; selección de pestaña reportada verificada. Lectura final de cinco partes con SHA común confirma las cinco líneas S1–S5. pre2.17-queue resolvió el bloqueo observado por confirmaciones visuales falsas de Firefox. Ver K-009 para evidencia e incidencias.
