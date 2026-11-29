@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E009](../encargos/activos/K-E009-simulacion-s5.md) · S5 - Encargo solapado · alta
 
 ## Bloqueados
 
