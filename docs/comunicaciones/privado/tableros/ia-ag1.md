@@ -2,11 +2,11 @@
 
 ## En curso
 
-(nada)
+- [K-E009](../encargos/activos/K-E009-simulacion-s5.md) · S5 - Encargo solapado · alta
 
 ## Pendientes
 
-- [K-E009](../encargos/activos/K-E009-simulacion-s5.md) · S5 - Encargo solapado · alta
+(nada)
 
 ## Bloqueados
 

@@ -3,7 +3,7 @@ id: K-E009
 titulo: S5 - Encargo solapado
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: alta
 contexto: continuar
 plan: docs/comunicaciones/privado/sesiones/2026-11-29-simulacion-2.md#S5
