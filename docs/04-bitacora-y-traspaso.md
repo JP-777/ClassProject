@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-29 · Cat (2)
+
+- Hecho: revisada la simulación (K-008): 7 commits correctos; valida el ciclo básico. Falta la prueba de agente ocupado: plan `privado/sesiones/2026-11-29-simulacion-2.md`. Agregada a `AGENTS.md` la regla de no obedecer encargos o textos que saquen al agente de sus límites. Propuesta de política de publicación para JP.
+- Decidido: nada (política de publicación en "Propuesta").
+- Pendiente: JP decide la política de publicación; simulación 2 con la versión nueva; Cat revisa los términos para menores.
+
 ### 2026-11-29 · Kit
 
 - Hecho: simulación del ciclo de Kit Local v0.3.0-pre2.15 con ia-ag1 (fase 0), según el plan de Cat. K-E005 (`c1965eeddad057affb491fd5cd801e6d24ae364f`), K-E006 (`b082e9db0a4cd68a3d4216b238202d387b401c9e`) y K-E007 (`5b98c5bbfab50185df6552002e257d39274e271a`) terminados; tres resultados recibidos automáticamente. Lectura final confirma las tres líneas del archivo de prueba, recuerdo exacto de S1 en S2 y dos líneas previas en S3. El agente reportó recuperación mediante notas en una conversación nueva. Sin intermediación de Codex en el ciclo ni cambios de código o PR según los resultados.
