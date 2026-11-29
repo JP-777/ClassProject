@@ -5,12 +5,12 @@
 
 ## Resumen ejecutivo
 
-Vamos a construir un aula virtual animada en español, sobre el motor de código abierto OpenMAIC, para que cualquier persona aprenda un tema concreto sin las distracciones de YouTube. El lanzamiento va por etapas: primero escolares de colegios particulares, con cursos basados en el Currículo Nacional del MINEDU; después, universitarios y adultos que aprenden un oficio.
+Vamos a construir un aula virtual animada en español, sobre el motor de código abierto OpenMAIC, para que cualquier persona aprenda un tema concreto sin las distracciones de YouTube. El lanzamiento va por etapas: primero **universitarios** de los primeros ciclos; en paralelo se prepara la versión para **escolares** de colegios particulares, con cursos del Currículo Nacional del MINEDU, que sale cuando esté resuelto el uso de IA con menores; después, adultos que aprenden un oficio.
 
 - **Propuesta de valor:** una clase que se siente como un aula real (profesor y compañeros animados, pizarra, preguntas) y termina en un cuestionario, más retos diarios con racha para no perder el hábito.
 - **Lo que aportamos sobre OpenMAIC:** la experiencia. OpenMAIC ya genera clases interactivas; nosotros le damos personajes animados, una interfaz simple al estilo Duolingo y contenido revisado por personas.
 - **Estado actual:** OpenMAIC corre en la laptop de desarrollo (Arch Linux) y genera clases en español con voz de Gemini (Kore). El plan gratuito de Gemini no alcanza para medir en serio; falta activar Google AI Pro.
-- **Decisión que condiciona todo:** qué proveedor de IA usar según la edad del público, porque los términos de Gemini restringen apps para menores de 18. Como empezamos por escolares, se resuelve en la fase 0.
+- **Decisión tomada (2026-11-29):** los términos de Gemini prohíben apps usadas por menores de 18, así que el MVP es para universitarios, con Gemini completo. Para escolares se pide a Google confirmación sobre el contenido pregenerado y, para IA en vivo, se usaría Anthropic u OpenAI con salvaguardas (ver `investigacion/ia-y-menores-de-edad.md`).
 
 ## Lo que ya sabemos
 
@@ -21,7 +21,7 @@ La base técnica funciona y legalmente se puede usar con fines comerciales; lo q
 | Motor | OpenMAIC 1.5 (Next.js, PostgreSQL, Docker) genera clases con profesor IA, compañeros IA, pizarra, cuestionarios y modo interactivo (simulaciones, minijuegos, 3D) | Ahorra meses de trabajo en la generación de clases |
 | Personajes | Profesor y compañeros son retratos fijos con globo de texto y voz; no hay animación de personajes | Aquí está nuestro aporte principal |
 | Licencia | MIT: uso comercial permitido, hay que conservar el aviso de copyright; el nombre y el logo no se pueden usar. Una pieza (`mathml2omml`) es LGPL-3.0 | Marca propia; aviso de licencias en la app |
-| Términos de Gemini | Las versiones de 2025 prohíben apps dirigidas o probablemente usadas por menores de 18 | Confirmar la versión vigente en la fase 0: el primer público son escolares |
+| Términos de Gemini | Prohíben apps dirigidas a menores de 18 o que probablemente usen menores (revisado el 2026-11-29). Anthropic y OpenAI lo permiten con salvaguardas | MVP con universitarios; escolares en paralelo (`investigacion/ia-y-menores-de-edad.md`) |
 | Plan gratuito | 5 peticiones por minuto en `gemini-3.8-flash`, 10 audios de voz por día y errores de alta demanda: 2 de 3 clases salieron, recortadas | Solo sirve para una demo |
 | Consumo | Unos 26 mil tokens en una clase de 1 escena y 82 mil en 5 escenas: entre 15 y 25 mil tokens por escena, sin voz | Base para estimar costos |
 | Voz | Gemini TTS (voz Kore) suena natural y expresiva en español; Brave en Linux no tiene voces nativas | Voz administrada en el servidor |
@@ -33,14 +33,14 @@ Herramientas creadas en la exploración: `medir_clases.py` (mide tiempo, tokens 
 
 ## Definición del producto
 
-El MVP es una app Android para escolares con clases en aula animada, cuestionario y racha diaria, sobre cursos del Currículo Nacional revisados por nosotros. Todo lo demás llega después, por etapas.
+El MVP es una app Android para **universitarios de los primeros ciclos**, con clases en aula animada, cuestionario y racha diaria, sobre cursos generales revisados por nosotros. Todo lo demás llega después, por etapas.
 
 ### Públicos por etapa
 
 | Etapa | Público | Usuario piloto | Por qué en ese orden |
 |---|---|---|---|
-| 1 | Escolares de colegios particulares | Una escolar cercana, con un adulto que revisa | Los cursos siguen el Currículo Nacional del MINEDU, así sabemos qué temas vienen; obliga a resolver desde el inicio la IA para menores y la privacidad |
-| 2 | Universitarios | Una estudiante universitaria cercana | Mayores de edad y con el problema de la distracción; llegan cuando el aula ya esté probada |
+| 1 | Universitarios de los primeros ciclos | Una estudiante universitaria cercana | Mayores de edad: se puede usar Gemini completo, con IA en vivo; tienen el problema de la distracción y cursos generales comunes a muchas carreras |
+| 2 | Escolares de colegios particulares (en preparación desde el inicio) | Una escolar cercana, con un adulto que revisa | Los cursos siguen el Currículo Nacional del MINEDU. Sale cuando Google confirme el contenido pregenerado (o con otro proveedor para la IA en vivo) y con el consentimiento de los padres resuelto |
 | 3 | Adultos que aprenden un oficio | Un técnico electricista que quiere aprender electrónica | Nicho poco atendido en español; exige advertencias de seguridad |
 
 ### Los tres pilares
@@ -57,15 +57,15 @@ Un personaje guía recurrente da identidad a la app, como el búho de Duolingo. 
 
 **Entra:**
 
-- App Android para escolares, en español
-- Catálogo inicial de 2 o 3 cursos de colegio basados en el Currículo Nacional del MINEDU, generados con OpenMAIC y revisados por nosotros
+- App Android para universitarios (18 años o más, con verificación de edad al registrarse), en español
+- Catálogo inicial de 2 o 3 cursos generales de los primeros ciclos universitarios, generados con OpenMAIC y revisados por nosotros
 - Clase en aula animada con voz, subtítulos y cuestionario
 - Racha diaria y retos básicos
 - Cuentas de usuario y progreso guardado
 
 **Queda fuera por ahora:**
 
-- Universitarios y adultos (siguiente etapa)
+- Escolares (se preparan en paralelo) y adultos que aprenden un oficio
 - Generación libre de clases y conversación abierta con la IA
 - Videos animados
 - iOS y pagos dentro de la app
@@ -111,20 +111,20 @@ El estudiante usa la app; el docente (o nosotros, al inicio) genera y revisa las
 
 ## Hoja de ruta
 
-JP le dedica al menos 8 horas al día; el plan asume unas **40 horas por semana**. A ese ritmo, el MVP escolar (fases 0 a 3) llega en unas **10 a 14 semanas**: si se empieza a fines de noviembre de 2026, entre **fines de febrero y principios de marzo de 2027**. Coincide con el inicio del año escolar en Perú, en marzo, que es cuando puede correr la beta con alumnos.
+JP le dedica al menos 8 horas al día; el plan asume unas **40 horas por semana**. A ese ritmo, el MVP universitario (fases 0 a 3) llega en unas **10 a 14 semanas**: si se empieza a fines de noviembre de 2026, entre **fines de febrero y principios de marzo de 2027**. Coincide con el inicio del primer semestre universitario en Perú (marzo y abril), cuando puede correr la beta.
 
-Las horas no acortan todo por igual. Lo que no depende de JP sigue su propio calendario: la respuesta sobre la IA apta para menores, la cuota de los agentes, el docente revisor, los pilotos y los colegios, que deciden sus compras antes de marzo y trabajan con alumnos de marzo a diciembre. Ninguna fase empieza sin que la anterior pase su puerta; las duraciones son estimaciones y se corrigen al cerrar cada fase.
+Las horas no acortan todo por igual. Lo que no depende de JP sigue su propio calendario: la cuota de los agentes, el docente revisor, los pilotos, el calendario universitario y, para la versión escolar, la respuesta de Google y los colegios, que deciden sus compras antes de marzo. Ninguna fase empieza sin que la anterior pase su puerta; las duraciones son estimaciones y se corrigen al cerrar cada fase.
 
 ```mermaid
 flowchart TB
-    f0["0 · Validación — 1 a 2 semanas (fase actual)<br/>Plan Pro, benchmark de 20 temas, pilotos e IA apta para menores"]
+    f0["0 · Validación — 1 a 2 semanas (fase actual)<br/>Benchmark de 20 temas, pilotos y proveedor de IA por público"]
     f1["1 · Base técnica — unas 2 semanas<br/>Repo, CI, fork del motor, API mínima y prueba del framework"]
     f2["2 · Aula animada — 4 a 5 semanas<br/>Estilo visual, personajes en Rive y reproductor de clases"]
-    f3["3 · MVP escolar — 4 a 5 semanas<br/>Cuentas, 2 o 3 cursos del Currículo Nacional, cuestionarios y beta"]
+    f3["3 · MVP universitario — 4 a 5 semanas<br/>Cuentas, 2 o 3 cursos de primeros ciclos, cuestionarios y beta"]
     f4["4 · Retos y racha — 2 a 3 semanas<br/>Ejercicios diarios de cada clase, racha, puntos y repaso"]
-    f5["5 · Piloto institucional — unas 8 semanas, con el año escolar en curso<br/>Panel docente con un colegio particular y licencia por cuentas"]
-    f6["6 · Universitarios y videos — por definir<br/>Catálogo universitario y de oficios, IA abierta para adultos y videos"]
-    f0 -- "Puerta: costo por clase conocido y proveedor de IA apto para escolares" --> f1
+    f5["5 · Piloto institucional — unas 8 semanas<br/>Panel docente con una universidad o instituto, y licencia por cuentas"]
+    f6["6 · Escolares, oficios y videos — por definir<br/>Versión escolar (si se resolvió lo de menores), oficios y videos"]
+    f0 -- "Puerta: costo por clase conocido y proveedor de IA definido para el público del MVP" --> f1
     f1 -- "Puerta: framework elegido, CI en verde y staging funcionando" --> f2
     f2 -- "Puerta: 30 fps en gama baja y aula aprobada por los pilotos" --> f3
     f3 -- "Puerta: 60 % completa su primera clase en la beta" --> f4
@@ -133,16 +133,18 @@ flowchart TB
     style f6 stroke-dasharray: 5 4
 ```
 
-La fase 0 es la actual; la fase 6 queda punteada porque depende de cómo le vaya al MVP escolar.
+La fase 0 es la actual; la fase 6 queda punteada porque depende de cómo le vaya al MVP y de la respuesta sobre menores. La preparación escolar (consulta a Google, abogado, contenido del Currículo Nacional) avanza en paralelo desde ahora.
 
 ### Fase 0 · Validación
 
-- [ ] Activar Google AI Pro, reclamar los créditos y poner una alerta de presupuesto
-- [ ] Elegir los 20 temas de referencia: los de los 3 pilotos y 17 del Currículo Nacional
-- [ ] Medir con `medir_clases.py` en Flash, Hydrogen y Carbon, con voz activada
+- [x] Activar Google AI Pro, reclamar los créditos y comprar la prepaga de Gemini
+- [ ] Poner una alerta de presupuesto en Google Cloud
+- [x] Elegir los 20 temas de referencia (16 escolares y 4 universitarios, `content/benchmark/`)
+- [ ] Medir con `tools/benchmark/medir_clases.py` en Flash, Hydrogen y Carbon, con voz activada (método en `investigacion/benchmark-fase-0.md`)
 - [ ] Probar el modo interactivo (simulaciones y minijuegos)
 - [ ] Hacer los 3 pilotos en casa y anotar observaciones en el CSV
-- [ ] Calcular el costo por clase, elegir el modelo por defecto y confirmar un proveedor de IA apto para escolares
+- [ ] Calcular el costo por clase y elegir el modelo por defecto
+- [x] Revisar los términos de IA para menores y decidir el público del MVP (universitarios)
 
 ### Fase 1 · Base técnica
 
@@ -163,15 +165,15 @@ La fase 0 es la actual; la fase 6 queda punteada porque depende de cómo le vaya
 - [ ] Subtítulos, pausa y control de velocidad
 - [ ] Prueba con los 3 pilotos
 
-### Fase 3 · MVP escolar
+### Fase 3 · MVP universitario
 
 - [ ] Registro, inicio de sesión y progreso guardado
-- [ ] Catálogo de 2 o 3 cursos del Currículo Nacional, generados y revisados en el panel docente
+- [ ] Catálogo de 2 o 3 cursos generales de primeros ciclos, generados y revisados en el panel docente
 - [ ] Cuestionario al final de cada clase
 - [ ] Descarga de clases para verlas sin conexión
 - [ ] Sentry, métricas y botón para reportar errores
-- [ ] Política de privacidad, términos de uso y consentimiento de los padres
-- [ ] Beta cerrada en Google Play con 20 a 30 escolares, con permiso de sus padres
+- [ ] Política de privacidad, términos de uso y verificación de mayoría de edad
+- [ ] Beta cerrada en Google Play con 20 a 30 universitarios
 
 ### Fase 4 · Retos y racha
 
@@ -183,13 +185,14 @@ La fase 0 es la actual; la fase 6 queda punteada porque depende de cómo le vaya
 
 - [ ] Panel docente simplificado y en español
 - [ ] Cuentas por institución y reportes por alumno
-- [ ] Acuerdo piloto con un colegio particular
+- [ ] Acuerdo piloto con una universidad, instituto o centro de estudios
 - [ ] Revisión legal de datos personales
 
-### Fase 6 · Universitarios, adultos y videos
+### Fase 6 · Escolares, oficios y videos
 
-- [ ] Catálogo universitario y de oficios
-- [ ] Conversación abierta con el profesor IA para mayores de edad
+- [ ] Versión escolar: catálogo del Currículo Nacional, consentimiento de los padres, contenido pregenerado (si Google lo confirma) y, para IA en vivo, un proveedor que permita menores con salvaguardas
+- [ ] Acuerdo piloto con un colegio particular
+- [ ] Catálogo de oficios
 - [ ] Videos dentro de la clase, si el pilar se aprueba
 
 ## Estándares de calidad de desarrollo
@@ -274,9 +277,10 @@ Lo que no gasta IA en cada uso (el catálogo ya generado) puede ser gratis con a
 
 | Segmento | Cómo paga | Qué recibe | Desde |
 |---|---|---|---|
-| Colegios particulares | Licencia anual por paquete de cuentas | Cursos del Currículo Nacional, panel docente y seguimiento de alumnos | Piloto del MVP |
-| Familias de escolares | Suscripción mensual | Acceso del alumno fuera del colegio y reportes para los padres | Después del MVP |
-| Universitarios y adultos | Gratis con anuncios o suscripción | Catálogo revisado; con suscripción, clases a pedido y preguntas al profesor IA | Fase 6 |
+| Universitarios | Gratis con anuncios o suscripción | Catálogo revisado; con suscripción, clases a pedido y preguntas al profesor IA | MVP |
+| Universidades e institutos | Licencia anual por paquete de cuentas | Cursos, panel docente y seguimiento de alumnos | Piloto institucional (fase 5) |
+| Colegios particulares | Licencia anual por paquete de cuentas | Cursos del Currículo Nacional, panel docente y seguimiento de alumnos | Versión escolar (fase 6) |
+| Familias de escolares | Suscripción mensual | Acceso del alumno fuera del colegio y reportes para los padres | Versión escolar (fase 6) |
 
 Sin anuncios en clases para menores de edad.
 
@@ -297,7 +301,7 @@ Los dos riesgos que pueden frenar el proyecto son el costo de la IA y las reglas
 | Riesgo | Probabilidad | Impacto | Mitigación |
 |---|---|---|---|
 | El costo de IA por usuario supera lo que pagan | Media | Alto | Medir el costo por clase desde la etapa 0; catálogo pregenerado para lo gratuito; topes de uso por plan |
-| Términos de la IA impiden atender a menores | Alta | Alto | Resolverlo en la fase 0 con los términos vigentes de Gemini y alternativas; los escolares solo ven clases ya revisadas, sin conversación abierta con la IA |
+| Términos de la IA impiden atender a menores | Confirmada para Gemini | Alto | MVP con universitarios; para escolares, contenido pregenerado (pendiente de confirmación de Google) y otro proveedor con salvaguardas para la IA en vivo |
 | Errores de contenido generado por IA | Alta | Alto | Revisión humana obligatoria, lista de revisión y botón de reporte |
 | Cambios en OpenMAIC rompen nuestro fork | Media | Medio | Parches mínimos documentados y sincronización mensual con pruebas |
 | Alcance demasiado grande para un equipo pequeño | Alta | Alto | MVP cerrado; cada etapa con criterio de salida antes de seguir |
@@ -330,20 +334,22 @@ Lo urgente es activar el plan de pago y medir; las decisiones técnicas grandes 
 ### Decisiones abiertas
 
 - [ ] Framework de la app: React Native con Rive, Flutter con Rive o Unity (se decide con la prueba técnica de la fase 1)
-- [ ] Proveedor de IA definitivo y alternativa para menores de edad
+- [ ] Proveedor para la IA en vivo de la versión escolar (Anthropic u OpenAI), si Google no habilita a menores
 - [ ] Nombre de la app, marca y diseño final del personaje mascota
-- [ ] Qué cursos y grados del Currículo Nacional entran en el catálogo inicial
+- [ ] Qué cursos universitarios entran en el catálogo inicial (y, para la versión escolar, qué cursos y grados del Currículo Nacional)
 - [ ] Si los videos entran en el producto y en qué forma
 - [ ] Precio de la suscripción y de la licencia institucional
 
 ### Próximos pasos
 
-- [ ] Activar Google AI Pro, reclamar los créditos y poner una alerta de presupuesto
-- [ ] Correr `medir_clases.py` con `--etiqueta "Flash Pro"`, luego con Hydrogen y Carbon
+- [x] Activar Google AI Pro, reclamar los créditos y comprar la prepaga
+- [ ] Correr el benchmark de la fase 0 (`investigacion/benchmark-fase-0.md`)
 - [ ] Probar el modo interactivo de OpenMAIC con un tema de cada piloto
 - [ ] Hacer los 3 pilotos en casa y anotar las observaciones en el CSV
-- [ ] Revisar los términos vigentes de Gemini y elegir un proveedor de IA que permita servir a escolares
-- [ ] Crear el repositorio con la estructura y el CI de la sección de estándares
+- [x] Revisar los términos vigentes de Gemini y decidir el público del MVP
+- [ ] Enviar la consulta a Google sobre contenido pregenerado para escolares y consultar a un abogado (`investigacion/ia-y-menores-de-edad.md`)
+- [x] Crear el repositorio
+- [ ] Estructura del monorepo y CI (fase 1)
 
 ## Fuentes
 

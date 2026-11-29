@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-29 · Cat (6)
+
+- Hecho: JP aprobó la recomendación sobre el público. Documento maestro actualizado (MVP universitario, versión escolar en paralelo, fases, negocio, riesgos). Método del benchmark (`investigacion/benchmark-fase-0.md`: etapas, tope de $10, rúbrica y criterio de decisión) y plan de la sesión del benchmark (`privado/sesiones/2026-11-30.md`). Borradores de la consulta a Google y de las preguntas al abogado.
+- Decidido: MVP para universitarios (ver registro).
+- Pendiente: JP pone la clave de pago y la alerta de presupuesto; sesión del benchmark; JP envía la consulta a Google y busca un abogado. Cat sigue con la preparación de la fase 1 (framework de la app, cursos universitarios).
+
 ### 2026-11-29 · Cat (5)
 
 - Hecho: investigación `docs/investigacion/ia-y-menores-de-edad.md`: Gemini prohíbe apps usadas por menores; Anthropic y OpenAI lo permiten con salvaguardas. La distinción clave es contenido pregenerado frente a IA en vivo.

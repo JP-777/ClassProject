@@ -43,6 +43,42 @@ La Ley 29733 de Protección de Datos Personales y su reglamento: el tratamiento 
 
 Decide JP.
 
+## Consultas pendientes (las envía JP)
+
+### 1. A Google: contenido pregenerado para escolares
+
+Publicarla en el foro oficial (https://discuss.ai.google.dev, categoría Gemini API) o enviarla por el soporte de Google Cloud de la cuenta con facturación. Borrador en inglés:
+
+```text
+Subject: Gemini API Age Requirements — pre-generated, human-reviewed content for a students' app
+
+We are building an educational app in Peru. We would like to confirm whether the following
+architecture complies with the "Age Requirements" section of the Gemini API Additional Terms.
+
+- Only adults (our team and teachers) use an internal tool that calls the Gemini API (paid tier)
+  to generate lessons: slides, narration audio (Gemini TTS) and quizzes.
+- Every lesson is reviewed by a teacher before publishing.
+- The published lessons are stored as static files. The students' app, which may be used by
+  people under 18, never calls the Gemini API, sends no prompts and receives no live model output.
+
+Questions:
+1. Is the students' app considered an "API Client" under the Age Requirements in this setup?
+2. If not, is this use permitted?
+3. If any live AI feature for students were added later, we understand it would not be allowed
+   with the Gemini API. Is there any approved arrangement (for example, Vertex AI or Google
+   for Education) for educational apps serving users aged 12–17?
+
+Thank you.
+```
+
+### 2. A un abogado (Ley 29733)
+
+- ¿Qué consentimiento hace falta para menores de 14 y para los de 14 a 17? ¿Cómo se acredita el consentimiento de los padres en una app?
+- ¿Hay que inscribir el banco de datos ante la Autoridad Nacional de Protección de Datos Personales?
+- ¿Qué cambia si el colegio es el que contrata (licencia institucional)?
+- Para el MVP universitario: ¿basta con que el usuario declare su fecha de nacimiento al registrarse?
+- Transferencia internacional de datos (servidores y proveedores de IA fuera del Perú).
+
 ## Fuentes
 
 - Gemini API Additional Terms of Service, sección "Age Requirements": https://ai.google.dev/gemini-api/terms
