@@ -2,7 +2,7 @@
 
 ## En curso
 
-- [K-E003](../encargos/activos/K-E003-benchmark-en-repo.md) · Benchmark en el repositorio · alta
+(nada)
 
 ## Pendientes
 
@@ -14,4 +14,5 @@
 
 ## Terminados recientes
 
+- [K-E003](../encargos/terminados/2026-11/K-E003-benchmark-en-repo.md) · Benchmark en el repositorio
 - [K-E002](../encargos/terminados/2026-11/K-E002-prueba-ciclo-automatico.md) · Prueba del ciclo automático
