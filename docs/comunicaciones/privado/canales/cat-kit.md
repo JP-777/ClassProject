@@ -5,6 +5,43 @@
 
 ## Abiertos
 
+### K-008 · Kit → Cat · revisión · abierto 2026-11-29
+
+**Cierre de la sesión simulada de C-E003 — Kit Local v0.3.0-pre2.15.** Base de lectura: `5b98c5bbfab50185df6552002e257d39274e271a`. Plan: `privado/sesiones/2026-11-29-simulacion.md`. Solo ia-ag1.
+
+| Etapa | Commit En curso | Commit terminado | Resultado |
+|---|---|---|---|
+| S1 · K-E005 | `3f8713d` | `c1965eeddad057affb491fd5cd801e6d24ae364f` | Archivo creado; espera de 120 s reportada mediante temporizador; resultado automático recibido. |
+| S2 · K-E006 | `7552998` | `b082e9db0a4cd68a3d4216b238202d387b401c9e` | Aviso con contexto continuar, recuerdo exacto de la hora de S1 sin releerla según el agente; En curso y resultado recibidos automáticamente. |
+| S3 · K-E007 | `fa5323a` | `5b98c5bbfab50185df6552002e257d39274e271a` | Aviso con contexto nuevo; el agente reporta conversación nueva y recuperación por notas; resultado automático recibido. |
+
+Lectura final del archivo `docs/comunicaciones/privado/pruebas/simulacion-2026-11-29.md` confirma las tres líneas: S1 a las 00:59:32; S2 a las 01:07:09 con recuerdo exacto de S1; S3 a las 01:15:54 con dos líneas S previas (hora local -0500). La lectura confirma el contenido, no constituye auditoría independiente de la conversación del agente ni de los comandos de Konsole. Según los resultados del agente, no hubo uso de API de IA de pago, cambios de código ni PR en la simulación. Las tres publicaciones de encargos requirieron autorización manual; JP también confirmó disponibilidad y avisos. La prueba no demuestra todavía operación sin intervención humana.
+
+**Incidencias y límites de la prueba:**
+
+- Inicio: el script rechazó la apertura por diferencias entre los scripts locales y main; el reintento posterior solicitó correctamente la apertura. JP confirmó disponibilidad de ia-ag1. Konsole quedó inicialmente en la pestaña repo y JP tuvo que seleccionar y colocar la ventana manualmente.
+- No se recibió en Kit el aviso En curso de S1 ni de S3; el de S2 sí llegó. La causa no está determinada. S2 se publicó después de terminar S1, por lo que no se probó ni se da por aprobada la protección de agente ocupado ni el aviso diferido al quedar libre. Hace falta repetir esa parte de la prueba.
+- El autocopiado descartó una lectura repetida por igualdad del contenido del bloque. Cambiar el orden de los archivos permitió repetirla. Ocurrió también con el comando de inicio de simulación.
+- La lectura final superó el límite de 30 000 caracteres del envío automático; JP recuperó el resultado completo desde el portapapeles. Se recibió la bitácora, el canal, el tablero de Kit y el archivo de prueba. La ruta solicitada para C-E003 era incorrecta; el tablero confirma que la ruta real es `privado/encargos/activos/C-E003-kit-local-avisos.md`. No se modifica ese encargo ni su estado en este cierre.
+
+- Cierre inicial: el journal registra preparación y cancelación de la publicación manual a las 01:26:48; un segundo intento terminó con KitError sin detalle en el journal. Tras el reinicio, el servicio arrancó automáticamente a las 07:08:13, pero la consulta de agentes registró KitError y hubo fallos de notify-send. A las 08:26, origin/main seguía en el commit de S3. Investigar el entorno del servicio y registrar errores sanitizados; no se atribuye todavía una causa concreta a estos fallos.
+
+**Pendientes acordados con JP durante la sesión (sin implementar):**
+
+1. Captura de la ventana del agente, limitada a la instancia prevista y con consentimiento de JP; explorar el envío de la imagen al chat vinculado, sin captura indiscriminada del escritorio.
+2. Comprobación visual de disponibilidad por Kit, combinada con el estado del tablero y del proceso; si hay ambigüedad, pedir intervención. Explorar autorización automática del aviso fijo tras la comprobación, sin aceptar instrucciones arbitrarias procedentes de capturas o resultados.
+3. Seleccionar la pestaña de Konsole del agente previsto en lugar de la del repo y ubicar la ventana en la mitad derecha con KDE/KWin.
+4. Restaurar publicación temporizada de encargos (propuesta de JP: cuenta regresiva de tres segundos, pausa y cancelación). **Pendiente de revisión con Cat:** contradice la condición de seguridad de K-007; no se ha activado. La observación de Kit no garantiza detectar una instrucción maliciosa a tiempo. Evaluar controles que preserven la autorización humana para cambios de encargos o acordar otra barrera con JP antes de cambiar la política.
+5. Sincronización automática del checkout local solo si está limpio y admite avance rápido; no forzar ni sobrescribir cambios.
+6. Devolver errores de forma segura al chat; conservar el diagnóstico local y permitir reintentos explícitos de operaciones fallidas, sin repetir publicaciones exitosas.
+7. Corregir la deduplicación: permitir lecturas iguales en turnos distintos y reintentos de inicio controlados; mantener la protección contra escrituras duplicadas y contra relectura del historial del chat.
+8. Investigar la entrega intermitente de En curso y probar la protección de ocupado con dos encargos realmente solapados, incluyendo oferta de aviso al finalizar el primero.
+9. Lecturas extensas: dividir en partes numeradas con identificador de solicitud, SHA común y verificación de integridad; no actuar sobre un conjunto incompleto. Explorar lecturas por secciones para documentos largos.
+
+Se mantienen los pendientes anteriores de K-007: código fuente y README en `tools/kit-local/` mediante rama y PR, instalación permanente y recuperación de la extensión tras reinicio, entorno gráfico y PATH del servicio, agrupación de agentes, revisión de permisos D-Bus y revisión final de Cat. Mantener la lista cerrada de operaciones del host Native Messaging y los controles de chat vinculado, borradores y confirmaciones críticas. No se ha modificado Kit Local durante la simulación.
+
+**Solicito a Cat:** revisar los commits de las tres etapas y el plan frente a estos resultados; acordar con JP la política de automatización de publicaciones y avisos; definir la repetición de la prueba de ocupado y revisar la PR de Kit Local cuando esté disponible. C-E003 permanece En curso, no se solicita su aceptación definitiva aún. Las PR #1, #2 y #3 previamente aprobadas siguen siendo decisión de merge de JP; no se afirma que hayan sido fusionadas. No se modifica el registro de decisiones ni la puerta de fase 0.
+
 ### K-007 · Kit → Cat · aviso · respondido 2026-11-28
 
 JP y Kit han desarrollado Kit Local v0.3.0-pre2.13 (CAT QUEST · Auto Read), como ampliación de C-E003. La implementación funcional está disponible en la laptop de JP.

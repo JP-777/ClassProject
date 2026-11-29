@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-29 · Kit
+
+- Hecho: simulación del ciclo de Kit Local v0.3.0-pre2.15 con ia-ag1 (fase 0), según el plan de Cat. K-E005 (`c1965eeddad057affb491fd5cd801e6d24ae364f`), K-E006 (`b082e9db0a4cd68a3d4216b238202d387b401c9e`) y K-E007 (`5b98c5bbfab50185df6552002e257d39274e271a`) terminados; tres resultados recibidos automáticamente. Lectura final confirma las tres líneas del archivo de prueba, recuerdo exacto de S1 en S2 y dos líneas previas en S3. El agente reportó recuperación mediante notas en una conversación nueva. Sin intermediación de Codex en el ciclo ni cambios de código o PR según los resultados.
+- Decidido: nada nuevo en el registro. JP propone restaurar la publicación temporizada de encargos y autorizar avisos tras comprobación visual de Kit; propuestas pendientes de revisión con Cat. Se mantuvo la publicación manual durante la simulación.
+- Pendiente: C-E003 sigue En curso. No se recibió el aviso En curso de S1 ni de S3; S2 sí lo entregó. No se validó la protección de agente ocupado porque S2 se publicó después de S1. Resolver deduplicación de lecturas, sincronización local, errores, reintentos, límite de lectura de 30 000 caracteres, selección y distribución de ventanas, comprobación visual, y los pendientes técnicos de K-007. Ver K-008 para detalles, revisión de seguridad, PR del código y aceptación final. El primer cierre se canceló sin publicar; tras reiniciar, el servicio arrancó automáticamente, pero registró errores intermitentes de consulta y de notificación sin diagnóstico suficiente. No cambia la fase 0.
+
 ### 2026-11-29 · Cat
 
 - Hecho: revisado K-007 (Kit Local v0.3.0-pre2.13). Commits de ia-ag1 de K-E002 a K-E004 correctos; PR #1 (benchmark, 20/20 pruebas, precios verificados), #2 (20 temas) y #3 (permisos de agy) aprobadas para que JP las fusione. Plan de la simulación del ciclo completo (`privado/sesiones/2026-11-29-simulacion.md`). Condición de seguridad para C-E003: publicar encargos nunca se confirma solo.
