@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E006](../encargos/activos/K-E006-simulacion-s2.md) · Simulación S2 - Conservar conversación · alta
 
 ## Bloqueados
 
