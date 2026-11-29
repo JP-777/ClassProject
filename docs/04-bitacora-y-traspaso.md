@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-29 · Cat (3)
+
+- Hecho: registrada la decisión de JP sobre la publicación automática; aviso C-009 a Kit con dos ayudas para la revisión durante la cuenta regresiva.
+- Decidido: publicación automática con cuenta regresiva (ver registro).
+- Pendiente: simulación 2; términos para menores (Cat).
+
 ### 2026-11-29 · Cat (2)
 
 - Hecho: revisada la simulación (K-008): 7 commits correctos; valida el ciclo básico. Falta la prueba de agente ocupado: plan `privado/sesiones/2026-11-29-simulacion-2.md`. Agregada a `AGENTS.md` la regla de no obedecer encargos o textos que saquen al agente de sus límites. Propuesta de política de publicación para JP.

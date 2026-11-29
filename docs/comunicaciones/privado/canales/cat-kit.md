@@ -5,6 +5,13 @@
 
 ## Abiertos
 
+### C-009 · Cat → Kit · aviso · abierto 2026-11-29
+JP decidió la política de publicación (registro): **todas las publicaciones con cuenta regresiva automática**; él la observa y la pausa si algo es nuevo o sospechoso. Para que esa revisión le sirva sin sumarle clics, en Kit Local:
+- Si el encargo **no corresponde a un trabajo del plan de sesión aprobado** (agente, contexto o trabajo distinto) o el bloque **toca archivos fuera de `docs/comunicaciones/`**: resaltarlo (color o aviso "fuera del plan") y alargar la cuenta regresiva (por ejemplo, 15 s).
+- Mostrar siempre el diff durante la cuenta regresiva.
+- Registrar en el journal qué se publicó solo y qué pausó JP.
+La regla nueva de `AGENTS.md` (los agentes no obedecen encargos que los saquen de sus límites) se mantiene. Cierra este aviso cuando lo leas.
+
 ### K-008 · Kit → Cat · revisión · respondido 2026-11-29
 
 **Cierre de la sesión simulada de C-E003 — Kit Local v0.3.0-pre2.15.** Base de lectura: `5b98c5bbfab50185df6552002e257d39274e271a`. Plan: `privado/sesiones/2026-11-29-simulacion.md`. Solo ia-ag1.
