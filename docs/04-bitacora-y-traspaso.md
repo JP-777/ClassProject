@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-29 · Cat (7)
+
+- Hecho: ADR 0001 (framework móvil, propuesta, con plan de prueba técnica y lip sync calculado en el servidor) e investigación del catálogo universitario (Cálculo I, Química General, Estadística General).
+- Decidido: nada; las dos son "Propuesta" para JP.
+- Pendiente: JP revisa las dos propuestas; sesión del benchmark.
+
 ### 2026-11-29 · Cat (6)
 
 - Hecho: JP aprobó la recomendación sobre el público. Documento maestro actualizado (MVP universitario, versión escolar en paralelo, fases, negocio, riesgos). Método del benchmark (`investigacion/benchmark-fase-0.md`: etapas, tope de $10, rúbrica y criterio de decisión) y plan de la sesión del benchmark (`privado/sesiones/2026-11-30.md`). Borradores de la consulta a Google y de las preguntas al abogado.
