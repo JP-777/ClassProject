@@ -3,7 +3,7 @@ id: K-E005
 titulo: Simulación S1 - Crear archivo de prueba
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: alta
 contexto: nuevo
 creado: 2026-11-29
