@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E007](../encargos/activos/K-E007-simulacion-s3.md) · Simulación S3 - Empezar de cero · alta
 
 ## Bloqueados
 
