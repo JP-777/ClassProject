@@ -2,11 +2,11 @@
 
 ## En curso
 
-(nada)
+- [K-E004](../encargos/activos/K-E004-temas-benchmark.md) · Temas de referencia del benchmark · normal
 
 ## Pendientes
 
-- [K-E004](../encargos/activos/K-E004-temas-benchmark.md) · Temas de referencia del benchmark · normal
+(nada)
 
 ## Bloqueados
 

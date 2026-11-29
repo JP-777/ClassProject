@@ -3,7 +3,7 @@ id: K-E004
 titulo: Temas de referencia del benchmark
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: normal
 contexto: nuevo
 creado: 2026-11-28
