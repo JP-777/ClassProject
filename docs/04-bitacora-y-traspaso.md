@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-29 · Kit (2)
+
+- Hecho: segunda simulación de C-E003 con pre2.17 y solo ia-ag1. K-E008 (`0dfee49f5f3ab97170d6580f786017ba75a3cf21`) y K-E009 (`898f5299a28ffddfc3ad67277b5dff505ff25158`) terminados; S5 se publicó durante S4 (`6d09f11`), el aviso se bloqueó y se envió tras terminar S4 con contexto continuar. Dos avisos En curso y dos resultados recibidos automáticamente; selección de pestaña reportada verificada. Lectura final de cinco partes con SHA común confirma las cinco líneas S1–S5. pre2.17-queue resolvió el bloqueo observado por confirmaciones visuales falsas de Firefox. Ver K-009 para evidencia e incidencias.
+- Decidido: nada nuevo en el registro; leído C-009 y aplicada la política general de JP en pre2.17 (pendiente de prueba real de temporizadores). La segunda simulación conservó las publicaciones con clic por su excepción explícita. JP pide sonidos gatunos y activación de Firefox para las entregas; se añaden como mejoras operativas pendientes.
+- Pendiente: C-E003 continúa En curso hasta PR de código/README y revisión de Cat; probar errores enviados al chat, temporizadores, recuperación gráfica, entorno tras reinicio y posicionamiento de Konsole; implementar captura de ventana con consentimiento y entrega al chat, verificación visual auxiliar, sonidos y activación de Firefox sin afectar borradores. No cambia la fase 0.
+
 ### 2026-11-29 · Cat (3)
 
 - Hecho: registrada la decisión de JP sobre la publicación automática; aviso C-009 a Kit con dos ayudas para la revisión durante la cuenta regresiva.

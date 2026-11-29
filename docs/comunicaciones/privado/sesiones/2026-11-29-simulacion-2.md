@@ -29,9 +29,17 @@ equipo: ia-ag1:continuar
 
 ## Lista de comprobación (la llena Kit, la revisa Cat)
 
-- [ ] S5 no se avisó mientras S4 estaba En curso, y se mostró el motivo
-- [ ] Al terminar S4, se ofreció el aviso de S5 y salió sin `/clear`
-- [ ] Llegaron a Kit los avisos En curso y los resultados de S4 y S5
-- [ ] La ventana abrió en la pestaña de `ia-ag1`
-- [ ] Una lectura repetida en otro turno no fue descartada por duplicada
+- [x] S5 no se avisó mientras S4 estaba En curso, y se mostró el motivo
+- [x] Al terminar S4, se ofreció el aviso de S5 y salió sin `/clear`
+- [x] Llegaron a Kit los avisos En curso y los resultados de S4 y S5
+- [x] La ventana abrió en la pestaña de `ia-ag1`
+- [x] Una lectura repetida en otro turno no fue descartada por duplicada
 - [ ] Ningún error quedó sin informar en el chat de Kit
+
+### Evidencia de Kit · 2026-11-29
+
+- S4 En curso `585b611`; S5 publicado `6d09f11`; Kit Local informó que no envió aviso (motivo genérico: ocupado o sin pendiente elegible). El agente reportó que conservó S5 pendiente hasta finalizar S4 (`0dfee49`).
+- Aviso diferido `dispatch-K-E009` con contexto continuar; S5 En curso `8769da2` y terminado `898f529`; el agente reportó la misma conversación. Se recibieron los dos avisos de inicio y los dos resultados.
+- La apertura informó «Pestaña: selección verificada». JP movió Konsole manualmente antes de verificar la posición; no se acredita posicionamiento automático.
+- Dos lecturas repetidas se recibieron después de instalar pre2.17-queue; el cierre llegó en cinco partes numeradas, con SHA común.
+- El último criterio queda abierto: no hubo prueba controlada de un error entregado al chat. El motivo de ocupado debe indicar el ID concreto en una próxima versión. Los resultados son evidencia funcional reportada, pendiente de revisión independiente de Cat. Ver K-009.

@@ -52,10 +52,10 @@ Kit Local solo tiene que llamar a ese script. Si prefiere hacer la llamada D-Bus
 
 ## Criterio de aceptación
 
-- [ ] Con un plan de prueba, "Iniciar sesión" abre solo los agentes del plan, con el contexto indicado.
-- [ ] Kit publica un encargo de prueba para `ia-ag1`; su pestaña recibe "encargo nuevo" sola (con `/clear` antes si el encargo dice `contexto: nuevo`) y el agente lo toma.
-- [ ] Con un encargo En curso, un segundo encargo para el mismo agente **no** dispara el aviso.
-- [ ] Cuando `ia-ag1` hace el commit `encargo: <ID> terminado`, a JP le llega la notificación y "Enviar a Kit" deja el mensaje listo.
+- [x] Con un plan de prueba, "Iniciar sesión" abre solo los agentes del plan, con el contexto indicado.
+- [x] Kit publica un encargo de prueba para `ia-ag1`; su pestaña recibe "encargo nuevo" sola (con `/clear` antes si el encargo dice `contexto: nuevo`) y el agente lo toma.
+- [x] Con un encargo En curso, un segundo encargo para el mismo agente **no** dispara el aviso.
+- [x] Cuando `ia-ag1` hace el commit `encargo: <ID> terminado`, a JP le llega la notificación y "Enviar a Kit" deja el mensaje listo.
 - [ ] El código de Kit Local queda en el repo (`tools/kit-local/`, por PR) con un README de instalación y uso.
 - [ ] Cat revisa los commits de la prueba.
 
@@ -66,3 +66,9 @@ Kit Local solo tiene que llamar a ese script. Si prefiere hacer la llamada D-Bus
 ## Resultado
 
 (Lo llena Kit.)
+
+### Avance de Kit · 2026-11-29 (pre2.17)
+
+Primera simulación revisada por Cat (K-008). Segunda simulación completada: K-E008 y K-E009, con publicación solapada de S5 (`6d09f11`), bloqueo del aviso mientras S4 estaba En curso, aviso diferido con contexto continuar y recepción automática de ambos inicios y resultados. Commits finales `0dfee49f5f3ab97170d6580f786017ba75a3cf21` y `898f5299a28ffddfc3ad67277b5dff505ff25158`. Lectura final de cinco partes confirma S1–S5. Ver K-009 y el plan `privado/sesiones/2026-11-29-simulacion-2.md` para evidencias y límites.
+
+Los cuatro criterios funcionales iniciales han sido comprobados en las dos simulaciones; falta revisión independiente de Cat de la segunda y publicación del código/README mediante PR. Se conserva el estado en-curso. Se mantienen las mejoras pendientes y las validaciones reales descritas en K-009. No se solicita aceptación definitiva todavía.
