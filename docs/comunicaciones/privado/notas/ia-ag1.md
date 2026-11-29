@@ -13,9 +13,7 @@
 
 - Fase 0 (validación): solo trabaja `ia-ag1`, sin llamadas a APIs de IA de pago ni ejecución del benchmark todavía.
 - Simulación 1 (`2026-11-29-simulacion.md`): completadas `S1`/`K-E005`, `S2`/`K-E006`, `S3`/`K-E007`.
-- Simulación 2 (`2026-11-29-simulacion-2.md`, prueba de agente ocupado):
-  - Completado `S4`/`K-E008`: publicada línea `S4 ok · 2026-11-29 11:07:14 -0500` en `docs/comunicaciones/privado/pruebas/simulacion-2026-11-29.md` y espera de 240 s (`11:07:26` a `11:11:26 -0500`) con temporizador nativo `schedule` (equivalente a `sleep 240`).
-  - Queda en **Pendientes** del tablero `K-E009` (`S5 - Encargo solapado`, planificado con `contexto: continuar`), conservado tras `git pull` sin tomarlo durante S4.
+- Simulación 2 (`2026-11-29-simulacion-2.md`, prueba de agente ocupado): completadas `S4`/`K-E008` (espera de 240 s `11:07:26`–`11:11:26 -0500` con `schedule`) y `S5`/`K-E009` (`contexto: continuar`, línea `S5 ok · 2026-11-29 11:14:45 -0500`). Sin encargos pendientes en el tablero.
 - PRs abiertas pendientes de revisión por Cat y JP (no fusionar):
   - PR #1 (`K-E003`, rama `ia-ag1/k-e003-benchmark-en-repo`): `https://github.com/JP-777/ClassProject/pull/1`
   - PR #2 (`K-E004`, rama `ia-ag1/k-e004-temas-benchmark`): `https://github.com/JP-777/ClassProject/pull/2`
@@ -44,4 +42,4 @@
 
 ## Siguiente paso
 
-- Esperar el aviso "encargo nuevo" para atender `K-E009` (S5, `contexto: continuar` en esta misma conversación).
+- Esperar el cierre de la segunda simulación por Kit/Cat y el próximo encargo (benchmark de fase 0 sujeto a revisión de PR #1/#2 y autorización de Dirección).
