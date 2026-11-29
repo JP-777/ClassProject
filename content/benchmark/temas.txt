@@ -1,0 +1,20 @@
+Fracciones equivalentes y operaciones con fracciones para 6.º de primaria
+Perímetro y área de triángulos y cuadriláteros para 5.º de primaria
+Teorema de Pitágoras aplicado a triángulos rectángulos para 2.º de secundaria
+Ecuaciones cuadráticas y representación de la función cuadrática para 4.º de secundaria
+El ciclo del agua y los cambios de estado de la materia para 4.º de primaria
+Indagación sobre la germinación de semillas y factores que influyen en su crecimiento para 5.º de primaria
+La fotosíntesis y la transformación de energía en las plantas para 1.º de secundaria
+Movimiento rectilíneo uniforme y leyes de Newton para 5.º de secundaria
+Comprensión de cuentos y estructura narrativa para 3.º de primaria
+Cómo planificar y escribir un texto instructivo paso a paso para 6.º de primaria
+Análisis de la infografía y los textos expositivos discontinuos para 1.º de secundaria
+El ensayo argumentativo: tesis, argumentos y contraargumentos para 4.º de secundaria
+El Tahuantinsuyo: organización social, económica y vial para 5.º de primaria
+Las ocho regiones naturales del Perú y el cuidado del ambiente para 6.º de primaria
+La independencia del Perú: causas, actores y proceso histórico para 3.º de secundaria
+Presupuesto, ahorro, inflación y decisiones económicas responsables para 4.º de secundaria
+Límites, continuidad y definición de derivada en cálculo diferencial (primeros ciclos universitarios)
+Estructuras de control, funciones y depuración en programación con Python (primeros ciclos universitarios)
+Estequiometría, mol y balanceo de ecuaciones químicas en química general (primeros ciclos universitarios)
+Estadística descriptiva, distribución normal e intervalos de confianza (primeros ciclos universitarios)
