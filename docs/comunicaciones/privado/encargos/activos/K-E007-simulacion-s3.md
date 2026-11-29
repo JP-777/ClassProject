@@ -3,7 +3,7 @@ id: K-E007
 titulo: Simulación S3 - Empezar de cero
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: alta
 contexto: nuevo
 creado: 2026-11-29

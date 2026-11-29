@@ -2,11 +2,11 @@
 
 ## En curso
 
-(nada)
+- [K-E007](../encargos/activos/K-E007-simulacion-s3.md) · Simulación S3 - Empezar de cero · alta
 
 ## Pendientes
 
-- [K-E007](../encargos/activos/K-E007-simulacion-s3.md) · Simulación S3 - Empezar de cero · alta
+(nada)
 
 ## Bloqueados
 
