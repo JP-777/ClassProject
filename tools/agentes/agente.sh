@@ -96,14 +96,19 @@ de https://antigravity.google/product/antigravity-cli y vuelve a abrir esta pest
   bash $AQUI/agente.sh $NOMBRE"
     fi
     mkdir -p "$SESIONES"; touch "$INICIADO"
-    if ! retomar_o_nueva agy --continue; then
+    if [ "$MODO" = "total" ]; then
+      PERM=(--dangerously-skip-permissions)
+    else
+      PERM=(--mode auto)
+    fi
+    if ! retomar_o_nueva agy --continue "${PERM[@]}"; then
       # -i / --prompt-interactive: envía el mensaje inicial y deja la sesión abierta.
       if agy --help 2>&1 | grep -q -- '--prompt-interactive'; then
-        agy --prompt-interactive "$PROMPT"
+        agy "${PERM[@]}" --prompt-interactive "$PROMPT"
       else
         echo "Esta versión de agy no acepta un mensaje inicial. Pégale esto:"
         echo; echo "$PROMPT"; echo
-        agy
+        agy "${PERM[@]}"
       fi
     fi ;;
   *) seguir_en_shell "Herramienta desconocida: $HERR" ;;
