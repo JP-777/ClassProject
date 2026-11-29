@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E005](../encargos/activos/K-E005-simulacion-s1.md) · Simulación S1 - Crear archivo de prueba · alta
 
 ## Bloqueados
 
