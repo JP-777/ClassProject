@@ -33,8 +33,8 @@ bash ~/ClassProject/repo/tools/agentes/abrir-equipo.sh --nuevo     # todos
 
 | Modo | Claude Code | Codex | Antigravity |
 |---|---|---|---|
-| `total` (por defecto) | `--dangerously-skip-permissions` | `--dangerously-bypass-approvals-and-sandbox` | `/config` → Tool Permission → proceed-in-sandbox |
-| `seguro` | `--permission-mode auto` | `--full-auto` con red | igual |
+| `total` (por defecto) | `--dangerously-skip-permissions` | `--dangerously-bypass-approvals-and-sandbox` | `--dangerously-skip-permissions` |
+| `seguro` | `--permission-mode auto` | `--full-auto` con red | `--mode auto` |
 
 Para el modo seguro: `MODO_AGENTES=seguro bash tools/agentes/abrir-equipo.sh`.
 
