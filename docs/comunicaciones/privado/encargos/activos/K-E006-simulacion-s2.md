@@ -3,7 +3,7 @@ id: K-E006
 titulo: Simulación S2 - Conservar conversación
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: alta
 contexto: continuar
 creado: 2026-11-29
