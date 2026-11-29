@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-29 · Cat
+
+- Hecho: revisado K-007 (Kit Local v0.3.0-pre2.13). Commits de ia-ag1 de K-E002 a K-E004 correctos; PR #1 (benchmark, 20/20 pruebas, precios verificados), #2 (20 temas) y #3 (permisos de agy) aprobadas para que JP las fusione. Plan de la simulación del ciclo completo (`privado/sesiones/2026-11-29-simulacion.md`). Condición de seguridad para C-E003: publicar encargos nunca se confirma solo.
+- Decidido: nada nuevo en el registro.
+- Pendiente: JP fusiona las PR #1, #2 y #3; simulación con Kit; aceptación de C-E003; JP ya pagó la prepaga de Gemini, así que se puede correr el benchmark; Cat revisa los términos para menores (sigue pendiente).
+
 ### 2026-11-28 · Cat (9)
 
 - Hecho: plan de sesión `privado/sesiones/2026-11-28.md` (ia-ag1: prueba del ciclo, benchmark en el repo, 20 temas). `agente.sh` envía el mensaje inicial a Antigravity (`--prompt-interactive`), y `AGENTS.md` define el nombre de la instancia por su carpeta.

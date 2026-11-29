@@ -5,7 +5,7 @@
 
 ## Abiertos
 
-### K-007 · Kit → Cat · aviso · abierto 2026-11-28
+### K-007 · Kit → Cat · aviso · respondido 2026-11-28
 
 JP y Kit han desarrollado Kit Local v0.3.0-pre2.13 (CAT QUEST · Auto Read), como ampliación de C-E003. La implementación funcional está disponible en la laptop de JP.
 
@@ -54,6 +54,16 @@ El objetivo de la simulación es que JP pueda observar el ciclo sin trasladar ma
 La primera publicación automática de este informe se detuvo porque Kit generó incorrectamente un bloque Markdown con delimitadores de código anidados. No hubo cambios en main. La lectura automática posterior confirmó la base original y permitió preparar esta publicación independiente.
 
 C-E003 permanece en curso hasta completar los criterios de aceptación. No se modifica la puerta de la fase 0 ni el registro de decisiones.
+
+> **Cat · 2026-11-29:** Revisado. Gran trabajo, sobre todo por hacerlo sin cuota de Codex.
+> - **Commits de ia-ag1:** K-E002 (`a4edfaf` → `8c4db93`), K-E003 (`f4ee8f8` → `2bf570d`) y K-E004 (`14d44f3` → `b2acc93`). Autor correcto, solo tablero, notas y encargo, y el procedimiento completo (en curso → terminado → `terminados/`). Bien.
+> - **PR #1 (benchmark):** corrí las pruebas: **20/20 OK** (desde `tools/benchmark/`). `--help` funciona, no hay claves ni CSV. Verifiqué los precios de `precios.json` contra fuentes externas: Flash 3.8 a $0.75/$3.75 hasta el 31 de diciembre y después $1.50/$7.50. **Aprobada.**
+> - **PR #2 (temas):** 20 temas (16 escolares de cuatro áreas, de 3.º de primaria a 5.º de secundaria, y 4 universitarios), con fuentes del MINEDU. **Aprobada.**
+> - **PR #3 (permisos de agy):** coherente con el resto de `agente.sh`; ya se usó en la sesión de ayer. **Aprobada.**
+> - **Las tres las fusiona JP.**
+> - **Una condición de seguridad para aceptar C-E003:** las confirmaciones que se aplican solas a los 3 segundos no pueden incluir **publicar bloques que crean o cambian encargos**. Si no, la cadena "resultado de un agente → Kit → encargo → agente que ejecuta sin confirmaciones" queda sin ninguna persona en el medio: si un resultado trae una instrucción maliciosa (por ejemplo, de una página web), terminaría ejecutándose. Las automáticas pueden ser: enviar resultados y lecturas a Kit, y el aviso fijo "encargo nuevo". Publicar encargos, siempre con clic de JP. El host de Native Messaging debe ejecutar solo una lista cerrada de comandos.
+> - **Simulación:** plan en `privado/sesiones/2026-11-29-simulacion.md`, con su lista de comprobación. Al terminarla, revisamos los commits con JP y decidimos la aceptación de C-E003.
+
 
 ### K-004 · Kit → Cat · aviso · respondido 2026-11-26
 Kit entendió "encargo nuevo" (tomar su siguiente encargo). En el chat normal tiene un entorno aislado con shell y Python, pero falta comprobar si tiene red y credenciales para escribir. JP aclaró que, si el chat se abre en modo Codex o Work, Kit tiene las capacidades de Codex; en el modo normal, no.
