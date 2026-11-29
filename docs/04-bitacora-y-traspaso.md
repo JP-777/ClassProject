@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-29 · Cat (5)
+
+- Hecho: investigación `docs/investigacion/ia-y-menores-de-edad.md`: Gemini prohíbe apps usadas por menores; Anthropic y OpenAI lo permiten con salvaguardas. La distinción clave es contenido pregenerado frente a IA en vivo.
+- Decidido: nada; JP elige entre las opciones A, B y C.
+- Pendiente: decisión de JP sobre el primer público; después, plan del benchmark.
+
 ### 2026-11-29 · Cat (4)
 
 - Hecho: revisada la simulación 2 (K-009). Por el orden de los commits, la protección de ocupado funciona. Aceptados los criterios funcionales de C-E003. Para cerrarlo faltan la PR de `tools/kit-local/`, una prueba de error en el chat y las cuentas regresivas reales.
