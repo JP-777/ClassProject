@@ -12,8 +12,9 @@
 
 - Fase 0 (validación): solo trabaja `ia-ag1`, sin llamadas a APIs de IA de pago ni ejecución del benchmark todavía.
 - Sesión `2026-11-29` (simulación del ciclo completo, `docs/comunicaciones/privado/sesiones/2026-11-29-simulacion.md`):
-  - `K-E005` (S1) terminado: creado `docs/comunicaciones/privado/pruebas/simulacion-2026-11-29.md` con la línea S1 y espera de 120 s completada.
-  - Pendientes en la simulación: S2 (`contexto: continuar`) y S3 (`contexto: nuevo`).
+  - `K-E005` (S1) terminado: creado `docs/comunicaciones/privado/pruebas/simulacion-2026-11-29.md` con línea S1 y espera de 120 s.
+  - `K-E006` (S2) terminado: agregada línea S2 conservando la conversación y recordando la hora de S1 sin releer el archivo.
+  - Pendiente en la simulación: `S3` (`contexto: nuevo`, conversación nueva tras `/clear`).
 - PRs abiertas pendientes de revisión por Cat y JP (no fusionar):
   - PR #1 (`K-E003`, rama `ia-ag1/k-e003-benchmark-en-repo`): `https://github.com/JP-777/ClassProject/pull/1`
   - PR #2 (`K-E004`, rama `ia-ag1/k-e004-temas-benchmark`): `https://github.com/JP-777/ClassProject/pull/2`
@@ -41,4 +42,4 @@
 
 ## Siguiente paso
 
-- Atender `S2` (`contexto: continuar`) y luego `S3` (`contexto: nuevo`) cuando Kit los publique en el tablero.
+- Atender `S3` (`contexto: nuevo`) en `docs/comunicaciones/privado/pruebas/simulacion-2026-11-29.md` cuando Kit lo publique en el tablero (sin API de pago, sin código ni PR).
