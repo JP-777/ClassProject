@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E008](../encargos/activos/K-E008-simulacion-s4.md) · S4 - Encargo largo · alta
 
 ## Bloqueados
 
