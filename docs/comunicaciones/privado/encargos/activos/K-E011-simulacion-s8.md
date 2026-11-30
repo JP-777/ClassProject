@@ -3,7 +3,7 @@ id: K-E011
 titulo: S8 · Encargo autónomo solapado
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: normal
 contexto: continuar
 plan: docs/comunicaciones/privado/sesiones/2026-11-30-simulacion.md#S8

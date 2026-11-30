@@ -2,11 +2,11 @@
 
 ## En curso
 
-(nada)
+- [K-E011](../encargos/activos/K-E011-simulacion-s8.md) · S8 · Encargo autónomo solapado · normal
 
 ## Pendientes
 
-- [K-E011](../encargos/activos/K-E011-simulacion-s8.md) · S8 · Encargo autónomo solapado · normal
+(nada)
 
 ## Bloqueados
 
