@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E013](../encargos/activos/K-E013-simulacion-s14.md) · S14 · Aviso diferido autónomo · normal
 
 ## Bloqueados
 
