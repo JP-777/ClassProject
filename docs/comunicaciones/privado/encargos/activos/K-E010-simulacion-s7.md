@@ -3,7 +3,7 @@ id: K-E010
 titulo: S7 · Encargo autónomo largo
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: normal
 contexto: nuevo
 plan: docs/comunicaciones/privado/sesiones/2026-11-30-simulacion.md#S7
