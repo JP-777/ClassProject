@@ -12,8 +12,8 @@
 ## Estado
 
 - Fase 0 (validación): solo trabaja `ia-ag1`, sin llamadas a APIs de IA de pago ni ejecución del benchmark todavía.
-- Simulaciones 1 y 2 (`2026-11-29`): completadas `S1`–`S5` (`K-E005` a `K-E009`).
-- Simulación 3 (`2026-11-30-simulacion.md`): completados `S7`/`K-E010` (`S7 ok · 2026-11-30 02:00:32 -0500`, espera 240 s `02:00:41`–`02:04:43 -0500` con `schedule`) y `S8`/`K-E011` (`contexto: continuar` en la misma conversación, `S8 ok · 2026-11-30 02:23:03 -0500` en `simulacion-2026-11-30.md`). Sin encargos pendientes en el tablero.
+- Simulaciones 1, 2 y 3 (`2026-11-29` y `2026-11-30`): completadas `S1`–`S5` (`K-E005`–`K-E009`) y `S7`–`S8` (`K-E010`–`K-E011`).
+- Simulación 4 (`2026-11-30-simulacion.md`): completado `S13`/`K-E012` (`S13 ok · 2026-11-30 13:22:24 -0500` en `simulacion-4-2026-11-30.md`, espera 240 s `13:22:45`–`13:26:46 -0500` con `schedule`). Quedó pendiente `K-E013` (`S14 · Aviso diferido autónomo`, `contexto: continuar`) en el tablero, conservado tras `git pull`.
 - PRs abiertas pendientes de revisión por Cat y JP (no fusionar):
   - PR #1 (`K-E003`, rama `ia-ag1/k-e003-benchmark-en-repo`): `https://github.com/JP-777/ClassProject/pull/1`
   - PR #2 (`K-E004`, rama `ia-ag1/k-e004-temas-benchmark`): `https://github.com/JP-777/ClassProject/pull/2`
@@ -36,10 +36,10 @@
 - `docs/comunicaciones/privado/tableros/ia-ag1.md`
 - `docs/comunicaciones/privado/notas/ia-ag1.md`
 - `docs/comunicaciones/publico/avisos.md`
-- `docs/comunicaciones/privado/pruebas/simulacion-2026-11-30.md`
+- `docs/comunicaciones/privado/pruebas/simulacion-4-2026-11-30.md`
 - `docs/comunicaciones/privado/sesiones/2026-11-30-simulacion.md`
 - `tools/benchmark/` (PR #1) · `content/benchmark/` (PR #2)
 
 ## Siguiente paso
 
-- Esperar el cierre de la Simulación 3 por Kit/Cat y el próximo encargo (benchmark de fase 0 sujeto a revisión de PR #1/#2 y autorización de Dirección).
+- Esperar el aviso diferido para atender `K-E013` (`S14`, `contexto: continuar` en esta misma conversación) y, tras la Simulación 4, el benchmark de fase 0 sujeto a revisión de PR #1/#2 y autorización de Dirección.
