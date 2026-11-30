@@ -13,7 +13,7 @@
 
 - Fase 0 (validación): solo trabaja `ia-ag1`, sin llamadas a APIs de IA de pago ni ejecución del benchmark todavía.
 - Simulaciones 1 y 2 (`2026-11-29`): completadas `S1`–`S5` (`K-E005` a `K-E009`).
-- Simulación 3 (`2026-11-30-simulacion.md`): completado `S7`/`K-E010` (`simulacion-2026-11-30.md` creado con `S7 ok · 2026-11-30 02:00:32 -0500`, espera de 240 s `02:00:41`–`02:04:43 -0500` con `schedule`). Conservado pendiente `K-E011` (`S8 · Encargo autónomo solapado`) en el tablero.
+- Simulación 3 (`2026-11-30-simulacion.md`): completados `S7`/`K-E010` (`S7 ok · 2026-11-30 02:00:32 -0500`, espera 240 s `02:00:41`–`02:04:43 -0500` con `schedule`) y `S8`/`K-E011` (`contexto: continuar` en la misma conversación, `S8 ok · 2026-11-30 02:23:03 -0500` en `simulacion-2026-11-30.md`). Sin encargos pendientes en el tablero.
 - PRs abiertas pendientes de revisión por Cat y JP (no fusionar):
   - PR #1 (`K-E003`, rama `ia-ag1/k-e003-benchmark-en-repo`): `https://github.com/JP-777/ClassProject/pull/1`
   - PR #2 (`K-E004`, rama `ia-ag1/k-e004-temas-benchmark`): `https://github.com/JP-777/ClassProject/pull/2`
@@ -42,4 +42,4 @@
 
 ## Siguiente paso
 
-- Esperar el aviso de "encargo nuevo" para atender `K-E011` (`S8 · Encargo autónomo solapado`, conservando esta conversación según el plan `contexto: continuar`).
+- Esperar el cierre de la Simulación 3 por Kit/Cat y el próximo encargo (benchmark de fase 0 sujeto a revisión de PR #1/#2 y autorización de Dirección).
