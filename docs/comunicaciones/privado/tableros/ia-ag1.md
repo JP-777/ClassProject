@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E010](../encargos/activos/K-E010-simulacion-s7.md) · S7 · Encargo autónomo largo · normal
 
 ## Bloqueados
 
