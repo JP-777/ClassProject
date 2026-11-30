@@ -12,8 +12,8 @@
 ## Estado
 
 - Fase 0 (validación): solo trabaja `ia-ag1`, sin llamadas a APIs de IA de pago ni ejecución del benchmark todavía.
-- Simulación 1 (`2026-11-29-simulacion.md`): completadas `S1`/`K-E005`, `S2`/`K-E006`, `S3`/`K-E007`.
-- Simulación 2 (`2026-11-29-simulacion-2.md`, prueba de agente ocupado): completadas `S4`/`K-E008` (espera de 240 s `11:07:26`–`11:11:26 -0500` con `schedule`) y `S5`/`K-E009` (`contexto: continuar`, línea `S5 ok · 2026-11-29 11:14:45 -0500`). Sin encargos pendientes en el tablero.
+- Simulaciones 1 y 2 (`2026-11-29`): completadas `S1`–`S5` (`K-E005` a `K-E009`).
+- Simulación 3 (`2026-11-30-simulacion.md`): completado `S7`/`K-E010` (`simulacion-2026-11-30.md` creado con `S7 ok · 2026-11-30 02:00:32 -0500`, espera de 240 s `02:00:41`–`02:04:43 -0500` con `schedule`). Conservado pendiente `K-E011` (`S8 · Encargo autónomo solapado`) en el tablero.
 - PRs abiertas pendientes de revisión por Cat y JP (no fusionar):
   - PR #1 (`K-E003`, rama `ia-ag1/k-e003-benchmark-en-repo`): `https://github.com/JP-777/ClassProject/pull/1`
   - PR #2 (`K-E004`, rama `ia-ag1/k-e004-temas-benchmark`): `https://github.com/JP-777/ClassProject/pull/2`
@@ -36,10 +36,10 @@
 - `docs/comunicaciones/privado/tableros/ia-ag1.md`
 - `docs/comunicaciones/privado/notas/ia-ag1.md`
 - `docs/comunicaciones/publico/avisos.md`
-- `docs/comunicaciones/privado/pruebas/simulacion-2026-11-29.md`
-- `docs/comunicaciones/privado/sesiones/2026-11-29-simulacion-2.md`
+- `docs/comunicaciones/privado/pruebas/simulacion-2026-11-30.md`
+- `docs/comunicaciones/privado/sesiones/2026-11-30-simulacion.md`
 - `tools/benchmark/` (PR #1) · `content/benchmark/` (PR #2)
 
 ## Siguiente paso
 
-- Esperar el cierre de la segunda simulación por Kit/Cat y el próximo encargo (benchmark de fase 0 sujeto a revisión de PR #1/#2 y autorización de Dirección).
+- Esperar el aviso de "encargo nuevo" para atender `K-E011` (`S8 · Encargo autónomo solapado`, conservando esta conversación según el plan `contexto: continuar`).
