@@ -143,3 +143,60 @@ La reconciliación de imágenes antiguas sigue pendiente. No se reenviarán auto
 ## Resultado de la simulación 4
 
 Pendiente de ejecución y revisión.
+
+### Cierre operativo · 2026-11-30 (pre2.36.2)
+
+La indicación anterior de pendiente y la lista de comprobación original se conservan como registro del plan inicial. La simulación se ejecutó y se cerraron sus permisos; **autonomía integral parcial**, revisión independiente de Cat pendiente. El cierre de esta sesión no equivale a cerrar C-E003.
+
+**Evidencia funcional:**
+
+| Criterio de simulación 4 | Resultado y alcance |
+|---|---|
+| Apertura exclusiva y posición de ia-ag1 | Solo ia-ag1 intervino; la posición automática no quedó acreditada. |
+| Publicación nativa de S13 y temporizador | S13 terminó; no se acredita duración de 3 s en esta publicación. |
+| Captura específica S13 | Registro local: revisión K-E012 consumida, captura `eyes-944d6df0443c43f384b3b6d8f3d744f4`. |
+| Aviso S13 sin clic | Flujo de revisión específica observado; no se acredita ausencia de intervención manual en todo el recorrido. |
+| Publicación de S14 durante S13; protección de ocupado | No se reconstruye aquí el orden de commits de la simulación 4. Solicitar a Cat revisión independiente; la protección ya está acreditada en simulación 2. |
+| Resultado S13 antes de revisión S14 | Revisiones específicas consumidas; no se certifica el orden exacto solo con ese registro. |
+| Captura específica S14 | Registro local: revisión K-E013 consumida, captura `eyes-c3506a5f2ea64b4397cad18147ad7c48`. |
+| Aviso diferido S14 y contexto continuar | S14 terminó; falta evidencia completa de aviso sin clic y continuidad real en esta simulación. |
+| Dos inicios y dos resultados sin duplicados | No se certifica una secuencia íntegra sin intervención; se confirma el estado final. |
+| Archivo y tablero final | Lectura de base `86ac9512f214fc8f478c4a2217d588bd45c223bf`: S13 ok · 2026-11-30 13:22:24 -0500 y S14 ok · 2026-11-30 15:09:45 -0500; K-E012/K-E013 terminados y tablero de ia-ag1 sin trabajo activo, pendiente ni bloqueado. |
+| Cierre remoto de sesión activa | Pruebas 17–18 superadas en pre2.36.2: entrega `session-end-f8732e6fd2ac4eff8a2f98c0fc9bfa5a` en `submitted`, Doctor fuera de sesión, cuatro claves de autorización/estado ausentes y cero revisiones visuales activas. |
+| Evidencias para Cat | Preparadas en K-010; revisión independiente pendiente. |
+
+**Incidencias y pruebas complementarias (después del trabajo de los agentes):**
+
+- Tres entregas pasivas del chat anterior (lectura, error DNS y recuperación) fueron migradas manualmente con respaldo. pre2.36 adaptó el compositor ProseMirror/fieldset de Firefox real y las tres entregas quedaron `submitted` sin duplicados observados. El comando oficial de migración se validó después, por separado.
+- pre2.36.1 no reconoció un turno nuevo porque su estado inicial era `complete`, sin cuerpo de respuesta. Prueba 16-B: a las 17:25:29 (-0500) apareció el turno y botón Stop; a las 17:25:31 pasó a `in_progress`; a las 17:25:37 volvió a `complete` con cuerpo formal. pre2.36.2 conserva el candidato provisional y exige observar generación y finalización segura. Prueba 16-C: retorno automático del estado de operaciones `op-status-1924f119fe6d48be88510cf7ddc21af9`. El estado `processing` era una instantánea de la propia solicitud, no su estado final.
+- Pruebas 17–18: cierre remoto confirmado en chat y SQLite. Ausentes `doctor_session`, `eyes_auto_lease`, `eyes_auto_meta`, `dispatch_capture_ready`; cero revisiones activas. No se cerraron agentes ni se alteraron encargos.
+- Pruebas 19-A/B: la migración oficial rechazó el chat anterior por diez capturas `uncertain` (envío pulsado sin confirmación de imagen y texto). Historial: 125 `submitted`, 11 `cancelled`, 10 `uncertain`. No hubo modificación de esos registros.
+- Pruebas 19-C/D: JP creó deliberadamente un registro sintético pasivo en un chat temporal del mismo proyecto, y confirmó la migración mediante `migrate-deliveries`. Entrega `read-c8c17072840f42c19ee149ba3a3bf194` recibida en el chat actual; mismo ID y texto, `submitted`, un registro coincidente. Historial antiguo intacto. Respaldo automático `firefox-delivery-migrate-*.sqlite3.bak` existente (3 MB, permisos 600); no se probó restaurarlo. No se transfieren imágenes ni permisos.
+- La lectura documental posterior llegó automáticamente en 7/7 partes con SHA común. No se ha recalculado hash de reconstrucción del texto. JP aportó un `git archive` exacto de los cuatro documentos para preparar este cierre sin pérdida de líneas.
+- pre2.36.2: 40/40 pruebas de regresión registradas en el paquete local (DOM simulado, host y migración). No se afirma cobertura integral ni auditoría independiente. El código no está aún publicado por PR.
+
+### Incidencias técnicas consolidadas
+
+Los nuevos números KL-012 a KL-017 identifican mejoras operativas tratadas durante las pruebas; pendientes de revisión de Cat, no constituyen decisiones permanentes del proyecto.
+
+| ID | Estado | Alcance |
+|---|---|---|
+| KL-001 | Validado | Transporte nativo, lecturas y consultas. |
+| KL-002 | Validado para imágenes nuevas | Dos capturas confirmadas en pre2.35.1; quedan diez antiguas inciertas. |
+| KL-003 | Parcial | Persistencia observada; falta prueba integral de interrupciones. |
+| KL-004 | Validado funcionalmente | Revisiones visuales específicas K-E012 y K-E013 consumidas; no acredita autonomía total. |
+| KL-005 | Validado funcionalmente | Flujo de revisión sin diálogo ordinario bloqueante; falta regresión integral. |
+| KL-006 | Validado | Duración configurable y reutilización de 60 min comprobadas previamente. |
+| KL-007 | Parcial | Compatibilidad de comandos probados; no todos los comandos. |
+| KL-008 | Validado | Consulta y registro de operaciones. |
+| KL-009 | Validado | Cierre remoto de sesión activa y persistencia. |
+| KL-010 | Pendiente | Diagnóstico DNS duplicado tras suspensión. |
+| KL-011 | Parcial | Timeout de Git registrado sin notificación espontánea; recuperación posterior; prueba controlada de error aún pendiente. |
+| KL-012 | Propuesta | Planes numerados de pruebas. |
+| KL-013 | Validado en caso controlado | Migración de entregas pasivas con confirmación y respaldo; bloqueo ante incertidumbre; no generalizar a capturas ni grupos parciales. |
+| KL-014 | Validado | Adaptación del compositor en Firefox real. |
+| KL-015 | Parcial | Mejoras de diagnóstico; falta cobertura de fallos. |
+| KL-016 | Parcial | Continuidad operativa, incluida migración; quedan interrupciones por validar. |
+| KL-017 | Validado para comandos probados | Autocopiado nativo de estado, cierre y lectura; escritura tras cambio de DOM requiere validación propia. |
+
+**Siguiente paso:** conservar pre2.36.2 por rama y PR, revisión de Cat, prueba controlada de error y temporizadores 3/15 s con pausa. Mantener las imágenes inciertas sin reenvío. No ampliar fase 0 ni modificar el plan oficial. El benchmark tiene prioridad sobre mejoras no imprescindibles.

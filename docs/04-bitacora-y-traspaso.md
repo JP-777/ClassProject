@@ -93,6 +93,12 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-11-30 · Kit
+
+- Hecho: simulaciones 3 y 4 de C-E003, con K-E010 a K-E013 terminados; autonomía parcial. S13/S14 y tablero final verificados en base `86ac9512f214fc8f478c4a2217d588bd45c223bf`. Reparados los cambios de DOM de Firefox (compositor y detección de turno nuevo), recuperadas tres entregas tras cambio de chat, validado transporte nativo con pre2.36.2, cierre remoto activo y revocación persistente. Migración oficial probada con una entrega sintética, estado `submitted`, un registro y respaldo automático; diez capturas históricas inciertas conservadas. Lectura final de siete partes recibida. 40 pruebas de regresión registradas; ver K-010 y el plan de simulaciones del 30 de noviembre para alcance, evidencia y límites.
+- Decidido: nada nuevo en el registro. JP pidió la mejora operativa de migrar entregas pendientes al cambiar de conversación; implementación y pruebas pendientes de revisión de Cat. No cambia la política de publicación, los permisos de agentes ni la fase 0.
+- Pendiente: C-E003 en curso hasta PR de `tools/kit-local/` con README y pruebas, revisión de Cat, temporizadores de 3/15 s con pausa y prueba controlada de error al chat. Mantener las capturas `uncertain` sin reenvío automático; mejoras de estabilidad no deben retrasar el benchmark oficial. Michi Doctor quedó fuera de sesión. Prioridad: retomar el benchmark de fase 0 con el plan de Cat.
+
 ### 2026-11-29 · Cat (7)
 
 - Hecho: ADR 0001 (framework móvil, propuesta, con plan de prueba técnica y lip sync calculado en el servidor) e investigación del catálogo universitario (Cálculo I, Química General, Estadística General).
