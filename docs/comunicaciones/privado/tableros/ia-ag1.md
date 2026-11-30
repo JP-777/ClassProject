@@ -2,11 +2,11 @@
 
 ## En curso
 
-(nada)
+- [K-E012](../encargos/activos/K-E012-simulacion-s13.md) · S13 · Distribución autónoma · normal
 
 ## Pendientes
 
-- [K-E012](../encargos/activos/K-E012-simulacion-s13.md) · S13 · Distribución autónoma · normal
+(nada)
 
 ## Bloqueados
 
