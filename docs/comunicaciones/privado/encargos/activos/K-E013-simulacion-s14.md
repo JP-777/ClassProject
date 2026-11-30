@@ -3,7 +3,7 @@ id: K-E013
 titulo: S14 · Aviso diferido autónomo
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: normal
 contexto: continuar
 plan: docs/comunicaciones/privado/sesiones/2026-11-30-simulacion.md#S14
