@@ -205,7 +205,33 @@ function allCodes() {
   // The current Firefox UI renders code in DIV containers, not always PRE.
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
+// Experimental attachment download: only the live semantic assistant response.
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.10-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+function attachmentDownloadControl(body,name) {
+  if (!body) return null;
+  const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
+  const found=new Set();
+  for (const leaf of leaves) {
+    for(let e=leaf.parentElement,i=0;e&&e!==body&&i<5;e=e.parentElement,i++) {
+      if (e.querySelector('pre,code,[data-code-block="true"]')) break;
+      const buttons=[...e.querySelectorAll('button,a[download],[role="button"]')].filter(b=>visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&/^(?:download|descargar)(?: (?:file|archivo))?$/i.test((b.getAttribute('aria-label')||b.getAttribute('title')||'').trim()));
+      if (buttons.length===1) {found.add(buttons[0]);break;}
+      if (buttons.length>1) return null;
+    }
+  }
+  return found.size===1?[...found][0]:null;
+}
+function downloadClick(m) {
+  const s=semanticSnapshot(), match=downloadRE.exec(m.payload||'');
+  if (!match||!s?.valid||!s.complete||s.responseId!==m.responseId||!readyState(m.target).ok||!focusedPage()||busy()||delivering||canonical()!==m.target) return {ok:false};
+  if (s.codes.map(codeText).filter(isAutoBlock).join('\u0000')!==m.payload) return {ok:false};
+  const button=attachmentDownloadControl(s.body,match[1]);
+  if (!button||!button.isConnected) return {ok:false};
+  button.click(); return {ok:true}; // click requested, never proof of a saved file
+}
+
 function isAutoBlock(s) {
+  if (downloadRE.test(s)) return true;
   if (/^<<<KIT-UPDATE 0\.3\.0-pre2\.36\.[1-9][0-9]{0,3} [a-f0-9]{40} [a-f0-9]{64}>>>$/.test(s)) return true;
   if (autoTests.has(s) || dispatchReadyRE.test(s) && s.match(dispatchReadyRE)[0]===s) return true;
   if (s.length > 2000000 || s.includes('\u0000')) return false;
@@ -351,6 +377,11 @@ async function semanticScan(m,s) {
   if (m.probeOnly || !focusedPage()) return {needsFocus:true,status:'...',note:'Bloque nuevo listo; esperando foco real de Firefox'};
   const again=semanticSnapshot();
   if (!readyState(m.target).ok || !again?.valid || again.key!==s.key || !again.complete || again.responseId!==s.responseId || again.codes.map(codeText).filter(isAutoBlock).join('\u0000')!==value) return {};
+  if (downloadRE.test(value)) {
+    a.armed=false; // at most one proposal for a live turn; no blind retry
+    if (!m.nativeQueue || !attachmentDownloadControl(again.body,downloadRE.exec(value)[1])) return {status:'!',note:'Descarga: control de adjunto no inequívoco; usa descarga manual'};
+    return {downloadCandidate:{id:'op-'+crypto.randomUUID(),payload:value,responseId:again.responseId}};
+  }
   if (m.nativeQueue) {
     if (!a.submission) a.submission={signature,id:'op-'+crypto.randomUUID()};
     return {outgoing:{id:a.submission.id,payload:value},waiting:true};
@@ -390,6 +421,7 @@ async function autoScan(m) {
   if (m.probeOnly || !focusedPage()) return {needsFocus:true,status:'...',note:'Bloque nuevo listo; esperando foco real de Firefox'};
   // Recheck focus, URL, exact block and no draft immediately before writing.
   if (!readyState(m.target).ok || lastUser()!==user || latestAssistantCodes(user).map(codeText).filter(isAutoBlock).join('\u0000')!==value) return {};
+  if (downloadRE.test(value)) {a.armed=false;return {status:'!',note:'Descarga requiere transcript semántico verificado'};}
   if (m.nativeQueue) { if (!a.opId) a.opId='op-'+crypto.randomUUID(); return {outgoing:{id:a.opId,payload:value},waiting:true}; }
   try { await navigator.clipboard.writeText(value); a.armed=false; a.candidate=null; if (value.startsWith('<<<COMMIT kit: ')) a.seen.add(value); return {copied:true}; }
   catch (_) { a.at=Date.now(); return {error:'Firefox no permitió escribir; se reintentará solo con foco y el mismo bloque'}; }
@@ -398,6 +430,7 @@ async function autoScan(m) {
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
   if (m.op === 'autoScan') return autoScan(m);
+  if (m.op === 'downloadClick') return Promise.resolve(downloadClick(m));
   if (m.op === 'autoAck') { if (semanticAuto?.target===m.target && semanticAuto.submission?.id===m.id) {semanticAuto.armed=false;semanticAuto.candidate=null;semanticAuto.submission=null;} if (autoState?.target===m.target && autoState.opId===m.id) { if (autoState.candidate?.startsWith('<<<COMMIT kit: ')) autoState.seen.add(autoState.candidate); autoState.armed=false; autoState.candidate=null; autoState.opId=null; } return Promise.resolve({ok:true}); }
   if (m.op === 'reconcile') return Promise.resolve(reconcile(m));
   if (m.op === 'ready') return Promise.resolve(readyState(m.target));

@@ -90,6 +90,16 @@ async function tick() {
     // Observe only the unique, focused, explicitly linked chat. Never copy while a delivery is queued.
     try {
       const scan = await browser.tabs.sendMessage(tab.id,{op:'autoScan',target:status.target,allowCopy:true,nativeQueue:true});
+      if (scan?.downloadCandidate) {
+        const candidate=scan.downloadCandidate;
+        const fresh=await native({op:'peek'});
+        if (!fresh.ok||fresh.target!==status.target||fresh.paused||fresh.guiBusy||fresh.id) return;
+        const grant=await native({op:'downloadClaim',url:status.target,id:candidate.id,payload:candidate.payload});
+        if (!grant.ok) {await badge('!',grant.error||'Descarga no autorizada','#A33');return;}
+        const click=await browser.tabs.sendMessage(tab.id,{op:'downloadClick',target:status.target,...candidate});
+        await badge(click?.ok?'...':'!',click?.ok?'Descarga solicitada; esperando verificación local':'Descarga no iniciada; no se repetirá');
+        return;
+      }
       if (scan?.outgoing) {
         const r=await native({op:'submitBlock',url:status.target,...scan.outgoing});
         if (r.ok) {await browser.tabs.sendMessage(tab.id,{op:'autoAck',target:status.target,id:scan.outgoing.id}); await badge('CP','Solicitud persistida: '+r.state,'#28754D');}

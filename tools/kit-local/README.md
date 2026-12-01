@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.8
+# Kit Local 0.3.0-pre2.36.9
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.8.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.9.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.8 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.9 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -44,3 +44,7 @@ Se emite una frase de estado fija y una ventana informativa independiente con te
 ## Avisos temáticos (.8)
 
 Reutilizan el diálogo CAT QUEST, los GIF/sonidos personalizados y la voz existente. Botón OK con cuenta de 3 s, pausa y reanudación; sin efecto sobre autorizaciones. Proceso local separado, evento fijo y tiempo máximo de 120 s (incluida la voz); no se añade comando remoto. El proceso conserva la voz si la ventana se cierra antes de acabar la narración. Si falla el tema se intenta voz y notificación KDE, sin cambiar el resultado de la operación. 39 pruebas focalizadas previstas; la prueba visual y sonora real queda pendiente.
+
+## Michi Update gráfico y piloto Michi Download (.9)
+
+`update-install-gui` local selecciona un único paquete posterior preparado para el chat o acepta su SHA256. Las dos aprobaciones son clics manuales, sin temporizador; el comando de terminal anterior sigue disponible. No ejecuta código antes de la aprobación. `download-arm` local autoriza una sola descarga en el chat vinculado durante diez minutos. Solo el generador de la siguiente versión o un TXT de prueba, con nombre exacto y SHA256, en respuesta semántica nueva. El control del adjunto debe ser inequívoco; no se ejecuta el archivo, no se sobrescribe ni se repite el clic. El host verifica el archivo regular en ~/Downloads, o informa que la descarga no está confirmada. Firefox puede bloquear el clic o pedir confirmación. Piloto pendiente de prueba DOM real.

@@ -12,6 +12,53 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.10-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+
+
+def download_file(name):
+    # Only fixed filename grammar reaches here. No URL or arbitrary path from chat.
+    import stat, hashlib
+    p=Path.home()/'Downloads'/name
+    try:
+        fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+    except FileNotFoundError: return None
+    with os.fdopen(fd,'rb') as f:
+        s=os.fstat(f.fileno())
+        if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.getuid() or s.st_mode&0o022 or s.st_size>2*1024*1024: raise ValueError('Archivo de descarga no regular')
+        b=f.read(2*1024*1024+1)
+        if len(b)>2*1024*1024: raise ValueError('Archivo demasiado grande')
+        return hashlib.sha256(b).hexdigest()
+
+
+def download_poll(db,target):
+    for id_,name,sha,deadline in db.execute("SELECT id,name,sha,deadline FROM download_attempt WHERE target=? AND state='pending'",(target,)).fetchall():
+        try: actual=download_file(name)
+        except (OSError,ValueError): actual='invalid'
+        if actual==sha: state='verified'; message='Michi Download: archivo descargado e integridad SHA256 verificada: '+name+'. No se ejecutó.'
+        elif actual is not None and time.time()>deadline: state='failed'; message='Michi Download: archivo no coincide o no es regular. No ejecutar: '+name+'.'
+        elif time.time()>deadline: state='failed'; message='Michi Download: descarga no confirmada. Revisa Firefox y Descargas; no se repetirá automáticamente.'
+        else: continue
+        db.execute('UPDATE download_attempt SET state=? WHERE id=?',(state,id_))
+        db.execute("INSERT OR IGNORE INTO jobs (id,target,message,state) VALUES (?,?,?,'pending')",('download-'+id_,target,message))
+
+
+def download_claim(db,target,m):
+    if not target or canonical(m.get('url'))!=target or gui_busy() or paused(db,target): return {'ok':False}
+    raw=m.get('payload'); match=DOWNLOAD_RE.fullmatch(raw) if isinstance(raw,str) else None
+    id_=m.get('id')
+    if not match or not isinstance(id_,str) or not re.fullmatch(r'op-[a-f0-9-]{36}',id_): return {'ok':False}
+    row=db.execute("SELECT value FROM settings WHERE key='download_arm'").fetchone()
+    try: arm=json.loads(row[0]); valid=arm['target']==target and time.time()<arm['expires']
+    except (TypeError,ValueError,KeyError,IndexError): valid=False
+    if not valid: return {'ok':False,'error':'Descarga no autorizada localmente'}
+    name,sha=match.groups()
+    if db.execute('SELECT 1 FROM download_attempt WHERE id=?',(id_,)).fetchone(): return {'ok':False}
+    if os.path.lexists(Path.home()/'Downloads'/name): return {'ok':False,'error':'Archivo ya existente; no se sobrescribe'}
+    db.execute("DELETE FROM settings WHERE key='download_arm'")
+    db.execute("INSERT INTO download_attempt VALUES (?,?,?,?,?,'pending')",(id_,target,name,sha,time.time()+90))
+    return {'ok':True}
+
+
 def canonical(url):
     if not isinstance(url, str): raise ValueError('URL inválida')
     u = urlsplit(url)
@@ -31,6 +78,7 @@ def db_open():
     db.execute('CREATE TABLE IF NOT EXISTS outgoing (id TEXT PRIMARY KEY, target TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL, note TEXT DEFAULT "")')
     db.execute('CREATE TABLE IF NOT EXISTS dispatch_review (task TEXT PRIMARY KEY, agent TEXT, context TEXT, sha TEXT, scope TEXT, target TEXT, state TEXT, capture TEXT, captured REAL, identity TEXT)')
     db.execute('CREATE TABLE IF NOT EXISTS claim_boot (id TEXT PRIMARY KEY, boot TEXT NOT NULL)')
+    db.execute("CREATE TABLE IF NOT EXISTS download_attempt (id TEXT PRIMARY KEY,target TEXT,name TEXT,sha TEXT,deadline REAL,state TEXT)")
     db.commit()
     return db
 
@@ -95,20 +143,22 @@ def capture_review(db,target):
 
 def handle(db, m):
     op = m.get('op')
-    if op in ('claim','finish','confirmSeen','bind','unbind','focusRequest','submitBlock','captureReady') and not db.in_transaction:
+    if op in ('claim','finish','confirmSeen','bind','unbind','focusRequest','submitBlock','captureReady','downloadClaim') and not db.in_transaction:
         db.execute('BEGIN IMMEDIATE')
     target = db.execute("SELECT value FROM settings WHERE key='target'").fetchone()
     target = target[0] if target else None
     if op == 'bind':
         db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Vinculación cambiada' WHERE state='pending'")
         url = canonical(m.get('url'))
-        db.execute("DELETE FROM settings WHERE key='focus_request'")
+        db.execute("DELETE FROM settings WHERE key IN ('focus_request','download_arm')")
         db.execute("INSERT OR REPLACE INTO settings VALUES ('target',?)", (url,))
         return {'ok': True, 'target': url}
     if op == 'unbind':
         db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Chat desvinculado' WHERE state='pending'")
-        db.execute("DELETE FROM settings WHERE key IN ('target','focus_request')")
+        db.execute("DELETE FROM settings WHERE key IN ('target','focus_request','download_arm')")
         return {'ok': True}
+    if op == 'downloadClaim':
+        return download_claim(db,target,m)
     if op == 'submitBlock':
         if not target or canonical(m.get('url'))!=target: raise ValueError('Chat distinto')
         id_,raw=m.get('id'),m.get('payload')
@@ -144,6 +194,7 @@ def handle(db, m):
         if boot:
             db.execute("UPDATE jobs SET state='uncertain',note='Reinicio detectado durante entrega; no se reenvía automáticamente' WHERE state='claimed' AND id IN (SELECT id FROM claim_boot WHERE boot<>?)",(boot,))
         if not target: return {'ok': True, 'target': None}
+        download_poll(db,target)
         stopped = paused(db, target)
         row = None if stopped else next_job(db,target)
         review = [{'id':r[0],'message':r[1],'image':r[0].startswith('eyes-')} for r in db.execute("SELECT id,message FROM jobs WHERE target=? AND state='uncertain' ORDER BY CASE WHEN id GLOB 'eyes-*' THEN 1 ELSE 0 END,rowid DESC LIMIT 12",(target,))]
