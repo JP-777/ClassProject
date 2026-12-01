@@ -218,4 +218,42 @@ class ThemedNotices(unittest.TestCase):
             kit._notice_output('publication-ok'); kit._notice_output('arbitrary command')
             self.assertEqual(q.put_nowait.call_count,1); self.assertEqual(q.put_nowait.call_args.args[0][0],'publication-ok'); voice.assert_not_called()
 
+
+class GuiUpdateAndDownload(unittest.TestCase):
+    def test_gui_approval_never_timed(self):
+        meta={'version':'0.3.0-pre2.36.10','commit':'a'*40}
+        with patch.object(kit,'timed_dialog',return_value=True) as d:
+            self.assertTrue(kit.update_gui_approval(meta,'b'*64)); self.assertTrue(kit.update_gui_approval(meta,'b'*64,True))
+            self.assertEqual([x.kwargs for x in d.call_args_list],[{'manual':True},{'manual':True}])
+            self.assertIn('Probar',d.call_args_list[0].args); self.assertIn('Instalar',d.call_args_list[1].args)
+    def test_download_grammar(self):
+        valid='<<<KIT-DOWNLOAD michi-download-test-1234abcd.txt '+'a'*64+'>>>'
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch(valid))
+        for bad in [valid.replace('michi-download-test-','../michi-download-test-'),valid.replace('.txt','.sh'),valid+'\nls',valid.replace('michi-download-test-1234abcd.txt','kit-local-pre2.36.11-generar.py')]: self.assertIsNone(host.DOWNLOAD_RE.fullmatch(bad))
+        self.assertFalse(kit.allowed_request(valid))
+    def test_download_claim_one_shot_and_verified_receipt(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(host,'DATA',pathlib.Path(td)),patch.object(host,'gui_busy',return_value=False),patch.object(host.os.path,'lexists',return_value=False):
+            with contextlib.closing(host.db_open()) as d,d:
+                host.handle(d,{'op':'bind','url':NEW})
+                payload='<<<KIT-DOWNLOAD michi-download-test-1234abcd.txt '+'a'*64+'>>>'
+                m={'op':'downloadClaim','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':payload}
+                self.assertFalse(host.handle(d,m)['ok'])
+                d.execute("INSERT INTO settings VALUES ('download_arm',?)",(json.dumps({'target':NEW,'expires':host.time.time()+60}),))
+                self.assertTrue(host.handle(d,m)['ok']); self.assertFalse(host.handle(d,m)['ok'])
+                with patch.object(host,'download_file',return_value='a'*64): host.download_poll(d,NEW); host.download_poll(d,NEW)
+                self.assertEqual(d.execute('SELECT state FROM download_attempt').fetchall(),[('verified',)])
+                self.assertEqual(d.execute('SELECT id FROM jobs').fetchall(),[('download-'+m['id'],)])
+    def test_download_mismatch_is_failure(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(host,'DATA',pathlib.Path(td)):
+            with contextlib.closing(host.db_open()) as d,d:
+                d.execute("INSERT INTO download_attempt VALUES (?,?,?,?,?,'pending')",('op-test',NEW,'michi-download-test-1234abcd.txt','a'*64,host.time.time()-1))
+                with patch.object(host,'download_file',return_value='b'*64): host.download_poll(d,NEW)
+                self.assertEqual(d.execute('SELECT state FROM download_attempt').fetchone(),('failed',))
+                self.assertIn('No ejecutar',d.execute('SELECT message FROM jobs').fetchone()[0])
+    def test_file_hash_and_symlink(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(host.Path,'home',return_value=pathlib.Path(td)):
+            p=pathlib.Path(td)/'Downloads'; p.mkdir(); f=p/'michi-download-test-1234abcd.txt'; f.write_bytes(b'test')
+            self.assertEqual(host.download_file(f.name),hashlib.sha256(b'test').hexdigest()); f.unlink(); f.symlink_to('/etc/passwd')
+            with self.assertRaises(OSError): host.download_file(f.name)
+
 if __name__=='__main__': unittest.main(verbosity=2)
