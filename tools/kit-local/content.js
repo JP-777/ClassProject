@@ -206,6 +206,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 function isAutoBlock(s) {
+  if (/^<<<KIT-UPDATE 0\.3\.0-pre2\.36\.[1-9][0-9]{0,3} [a-f0-9]{40} [a-f0-9]{64}>>>$/.test(s)) return true;
   if (autoTests.has(s) || dispatchReadyRE.test(s) && s.match(dispatchReadyRE)[0]===s) return true;
   if (s.length > 2000000 || s.includes('\u0000')) return false;
   const lines=s.split('\n');
