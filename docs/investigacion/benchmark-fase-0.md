@@ -63,3 +63,25 @@ Además, anotar **errores graves** (dato falso, fórmula mal, contenido inapropi
 
 - OpenMAIC con la **clave de pago** (la del proyecto con facturación, terminada en `…ud7A`) en `~/ClassProject/OpenMAIC/.env.local`. La clave la pone JP; ningún agente la ve ni la copia.
 - Alerta de presupuesto creada en Google Cloud.
+
+## Resultado · Carbon (corrida manual de JP, 2026-11-30 22:18 a 2026-12-01 00:21, hora de Lima)
+
+**0 de 5 clases completas.** Carbon queda **descartado** como modelo por defecto: aunque la calidad fuera buena, no pasa la puerta de costo.
+
+| Tema | Estado | Escenas | Tokens medidos |
+|---|---|---|---|
+| Pitágoras | tiempo agotado (30 min) | 3/10 | 86 704 |
+| Límites y derivada | tiempo agotado (30 min) | 6/11 | 291 810 |
+| Python | tiempo agotado (30 min) | 5/12 | 219 693 |
+| Estequiometría | falló: TTS 429 | 0/11 | 29 883 |
+| Estadística | falló: TTS 429 | 0/11 | 43 841 |
+
+Lo que aprendimos:
+
+- **Carbon es lento y gasta mucho:** de 1.5 a 5 minutos por escena, y unos 50 000 tokens por escena (la clase de límites llevaba 291 810 con 6 de 11). Una clase completa serían unos 500 000 tokens: varios dólares, muy lejos de la puerta de $1. La estimación de arriba (150 000 tokens por clase) era baja para Carbon.
+- **Fallo del script: al agotar el tiempo no cancela la generación** en el servidor. Las clases 1 a 3 siguieron generándose en segundo plano mientras empezaban las siguientes. Eso explica los 429 de voz desde la clase 3 (varias clases pidiendo voz a la vez) y hace que los tokens del CSV sean **menores** que el gasto real. El gasto real se mira en AI Studio.
+- **Fallo de precios:** `precios.json` tenía para Carbon la tarifa del 1 de diciembre ($4 / $20), así que los costos del CSV de las clases 4 y 5 están al doble. Las clases que agotaron el tiempo quedaron sin costo (vacío, no cero).
+- **Límite de voz:** el modelo TTS tiene un límite propio, más bajo que el del modelo de texto. Hay que conocerlo antes de medir Hydrogen y Flash, para pausar entre clases lo necesario.
+
+Correcciones antes de seguir: ver el plan de sesión `docs/comunicaciones/privado/sesiones/2026-12-01.md`.
+
