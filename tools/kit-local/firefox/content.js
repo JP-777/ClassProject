@@ -1,0 +1,551 @@
+'use strict';
+const canonical = () => location.origin + location.pathname.replace(/\/$/, '');
+const sleep = ms => new Promise(r => setTimeout(r,ms));
+const norm = s => s.replace(/\s+/g,' ').trim();
+function visible(e) {
+  if (!e || !e.getClientRects().length || e.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
+  const style = getComputedStyle(e);
+  return style.visibility !== 'hidden' && style.visibility !== 'collapse' && style.display !== 'none';
+}
+// The composer may contain both a hidden textarea and an editable surface.
+const editorSelector = 'textarea, [contenteditable="true"], [contenteditable="plaintext-only"], [role="textbox"]';
+const exactSelector = '#prompt-textarea, [data-testid="prompt-textarea"]';
+const scopeSelector = 'form, #composer, #thread-bottom, [data-testid="composer"], [data-testid="composer-container"], [class*="ComposerLayoutRoot-"]';
+const modernSelector = '.ProseMirror[role="textbox"][contenteditable="true"][aria-label="Ask ChatGPT"], .ProseMirror[role="textbox"][contenteditable="true"][aria-label="Pregunta a ChatGPT"]';
+const label = b => (b.getAttribute('aria-label') || '').trim();
+const sendLabel = /^(send|send prompt|send message|enviar|enviar mensaje|enviar pregunta|enviar prompt)$/i;
+const stopLabel = /^(stop|stop generating|stop generation|stop response|stop streaming|detener|detener respuesta|detener generación|detener la generación)$/i;
+const voiceLabel = /^(start voice|iniciar voz|iniciar modo de voz)$/i;
+// November 2026: semantic composer attributes, not generated CSS classes.
+const fieldEditorSelector = '.ProseMirror[data-composer-markdown][role="textbox"][contenteditable="true"][aria-label="Ask ChatGPT"], .ProseMirror[data-composer-markdown][role="textbox"][contenteditable="true"][aria-label="Pregunta a ChatGPT"]';
+const attachLabel = /^(add files and more|adjuntar archivos y más|añadir archivos y más|agregar archivos y más)$/i;
+const dictateLabel = /^(dictate|dictar)$/i;
+function fieldRoot(p) {
+  if (!p?.matches(fieldEditorSelector)) return null;
+  const root=p.closest('fieldset');
+  if (!visible(root)) return null;
+  const editors=distinctEditors([...root.querySelectorAll(editorSelector)]);
+  if (editors.length!==1 || editors[0]!==p) return null;
+  const buttons=[...root.querySelectorAll('button,[role="button"]')].filter(visible);
+  if (buttons.filter(b=>attachLabel.test(label(b))).length!==1 || buttons.filter(b=>dictateLabel.test(label(b))).length!==1) return null;
+  return root;
+}
+function modernRoot(p) { return p?.closest('[class*="ComposerLayoutRoot-"]') || fieldRoot(p); }
+function editorDisabled(p) { return !!(p.disabled || p.readOnly || p.closest('[aria-disabled="true"], [inert], fieldset[disabled]')); }
+function controlsIn(p) { const root = fieldRoot(p) || p?.closest(scopeSelector); return root ? [...root.querySelectorAll('button,[role="button"]')].filter(visible) : []; }
+function modernIdle(p) {
+  const buttons=controlsIn(p);
+  if (fieldRoot(p)) return buttons.filter(b=>voiceLabel.test(label(b)) && !b.disabled && b.getAttribute('aria-disabled')!=='true').length===1 && !buttons.some(b=>sendLabel.test(label(b)) && !b.disabled && b.getAttribute('aria-disabled')!=='true');
+  return !modernRoot(p) || buttons.some(b => voiceLabel.test(label(b)) || (sendLabel.test(label(b)) && (b.disabled || b.getAttribute('aria-disabled') === 'true')));
+}
+function hasAttachments(p) { return !!p && (draftPreviews(p).length>0 || imageScopes(p).some(root=>[...root.querySelectorAll('input[type="file"]')].some(e=>e.files?.length>0)) || imageScopes(p).some(root=>[...root.querySelectorAll('button,[role="button"]')].filter(visible).some(b => /^(remove|delete|cancel|quitar|eliminar|cancelar)\b.*(file|attachment|image|upload|archivo|adjunto|imagen|carga)/i.test(label(b))))); }
+function sendButtons(p) { return controlsIn(p).filter(b => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && (b.getAttribute('data-testid') === 'send-button' || sendLabel.test(label(b)))); }
+const controlSelector = 'button[data-testid="send-button"], button[data-testid="stop-button"], button#composer-submit-button, button[data-testid="voice-mode-button"], button[data-testid="composer-speech-button"]';
+function editable(p) {
+  return visible(p) && (p.isContentEditable || p instanceof HTMLTextAreaElement);
+}
+function distinctEditors(elements) {
+  const unique = [...new Set(elements)].filter(editable);
+  // A nested editable element can represent the same editing surface.
+  return unique.filter(p => !unique.some(q => q !== p && q.contains(p)));
+}
+function composerInfo() {
+  const fields=distinctEditors([...document.querySelectorAll(fieldEditorSelector)]).filter(p=>p.closest('fieldset') && !p.closest('[class*="ComposerLayoutRoot-"]'));
+  if (fields.length) {
+    if (fields.length!==1 || distinctEditors([...document.querySelectorAll(editorSelector)]).length!==1) return {p:null,reason:'Compositor fieldset ambiguo; no se enviará'};
+    return fieldRoot(fields[0]) ? {p:fields[0],reason:''} : {p:null,reason:'Compositor fieldset sin controles inequívocos'};
+  }
+  const exact = [...document.querySelectorAll(exactSelector)];
+  const direct = distinctEditors(exact.flatMap(p => [p, ...p.querySelectorAll(editorSelector)]));
+  if (direct.length === 1) return {p:direct[0], reason:''};
+  if (direct.length > 1) return {p:null, reason:'Varios editores con identificador del compositor'};
+  const modern = distinctEditors([...document.querySelectorAll(modernSelector)]).filter(p => modernRoot(p));
+  if (modern.length === 1 && distinctEditors([...modernRoot(modern[0]).querySelectorAll(editorSelector)]).length === 1) return {p:modern[0],reason:''};
+  if (modern.length) return {p:null,reason:'Compositor ProseMirror ambiguo; no se enviará'};
+  // Only consider editing surfaces within the same recognized composer as a control.
+  const controls = [...document.querySelectorAll(controlSelector)].filter(visible);
+  const scopes = [...new Set(controls.flatMap(b => {
+    const out = []; for (let e=b.parentElement;e;e=e.parentElement) if (e.matches(scopeSelector)) out.push(e); return out;
+  }))];
+  const candidates = distinctEditors(scopes.flatMap(s => [...s.querySelectorAll(editorSelector)]));
+  if (candidates.length === 1) return {p:candidates[0],reason:''};
+  if (candidates.length > 1) return {p:null,reason:'Varios editores visibles en el compositor; no se enviará'};
+  const all = distinctEditors([...document.querySelectorAll(editorSelector)]);
+  return {p:null,reason:`Editor no identificado (ID: ${exact.length}; controles: ${controls.length}; editables visibles: ${all.length})`};
+}
+function composer() { return composerInfo().p; }
+const text = p => p instanceof HTMLTextAreaElement ? p.value : p.innerText;
+function busy() { return [...document.querySelectorAll('[data-testid="stop-button"], button[aria-label], [role="button"][aria-label]')].some(b => visible(b) && (b.getAttribute('data-testid') === 'stop-button' || stopLabel.test(label(b)))); }
+function focusedPage() { return document.visibilityState === 'visible' && document.hasFocus(); }
+function focusedEditor(p) { return focusedPage() && document.activeElement === p; }
+function readyState(target, requireFocus=true) {
+  if (canonical() !== target) return {ok:false, reason:'La URL cambió'};
+  if (requireFocus && !focusedPage()) return {ok:false, reason:'Vuelve al chat vinculado y deja Firefox en primer plano'};
+  if (delivering) return {ok:false, reason:'Ya hay una entrega en curso'};
+  const info = composerInfo();
+  const p = info.p;
+  if (!p) return {ok:false, reason:info.reason};
+  if (busy()) return {ok:false, reason:'Botón Detener visible: respuesta en curso'};
+  if (editorDisabled(p)) return {ok:false, reason:'Editor deshabilitado'};
+  if (norm(text(p) || '')) return {ok:false, reason:'El editor contiene un borrador'};
+  if (hasAttachments(p)) return {ok:false,reason:'El editor contiene adjuntos'};
+  if (!modernIdle(p)) return {ok:false,reason:'ProseMirror encontrado; no se confirmó que el chat esté libre'};
+  return {ok:true};
+}
+// The delivery owns the lock while inserting; readiness must not reject its own lock.
+function ready(target) {
+  const p = composer();
+  return canonical() === target && focusedPage() && !!p && !busy() && !editorDisabled(p) && !norm(text(p) || '') && !hasAttachments(p) && modernIdle(p);
+}
+// The unique marker survives Markdown rendering and collapsed long messages.
+// Match only a user turn, never an assistant reply or the composer.
+function markerPrefix(value, marker) {
+  const actual = norm(value || '');
+  return actual === marker || actual.startsWith(marker + ' ');
+}
+function matchingUserCount(message, marker, exact=false) {
+  const want = norm(message);
+  const matchesText = value => norm(value || '') === want || (!exact && markerPrefix(value, marker));
+  const explicit = [...document.querySelectorAll('[data-message-author-role="user"]')].filter(e => matchesText(e.textContent) || matchesText(e.innerText));
+  if (explicit.length) return explicit.length;
+  const editSelector = 'button[aria-label="Edit message"],button[aria-label="Editar mensaje"]';
+  const matches = new Set();
+  for (const edit of document.querySelectorAll(editSelector)) {
+    // Modern paired turns: identify the unique user branch, excluding the response renderer.
+    const stack=edit.closest('[class*="stack-"]');
+    if (stack && stack.querySelectorAll(editSelector).length===1) {
+      let branch=edit;
+      while(branch.parentElement && branch.parentElement!==stack) branch=branch.parentElement;
+      if (branch.parentElement===stack && !branch.querySelector('[class*="DilResponseRoot-"], [data-message-author-role="assistant"]') && (matchesText(branch.textContent)||matchesText(branch.innerText))) {matches.add(edit);continue;}
+    }
+    for (let e=edit.parentElement, i=0; e && i<12; e=e.parentElement,i++) {
+      if (e.querySelectorAll(editSelector).length !== 1 || e.querySelector(modernSelector) || e.matches(scopeSelector) || e.querySelector(assistantActions) || e.querySelector('[class*="DilResponseRoot-"], [data-message-author-role="assistant"]')) break;
+      if ([...e.querySelectorAll('div,p,article,section,span')].some(n => !n.contains(edit) && visible(n) && !n.closest('[data-message-author-role="assistant"], [class*="DilResponseRoot-"]') && (matchesText(n.innerText || '')||matchesText(n.textContent || '')))) { matches.add(edit); break; }
+    }
+  }
+  return matches.size;
+}
+function reconcile(m) {
+  if (canonical()!==m.target || !focusedPage() || delivering || !Array.isArray(m.review)) return {ids:[],imageIds:[]};
+  const jobs=m.review.slice(0,12).filter(j=>j && typeof j.id==='string' && /^[A-Za-z0-9_-]{1,180}$/.test(j.id) && typeof j.message==='string');
+  return {ids:jobs.filter(j=>!j.id.startsWith('eyes-') && matchingUserCount('KITLOCAL-ID: '+j.id+'\n\n'+j.message,'KITLOCAL-ID: '+j.id,true)===1).map(j=>j.id),imageIds:jobs.filter(j=>j.image===true && /^eyes-[a-f0-9]{32}$/.test(j.id) && imageReceipt('KITLOCAL-ID: '+j.id+'\n\n'+j.message,j.id+'.jpg')).map(j=>j.id)};
+}
+let delivering = false;
+async function deliver(m) {
+  if (delivering || !ready(m.target) || typeof m.message !== 'string' || !m.message || m.message.length > 30000) return {state:'blocked',note:'Editor no disponible, ocupado o mensaje demasiado largo'};
+  if (typeof m.id !== 'string' || !/^[A-Za-z0-9_-]{1,180}$/.test(m.id)) return {state:'blocked',note:'ID de entrega inválido; no se envió'};
+  const marker = 'KITLOCAL-ID: ' + m.id;
+  // Do not alter the persistent payload or the read/commit delimiters inside it.
+  m = {...m, message: marker + '\n\n' + m.message};
+  delivering = true;
+  try {
+    const p = composer();
+    const previous = matchingUserCount(m.message, marker);
+    if (previous===1 && matchingUserCount(m.message,marker,true)===1) return {state:'submitted',note:'Mensaje e ID ya visibles en mensaje de usuario; no se repitió'};
+    if (previous>0) return {state:'uncertain',note:'ID ya presente sin confirmación inequívoca del texto; no se repitió'};
+    // Firefox needs a genuinely focused document. Never raise a different window,
+    // overwrite a draft, or synthesize a trusted user gesture.
+    p.focus({preventScroll:true});
+    await sleep(120);
+    if (!ready(m.target) || p !== composer() || !focusedEditor(p)) return {state:'blocked',note:'El editor no obtuvo el foco real; no se insertó texto'};
+    if (p instanceof HTMLTextAreaElement) {
+      p.setSelectionRange(0,0);
+    } else {
+      const selection = document.getSelection();
+      if (!selection) return {state:'blocked',note:'No hay selección disponible'};
+      const range = document.createRange();
+      range.selectNodeContents(p);
+      range.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    if (!ready(m.target) || p !== composer() || !focusedEditor(p)) return {state:'blocked',note:'Cambió el foco antes de insertar; no se insertó texto'};
+    const method = 'insertText';
+    const inserted = document.execCommand('insertText',false,m.message);
+    // The return value of execCommand is not proof of insertion. Inspect the actual text.
+    for (let i=0;i<15;i++) {
+      if (canonical() !== m.target || !focusedEditor(p) || busy() || p !== composer() || hasAttachments(p)) return {state:'uncertain',note:'Cambió el editor durante la inserción; no se enviará'};
+      const actual = norm(text(p) || '');
+      if (actual === norm(m.message)) break;
+      if (actual) return {state:'uncertain',note:'Texto distinto tras '+method+'; revisa el borrador'};
+      await sleep(100);
+    }
+    if (norm(text(p) || '') !== norm(m.message)) return {state:'uncertain',note:'insertText retornó '+inserted+' sin insertar el texto; no se pulsó Enviar'};
+    let button;
+    for (let i=0;i<25;i++) {
+      if (canonical() !== m.target || !focusedEditor(p) || busy() || p !== composer() || norm(text(p)) !== norm(m.message)) return {state:'uncertain',note:'Cambió el chat o el texto; no se pulsó Enviar'};
+      const unique = sendButtons(p);
+      if (unique.length === 1) { button = unique[0]; break; }
+      await sleep(120);
+    }
+    if (!button || canonical() !== m.target || !focusedEditor(p) || p !== composer() || norm(text(p)) !== norm(m.message) || busy() || hasAttachments(p) || sendButtons(p).length !== 1 || sendButtons(p)[0] !== button) return {state:'uncertain',note:'Borrador conservado; botón de envío no inequívoco'};
+    button.click();
+    for (let i=0;i<160;i++) {
+      await sleep(250);
+      if (canonical() !== m.target) return {state:'uncertain',note:'Cambió el chat después del clic'};
+      const found = matchingUserCount(m.message, marker) > previous;
+      if (found && (!composer() || !norm(text(composer()) || ''))) return {state:'submitted',note:'Nuevo mensaje de usuario visible con ID de entrega'};
+    }
+    return {state:'uncertain',note:'Se pulsó Enviar, pero no se confirmó visualmente; no repetir'};
+  } catch (_) { return {state:'uncertain',note:'Error en la interfaz; no repetir automáticamente'}; }
+  finally { delivering = false; }
+}
+
+// Autocopy is deliberately restricted to a new, complete assistant turn.
+const autoTests = new Set(["<<<KIT-TEST>>>", "<<<KIT-AUTOCOPY-TEST>>>", "<<<KIT-AUTOCOPY-TEST-2>>>", "<<<KIT-AUTOCOPY-TEST-3>>>", "<<<KIT-SESSION>>>", "<<<KIT-SESSION-SIMULATION>>>", "<<<KIT-SESSION-SIMULATION-2>>>", "<<<KIT-SEND-TEST>>>", "<<<KIT-ROUNDTRIP-TEST>>>", "<<<KIT-DELIVERY-STATUS>>>", "<<<KIT-COPY-RESULT>>>", "<<<KIT-RESUME-PENDING>>>", "<<<KIT-HISTORY>>>", "<<<KIT-SOUND-TEST>>>", "<<<KIT-SOUND-SETTINGS>>>", "<<<KIT-EYES-CAPTURE>>>", "<<<KIT-EYES-CAPTURE-TEST>>>", "<<<KIT-DIAGNOSTIC-CAPTURE>>>", "<<<KIT-CHECK-AGENT>>>", "<<<KIT-EYES-AUTONOMOUS>>>", "<<<KIT-EYES-AUTONOMOUS-TEST>>>", "<<<KIT-EYES-AUTONOMOUS-STOP>>>", "<<<KIT-SESSION-END>>>", "<<<KIT-OP-STATUS>>>"]);
+const dispatchReadyRE = /<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9]{32}>>>/;
+const userActions = '[data-message-author-role="user"],button[aria-label="Edit message"],button[aria-label="Editar mensaje"]';
+const assistantActions = 'button[aria-label="Read aloud"],button[aria-label="Leer en voz alta"]';
+const before = (a,b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+function codeText(e) {
+  const raw=(e.textContent || '').replace(/\r\n/g,'\n').replace(/^(?:[ \t]*\n)+|(?:\n[ \t]*)+$/g,'').replace(/^[ \t]+(?=<<<)/,'');
+  return autoTests.has(raw.trim()) ? raw.trim() : raw;
+}
+function allCodes() {
+  // The current Firefox UI renders code in DIV containers, not always PRE.
+  return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
+}
+function isAutoBlock(s) {
+  if (autoTests.has(s) || dispatchReadyRE.test(s) && s.match(dispatchReadyRE)[0]===s) return true;
+  if (s.length > 2000000 || s.includes('\u0000')) return false;
+  const lines=s.split('\n');
+  if (lines[0]==='<<<KIT-READ>>>') {
+    if (new TextEncoder().encode(s).length>16384 || lines.length<3 || lines.length>22 || lines.at(-1)!=='<<<END-KIT-READ>>>') return false;
+    const paths=lines.slice(1,-1);
+    return new Set(paths).size===paths.length && paths.every(p=>/^docs\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.md(?:#L[1-9][0-9]*-L[1-9][0-9]*)?$/.test(p) && !p.split('#')[0].split('/').some(x=>x==='.' || x==='..' || x==='.git'));
+  }
+  if (!/^<<<COMMIT kit: \S.*$/.test(lines[0]) || !/^<<<BASE [0-9a-f]{40}$/.test(lines[1] || '')) return false;
+  let inFile=false, count=0;
+  for (const line of lines.slice(2)) {
+    if (inFile) {
+      if (line.trimEnd()==='>>>FIN') { inFile=false; count++; }
+      else if (/^<<<(?:COMMIT|BASE|ARCHIVO|MOVER) /.test(line)) return false;
+    } else if (/^<<<ARCHIVO docs\/[A-Za-z0-9_.\/-]+\.md$/.test(line)) inFile=true;
+    else if (/^<<<MOVER docs\/comunicaciones\/privado\/encargos\/activos\/[^/\s]+\.md docs\/comunicaciones\/privado\/encargos\/terminados\/\d{4}-(?:0[1-9]|1[0-2])\/[^/\s]+\.md$/.test(line)) count++;
+    else if (line.trim()) return false;
+  }
+  return !inFile && count>0;
+}
+function lastUser() { return [...document.querySelectorAll(userActions)].filter(visible).at(-1) || null; }
+function latestAssistantCodes(user) {
+  if (!user) return [];
+  const turns=[...document.querySelectorAll('[data-message-author-role="assistant"]')].filter(visible);
+  const last=turns.at(-1);
+  if (last && before(user,last) && !last.contains(user)) return allCodes().filter(c=>last.contains(c));
+  const action=[...document.querySelectorAll(assistantActions)].filter(visible).at(-1);
+  if (!action || !before(user,action)) return [];
+  // Modern paired turn observed in Firefox: a stack holds the user and
+  // assistant content in separate branches; its parent holds Read aloud.
+  const stack=user.closest('[class*="stack-"]');
+  if (stack) {
+    const scope=stack.parentElement;
+    if (!scope || !scope.contains(action) || stack.contains(action) ||
+        scope.querySelectorAll(assistantActions).length!==1 ||
+        scope.querySelector(modernSelector)) return [];
+    const branchOf=n=>{let e=n; while(e && e.parentElement!==stack) e=e.parentElement; return e;};
+    const userBranch=branchOf(user);
+    if (!userBranch || [...scope.querySelectorAll(userActions)].some(n=>!userBranch.contains(n) && n!==userBranch)) return [];
+    return allCodes().filter(c=>{
+      if (!stack.contains(c) || !before(user,c) || !before(c,action)) return false;
+      const branch=branchOf(c);
+      if (!branch || branch===userBranch || branch.querySelector(userActions)) return false;
+      const renderer=c.closest('[class*="DilResponseRoot-"]');
+      return !!renderer && branch.contains(renderer) && !renderer.querySelector(userActions);
+    });
+  }
+  // Legacy layout: assistant content and controls live in their own container.
+  let codes=[];
+  for (let e=action.parentElement,i=0; e && i<18; e=e.parentElement,i++) {
+    if (e.contains(user) || e.querySelector(userActions) || e.querySelector(modernSelector) || e.querySelectorAll(assistantActions).length!==1) break;
+    codes=allCodes().filter(c=>e.contains(c) && before(user,c) && before(c,action) && (c.closest('pre') || (c.closest('[class*="DilResponseRoot-"]') && e.contains(c.closest('[class*="DilResponseRoot-"]')))));
+  }
+  return codes;
+}
+// Semantic transcript introduced in November 2026. A mounted historical turn
+// is not evidence of a new request: observe a live, forward turn transition.
+const transcriptSelector='[data-rail-chat-transcript="true"][data-thread-find-target="conversation"]';
+const semanticTurnSelector='[data-turn-key]';
+const semanticUserSelector='[data-chatgpt-search-unit-key$=":user"]';
+const semanticAssistantSelector='[data-chatgpt-assistant-response][data-chatgpt-search-unit-key$=":assistant"]';
+const idRE=/^[A-Za-z0-9_-]{8,128}$/;
+function semanticSnapshot() {
+  const roots=[...document.querySelectorAll(transcriptSelector)];
+  if (!roots.length) return null; // legacy layout
+  const bad={valid:false};
+  if (roots.length!==1 || !visible(roots[0])) return bad;
+  const root=roots[0];
+  const turns=[...root.querySelectorAll(semanticTurnSelector)].filter(t=>visible(t) && !t.parentElement.closest(semanticTurnSelector));
+  const keys=turns.map(t=>t.getAttribute('data-turn-key'));
+  if (!turns.length || !keys.every(k=>idRE.test(k||'')) || new Set(keys).size!==keys.length) return bad;
+  const turn=turns.at(-1), key=keys.at(-1);
+  const states=[...turn.querySelectorAll('[data-talvt-turn-state]')].filter(visible);
+  const users=[...turn.querySelectorAll(semanticUserSelector)].filter(visible);
+  if (states.length!==1 || users.length!==1 || !states[0].contains(users[0])) return bad;
+  const state=states[0], user=users[0];
+  const userKey=user.getAttribute('data-chatgpt-search-message-ids');
+  if (userKey!==key || user.querySelector(semanticAssistantSelector+', [data-response-body]')) return bad;
+  const status=state.getAttribute('data-talvt-turn-state');
+  const complete=status==='complete';
+  const responses=[...state.querySelectorAll(semanticAssistantSelector)].filter(visible);
+  const read=[...state.querySelectorAll(assistantActions)].filter(visible);
+  const bodies=responses.flatMap(r=>[...r.querySelectorAll('[data-response-body]')].filter(visible));
+  // The response and user are disjoint branches of the same turn; require a
+  // unique completed body and matching semantic message identity.
+  let body=null, responseId=null, codes=[];
+  if (complete && responses.length===1 && bodies.length===1 && read.length===1) {
+    const r=responses[0], b=bodies[0], id=b.getAttribute('data-response-body');
+    const ids=(r.getAttribute('data-chatgpt-search-message-ids')||'').split(/\s+/).filter(Boolean);
+    const unit=user.getAttribute('data-chatgpt-search-unit-key');
+    const assistantUnit=r.getAttribute('data-chatgpt-search-unit-key');
+    const prefix=unit.replace(/:\d+:user$/, '');
+    if (prefix!==unit && assistantUnit.replace(/:\d+:assistant$/, '')===prefix && idRE.test(id||'') && ids.includes(id) && !user.contains(r) && !r.contains(user) && before(user,r) && before(b,read[0]) && !r.querySelector(semanticUserSelector)) {
+      body=b; responseId=id;
+      codes=allCodes().filter(c=>{
+        const block=c.closest('[data-code-block="true"]'), source=c.closest('[data-code-block-source="true"]');
+        const dil=c.closest('[data-dil-response]');
+        return body.contains(c) && !!block && !!source && block.contains(source) && body.contains(block) && source.querySelectorAll('code').length===1 && (!dil || (body.contains(dil) && dil.getAttribute('data-dil-message-id')===id));
+      });
+    }
+  }
+  // A new user turn can temporarily report complete before its response starts.
+  // Do not confuse an absent response with an ambiguous or hidden existing one.
+  const emptyResponse=!state.querySelector(semanticAssistantSelector+', [data-response-body], '+assistantActions);
+  return {valid:true,key,keys,turn,root,complete,status,emptyResponse,body,responseId,codes};
+}
+let semanticAuto=null;
+async function semanticScan(m,s) {
+  if (!semanticAuto || semanticAuto.target!==m.target) {
+    semanticAuto={target:m.target,key:s.valid?s.key:null,known:new Set(s.valid?s.keys:[]),armed:false,liveCandidate:false,candidate:null,at:0,submission:null};
+    return {status:s.valid?'RDY':'?',note:s.valid?'Autocopiado semántico preparado: espera un turno nuevo':'Autocopiado: transcript ambiguo'};
+  }
+  const a=semanticAuto;
+  if (!s.valid) { a.candidate=null; a.at=0; return {status:'?',note:'Autocopiado: límites del turno no inequívocos'}; }
+  const generating=busy();
+  const inProgress=s.status==='in_progress' || s.status==='streaming';
+  const starting=s.complete && s.emptyResponse && generating;
+  if (s.key!==a.key) {
+    const forward=a.key!==null && s.keys.indexOf(a.key)>=0 && s.keys.indexOf(a.key)<s.keys.length-1;
+    const fresh=!a.known.has(s.key);
+    // Require a genuinely live turn, not just a newly mounted complete turn.
+    // Observed real UI: complete/no response/Stop -> in_progress/Stop -> complete/body.
+    // The first phase is provisional, never sufficient to arm or submit a block.
+    a.armed=false; a.liveCandidate=forward && fresh && (inProgress || starting);
+    a.waitReason=!forward?'sin continuidad del turno anterior':!fresh?'turno ya observado':!a.liveCandidate?'turno no observado durante inicio o generación':'';
+    a.key=s.key; a.candidate=null; a.at=0; a.submission=null;
+  }
+  for (const k of s.keys) a.known.add(k);
+  if (a.liveCandidate && inProgress && generating) a.armed=true;
+  if (s.complete && !starting) a.liveCandidate=false;
+  if (!a.armed) return a.liveCandidate ? {status:'...',note:'Autocopiado: turno nuevo provisional; esperando generación confirmada'} : {status:'RDY',note:'Autocopiado semántico: espera un turno nuevo observado en curso'+(a.waitReason?' ('+a.waitReason+')':'')};
+  const readiness=readyState(m.target,false);
+  if (!s.complete || !s.body || !m.allowCopy || delivering || generating || !readiness.ok) {
+    a.candidate=null; a.at=0; return {status:'...',note:'Autocopiado: '+(!s.complete?'generación en curso':!s.body?'respuesta final sin cuerpo inequívoco':!m.allowCopy?'copia no autorizada':!readiness.ok?readiness.reason:'esperando chat libre')};
+  }
+  const candidates=s.codes.map(codeText).filter(isAutoBlock);
+  if (candidates.length!==1) {a.candidate=null;a.at=0;return {status:'...',note:'Autocopiado: '+(candidates.length?'varios bloques válidos; no se copiará':'sin bloque válido en la última respuesta')};}
+  const value=candidates[0], signature=s.responseId+'\u0000'+value;
+  if (a.submission && a.submission.signature!==signature) {a.armed=false;return {status:'!',note:'Autocopiado: cambió el bloque tras iniciar una solicitud; revisión manual'};}
+  if (a.candidate!==signature) {a.candidate=signature;a.at=Date.now();return {waiting:true,status:'...',note:'Autocopiado: verificando estabilidad del bloque'};}
+  if (Date.now()-a.at<2200) return {waiting:true};
+  if (m.probeOnly || !focusedPage()) return {needsFocus:true,status:'...',note:'Bloque nuevo listo; esperando foco real de Firefox'};
+  const again=semanticSnapshot();
+  if (!readyState(m.target).ok || !again?.valid || again.key!==s.key || !again.complete || again.responseId!==s.responseId || again.codes.map(codeText).filter(isAutoBlock).join('\u0000')!==value) return {};
+  if (m.nativeQueue) {
+    if (!a.submission) a.submission={signature,id:'op-'+crypto.randomUUID()};
+    return {outgoing:{id:a.submission.id,payload:value},waiting:true};
+  }
+  try {await navigator.clipboard.writeText(value);a.armed=false;a.candidate=null;return {copied:true};}
+  catch (_) {a.at=Date.now();return {error:'Firefox no permitió escribir; se reintentará solo con foco y el mismo bloque'};}
+}
+let autoState=null;
+async function autoScan(m) {
+  if (canonical()!==m.target) return {};
+  const semantic=semanticSnapshot();
+  if (semantic!==null || semanticAuto?.target===m.target) return semanticScan(m,semantic||{valid:false});
+  const user=lastUser();
+  if (!autoState || autoState.target!==m.target) {
+    autoState={target:m.target,user,seen:new Set(allCodes().map(codeText)),armed:false,candidate:null,at:0};
+    return {status:user?'RDY':'?',note:user?'Autocopiado preparado: espera un mensaje nuevo':'No se identificó el último mensaje del usuario'}; // Never act on conversation history when loaded/reloaded.
+  }
+  const a=autoState;
+  // A new actual user turn (including a result delivered by Kit Local) arms one scan.
+  // The busy indicator alone is insufficient: opening an old streaming turn must not arm it.
+  if (user && user!==a.user) {
+    a.user=user; a.armed=true; a.candidate=null; a.at=0;
+  }
+  if (!a.armed) return {};
+  if (!m.allowCopy || delivering || busy() || !readyState(m.target,false).ok) {
+    a.candidate=null; a.at=0; return {status:'...',note:'Autocopiado: esperando chat libre y editor vacío'};
+  }
+  const candidates=latestAssistantCodes(user).map(codeText).filter(isAutoBlock);
+  if (candidates.length!==1 || (candidates[0]?.startsWith('<<<COMMIT kit: ') && a.seen.has(candidates[0]))) {
+    a.candidate=null; a.at=0;
+    return {status:'...',note:candidates.length===0?'Autocopiado: sin bloque válido; códigos visibles '+allCodes().length+', de última respuesta '+latestAssistantCodes(user).length:candidates.length>1?'Autocopiado: varios bloques válidos; no se copiará':'Autocopiado: bloque ya visto; no se repetirá'};
+  }
+  const value=candidates[0];
+  if (a.candidate!==value) { a.candidate=value; a.at=Date.now(); a.opId=null; return {waiting:true,status:'...',note:'Autocopiado: verificando estabilidad del bloque'}; }
+  if (Date.now()-a.at<2200) return {waiting:true};
+  // Background observation is read-only. Never copy or act without real focus.
+  if (m.probeOnly || !focusedPage()) return {needsFocus:true,status:'...',note:'Bloque nuevo listo; esperando foco real de Firefox'};
+  // Recheck focus, URL, exact block and no draft immediately before writing.
+  if (!readyState(m.target).ok || lastUser()!==user || latestAssistantCodes(user).map(codeText).filter(isAutoBlock).join('\u0000')!==value) return {};
+  if (m.nativeQueue) { if (!a.opId) a.opId='op-'+crypto.randomUUID(); return {outgoing:{id:a.opId,payload:value},waiting:true}; }
+  try { await navigator.clipboard.writeText(value); a.armed=false; a.candidate=null; if (value.startsWith('<<<COMMIT kit: ')) a.seen.add(value); return {copied:true}; }
+  catch (_) { a.at=Date.now(); return {error:'Firefox no permitió escribir; se reintentará solo con foco y el mismo bloque'}; }
+}
+
+browser.runtime.onMessage.addListener((m,sender)=>{
+  if (sender.id !== browser.runtime.id) return;
+  if (m.op === 'autoScan') return autoScan(m);
+  if (m.op === 'autoAck') { if (semanticAuto?.target===m.target && semanticAuto.submission?.id===m.id) {semanticAuto.armed=false;semanticAuto.candidate=null;semanticAuto.submission=null;} if (autoState?.target===m.target && autoState.opId===m.id) { if (autoState.candidate?.startsWith('<<<COMMIT kit: ')) autoState.seen.add(autoState.candidate); autoState.armed=false; autoState.candidate=null; autoState.opId=null; } return Promise.resolve({ok:true}); }
+  if (m.op === 'reconcile') return Promise.resolve(reconcile(m));
+  if (m.op === 'ready') return Promise.resolve(readyState(m.target));
+  if (m.op === 'focusProbe') return Promise.resolve(readyState(m.target,false));
+  if (m.op === 'deliver') return deliver(m);
+  if (m.op === 'deliverImage') return deliverImage(m);
+});
+
+
+// Restrict attachment discovery to the recognized composer, not the page.
+function imageScopes(p) {
+  const field=fieldRoot(p);
+  if (field) return [field];
+  const scopes=[];
+  for (let e=p.parentElement;e;e=e.parentElement) {
+    if (!e.matches(scopeSelector)) continue;
+    const editors=distinctEditors([...e.querySelectorAll(editorSelector)]);
+    if (editors.length===1 && editors[0]===p) scopes.push(e);
+  }
+  return scopes;
+}
+// File inputs can coexist in a composer (camera, documents, images).
+// Rank by actual JPEG compatibility, not visibility (upload inputs are often hidden).
+function jpegInputRank(e) {
+  if (e.disabled || e.matches(':disabled') || e.closest('[inert], [aria-disabled="true"]') || e.hasAttribute('capture') || e.webkitdirectory || e.hasAttribute('webkitdirectory')) return 0;
+  const tokens=(e.getAttribute('accept')||'').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
+  if (!tokens.length || tokens.includes('*/*') || tokens.includes('*')) return 1;
+  const jpeg=tokens.some(t=>['image/jpeg','image/jpg','image/*','.jpeg','.jpg','.jpe'].includes(t));
+  if (!jpeg) return 0;
+  // A dedicated image control outranks a multipurpose document/image control.
+  return tokens.every(t=>t.startsWith('image/') || /^\.(jpe?g|jpe|png|webp|gif|bmp|avif|heic|heif|tiff?|svg|ico)$/.test(t))?3:2;
+}
+function imageInputChoice(p) {
+  const scopes=imageScopes(p);
+  const inputs=[...new Set(scopes.flatMap(e=>[...e.querySelectorAll('input[type="file"]')]))];
+  const ranked=inputs.map(e=>({e,rank:jpegInputRank(e)})).filter(x=>x.rank>0);
+  if (!ranked.length) return {input:null, reason:'sin selector compatible', count:inputs.length};
+  const best=Math.max(...ranked.map(x=>x.rank));
+  const candidates=ranked.filter(x=>x.rank===best).map(x=>x.e);
+  // A tie is deliberately not resolved by DOM order. Use a paste event targeted
+  // at the already verified editor instead, without modifying any file input.
+  if (candidates.length!==1) return {input:null,reason:'selectores compatibles ambiguos',count:inputs.length};
+  return {input:candidates[0],reason:'selector compatible único de máxima prioridad',count:inputs.length};
+}
+function draftPreviews(p) {
+  return [...new Set(imageScopes(p).flatMap(root=>[...root.querySelectorAll('img')]))].filter(e=>!p.contains(e) && visible(e) && /^(blob:|data:image\/)/.test(e.getAttribute('src')||'') && e.getBoundingClientRect().width>=24 && e.getBoundingClientRect().height>=24);
+}
+function imageAttachmentSeen(p, name, prior=[]) {
+  // A recognized attachment/removal control or an exact filename in visible
+  // attachment metadata is evidence of a draft, NOT proof of upload or receipt.
+  if (draftPreviews(p).some(e=>!prior.includes(e))) return true;
+  return imageScopes(p).some(root=>[...root.querySelectorAll('button,[role="button"],img,[title],[aria-label]')].filter(visible).some(e=>{
+    if (p.contains(e)) return false;
+    const labels=[e.getAttribute('aria-label'),e.getAttribute('title'),e.getAttribute('alt')].filter(Boolean);
+    return labels.some(x=>x===name || x.endsWith(' '+name) || /^(remove|delete|quitar|eliminar)\b.*(file|attachment|image|archivo|adjunto|imagen)/i.test(x));
+  }));
+}
+// Only click Send with a fresh per-image approval. Try the image first; leave the editor text empty unless
+// the attachment UI provides evidence. A failed attempt is never retried blindly.
+function imageReceipt(message, name) {
+  const exact=e=>norm(e.innerText||'')===norm(message)||norm(e.textContent||'')===norm(message);
+  const excluded='[data-message-author-role="assistant"], [class*="DilResponseRoot-"]';
+  const roots=new Set([...document.querySelectorAll('[data-message-author-role="user"]')].filter(e=>exact(e) && !e.closest(excluded) && !e.querySelector(excluded+', [contenteditable="true"]')));
+  const edits='button[aria-label="Edit message"],button[aria-label="Editar mensaje"]';
+  for (const edit of document.querySelectorAll(edits)) {
+    if (edit.closest(excluded)) continue;
+    // In the current UI the attachment is a sibling of the text/edit group.
+    // Stay inside an exact, identified user group; never climb into a whole turn.
+    for (let e=edit.parentElement,i=0; e && i<12; e=e.parentElement,i++) {
+      if (e.querySelectorAll(edits).length!==1 || e.querySelector('[data-message-author-role="assistant"], [class*="DilResponseRoot-"], [contenteditable="true"]')) break;
+      if (e.matches('[class~="group/user-message"]') && exact(e)) roots.add(e);
+    }
+    const stack=edit.closest('[class*="stack-"]');
+    if (!stack || stack.querySelectorAll(edits).length!==1) continue;
+    let branch=edit; while(branch.parentElement && branch.parentElement!==stack) branch=branch.parentElement;
+    if (branch.parentElement===stack && !branch.querySelector('[class*="DilResponseRoot-"], [data-message-author-role="assistant"]') && exact(branch)) roots.add(branch);
+  }
+  // Multiple disjoint matching groups are ambiguous, even across UI variants.
+  if ([...roots].some(a=>[...roots].some(b=>a!==b && !a.contains(b) && !b.contains(a)))) return false;
+  const images=new Set(), plausible=new Set();
+  for (const root of roots) for (const img of root.querySelectorAll('img')) {
+    const r=img.getBoundingClientRect(),alt=img.getAttribute('alt')||'',title=img.getAttribute('title')||'';
+    if (!visible(img)||r.width<48||r.height<48||!img.complete||img.naturalWidth<48||img.naturalHeight<48||/avatar|profile|perfil/i.test(alt+' '+title)) continue;
+    plausible.add(img);
+    if (alt===name||title===name||/^(uploaded image|user uploaded image|user attachment|adjunto del usuario|archivo adjunto del usuario|imagen cargada|imagen adjunta|image|imagen)?$/i.test(alt)) images.add(img);
+  }
+  return roots.size>0 && plausible.size===1 && images.size===1 && matchingUserCount(message,message.split('\n')[0],true)===1;
+}
+function uploadInProgress(p) {
+  return imageScopes(p).some(root=>[...root.querySelectorAll('[role="progressbar"], [aria-busy="true"], progress')].some(visible));
+}
+function canAutoImage(m, p, message, name, prior) {
+  return Number.isFinite(m.autoUntil) && Date.now()<m.autoUntil && canonical()===m.target && focusedEditor(p) && p===composer() && !busy() && norm(text(p)||'')===norm(message) && imageAttachmentSeen(p,name,prior) && draftPreviews(p).length===1 && !uploadInProgress(p) && sendButtons(p).length===1;
+}
+async function deliverImage(m) {
+  if (delivering || !ready(m.target) || typeof m.image !== 'string' || m.image.length>819200 || !/^eyes-[a-f0-9]{32}$/.test(m.id) || typeof m.message!=='string' || m.message.length>1000) return {state:'blocked',note:'Captura o editor inválidos; no se insertó nada'};
+  delivering=true;
+  try {
+    const message='KITLOCAL-ID: '+m.id+'\n\n'+m.message;
+    if (matchingUserCount(message,'KITLOCAL-ID: '+m.id)>0) return {state:'uncertain',note:'ID ya visible; revisa imagen recibida, no se repite'};
+    const p=composer(); p.focus({preventScroll:true}); await sleep(120);
+    if (!ready(m.target) || p!==composer() || !focusedEditor(p)) return {state:'blocked',note:'No se obtuvo foco; no se insertó nada'};
+    const raw=Uint8Array.from(atob(m.image),c=>c.charCodeAt(0));
+    if (raw.length<4 || raw[0]!==255 || raw[1]!==216 || raw.at(-2)!==255 || raw.at(-1)!==217) return {state:'blocked',note:'JPEG inválido'};
+    const file=new File([raw],m.id+'.jpg',{type:'image/jpeg'});
+    const transfer=new DataTransfer(); transfer.items.add(file);
+    const prior=draftPreviews(p);
+    if (prior.length || imageAttachmentSeen(p,file.name,prior)) return {state:'blocked',note:'Ya hay un adjunto visible; no se insertó nada'};
+    const choice=imageInputChoice(p);
+    if (!ready(m.target) || p!==composer() || !focusedEditor(p)) return {state:'blocked',note:'Cambió el editor antes de adjuntar'};
+    const method=choice.input?'selector JPEG compatible':'pegado simulado ('+choice.reason+')';
+    if (choice.input) {
+      const fresh=imageInputChoice(p);
+      if (fresh.input!==choice.input || !choice.input.isConnected || choice.input.files?.length) return {state:'blocked',note:'Cambió el selector o ya contiene archivos; no se adjuntó nada'};
+      choice.input.files=transfer.files;
+      choice.input.dispatchEvent(new Event('change',{bubbles:true,composed:true}));
+    } else p.dispatchEvent(new ClipboardEvent('paste',{clipboardData:transfer,bubbles:true,cancelable:true,composed:true}));
+    let seen=false;
+    for (let i=0;i<75;i++) {
+      await sleep(200);
+      if (canonical()!==m.target || !focusedPage() || p!==composer() || busy() || norm(text(p)||'')) return {state:'uncertain',note:'Cambió el editor durante el adjunto; no se insertó texto ni se envió'};
+      if (imageAttachmentSeen(p,file.name,prior)) {seen=true;break;}
+    }
+    if (!seen) return {state:'uncertain',note:'Sin evidencia tras '+method+'; '+choice.count+' selector(es). No se insertó texto ni se envió. Usa eyes-copy con el ID.'};
+    if (canonical()===m.target && focusedPage() && p===composer() && !busy() && !norm(text(p)||'') && imageAttachmentSeen(p,file.name,prior)) p.focus({preventScroll:true});
+    if (canonical()!==m.target || !focusedEditor(p) || p!==composer() || busy() || norm(text(p)||'') || !imageAttachmentSeen(p,file.name,prior)) return {state:'uncertain',note:'Cambió el adjunto; no se insertó texto ni se envió'};
+    document.execCommand('insertText',false,message);
+    await sleep(150);
+    if (canonical()!==m.target || p!==composer() || !focusedEditor(p) || norm(text(p)||'')!==norm(message) || !imageAttachmentSeen(p,file.name,prior)) return {state:'uncertain',note:'Borrador no confirmado; revisa texto y adjunto. No se pulsó Enviar.'};
+    if (!Number.isFinite(m.autoUntil) || Date.now()>=m.autoUntil) return {state:'uncertain',note:'Borrador manual o autorización caducada; revisa el adjunto. No se pulsó Enviar.'};
+    // Require a stable unique preview and enabled send control for 2 seconds.
+    let stable=0, lastButton=null, lastPreview=null;
+    for (let i=0;i<120;i++) {
+      await sleep(250);
+      if (canonical()!==m.target || !focusedEditor(p) || p!==composer() || busy() || norm(text(p)||'')!==norm(message) || Date.now()>=m.autoUntil) break;
+      if (!canAutoImage(m,p,message,file.name,prior)) {stable=0;lastButton=null;lastPreview=null;continue;}
+      const button=sendButtons(p)[0], preview=draftPreviews(p)[0];
+      if (button!==lastButton || preview!==lastPreview) {stable=0;lastButton=button;lastPreview=preview;}
+      if (++stable<8) continue;
+      if (!canAutoImage(m,p,message,file.name,prior) || sendButtons(p)[0]!==button || draftPreviews(p)[0]!==preview) break;
+      button.click();
+      for (let j=0;j<160;j++) {
+        await sleep(250);
+        if (canonical()!==m.target) break;
+        if (imageReceipt(message,file.name) && (!composer() || (!norm(text(composer())||'') && !hasAttachments(composer())))) return {state:'submitted',note:'Imagen y texto confirmados en mensaje de usuario'};
+      }
+      return {state:'uncertain',note:'Se pulsó Enviar una vez; no se confirmó imagen y texto. No repetir automáticamente.'};
+    }
+    return {state:'uncertain',note:'Adjunto preparado; no se verificó carga estable o autorización. Envío manual, no se pulsó Enviar.'};
+  } catch (e) { const kind=['TypeError','SecurityError','NotAllowedError','InvalidStateError','NotSupportedError'].includes(e?.name)?e.name:'Error'; return {state:'uncertain',note:'Adjunto: '+kind+'. Usa eyes-copy con el ID. No se pulsó Enviar.'}; }
+  finally {delivering=false;}
+}
