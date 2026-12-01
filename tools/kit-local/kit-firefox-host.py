@@ -1,0 +1,224 @@
+#!/usr/bin/python3
+"""Native messaging host: only a private SQLite delivery queue, no shell/network."""
+import json, os, re, sqlite3, struct, sys, fcntl, base64, time
+from contextlib import closing
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+DATA = Path.home() / '.local/share/kit-local'
+EXT = 'kit-local@classproject.local'
+REMOTE_COMMANDS = frozenset(['<<<KIT-TEST>>>', '<<<KIT-AUTOCOPY-TEST>>>', '<<<KIT-AUTOCOPY-TEST-2>>>', '<<<KIT-AUTOCOPY-TEST-3>>>', '<<<KIT-SESSION>>>', '<<<KIT-SESSION-SIMULATION>>>', '<<<KIT-SESSION-SIMULATION-2>>>', '<<<KIT-SEND-TEST>>>', '<<<KIT-ROUNDTRIP-TEST>>>', '<<<KIT-DELIVERY-STATUS>>>', '<<<KIT-COPY-RESULT>>>', '<<<KIT-RESUME-PENDING>>>', '<<<KIT-HISTORY>>>', '<<<KIT-SOUND-TEST>>>', '<<<KIT-SOUND-SETTINGS>>>', '<<<KIT-EYES-CAPTURE>>>', '<<<KIT-EYES-CAPTURE-TEST>>>', '<<<KIT-DIAGNOSTIC-CAPTURE>>>', '<<<KIT-CHECK-AGENT>>>', '<<<KIT-EYES-AUTONOMOUS>>>', '<<<KIT-EYES-AUTONOMOUS-TEST>>>', '<<<KIT-EYES-AUTONOMOUS-STOP>>>', '<<<KIT-SESSION-END>>>', '<<<KIT-OP-STATUS>>>'])
+DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9]{32}>>>')
+
+def canonical(url):
+    if not isinstance(url, str): raise ValueError('URL inválida')
+    u = urlsplit(url)
+    if u.scheme != 'https' or u.netloc != 'chatgpt.com' or not re.fullmatch(r'/(?:g/[A-Za-z0-9_-]+/)?c/[A-Za-z0-9_-]{8,128}/?', u.path):
+        raise ValueError('Abre una conversación existente de ChatGPT.')
+    return 'https://chatgpt.com' + u.path.rstrip('/')
+
+def db_open():
+    os.umask(0o077)
+    DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
+    db = sqlite3.connect(DATA / 'firefox-delivery.sqlite3', timeout=5)
+    db.execute('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)')
+    db.execute('CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, target TEXT, message TEXT, state TEXT, note TEXT DEFAULT "")')
+    db.execute('CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, jpeg BLOB NOT NULL)')
+    db.execute('CREATE TABLE IF NOT EXISTS image_approvals (id TEXT PRIMARY KEY, expires INTEGER NOT NULL)')
+    db.execute('CREATE TABLE IF NOT EXISTS eyes_auto_jobs (id TEXT PRIMARY KEY, lease TEXT NOT NULL)')
+    db.execute('CREATE TABLE IF NOT EXISTS outgoing (id TEXT PRIMARY KEY, target TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL, note TEXT DEFAULT "")')
+    db.execute('CREATE TABLE IF NOT EXISTS dispatch_review (task TEXT PRIMARY KEY, agent TEXT, context TEXT, sha TEXT, scope TEXT, target TEXT, state TEXT, capture TEXT, captured REAL, identity TEXT)')
+    db.execute('CREATE TABLE IF NOT EXISTS claim_boot (id TEXT PRIMARY KEY, boot TEXT NOT NULL)')
+    db.commit()
+    return db
+
+def boot_id():
+    try: return Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+    except OSError: return ''
+
+def doctor_active(db):
+    row=db.execute("SELECT value FROM settings WHERE key='doctor_session'").fetchone()
+    if not row: return False
+    try:
+        data=json.loads(row[0])
+        boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+        return bool(boot and data.get('boot')==boot and (data.get('until_end') is True or data.get('day')==datetime.now().astimezone().date().isoformat()))
+    except (OSError, ValueError, TypeError, AttributeError): return False
+
+def gui_busy():
+    try:
+        with (DATA/'dialog.lock').open('a') as f:
+            try: fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError: return True
+            return False
+    except OSError: return True
+
+
+# Images and poll notices are independent of ordered project messages.
+AUX = "(id GLOB 'eyes-*' OR id GLOB 'poll-error-*' OR id GLOB 'poll-recovered-*' OR id GLOB 'diag-error-*' OR id GLOB 'check-agent-*')"
+
+def paused(db, target):
+    return bool(db.execute("SELECT 1 FROM jobs WHERE state='claimed' OR (target=? AND state IN ('uncertain','blocked') AND NOT "+AUX+") LIMIT 1", (target,)).fetchone())
+
+def revoke_stale_eyes(db):
+    lease=db.execute("SELECT value FROM settings WHERE key='eyes_auto_lease'").fetchone()
+    try:
+        meta=json.loads(db.execute("SELECT value FROM settings WHERE key='eyes_auto_meta'").fetchone()[0])
+        pid=meta['pid']
+        valid=(lease==(meta['lease'],) and meta['boot']==boot_id() and time.time()<meta['expires'] and type(pid) is int and pid>0 and Path('/proc/'+str(pid)+'/stat').read_text().rsplit(')',1)[1].split()[19]==meta['start'] and (meta['scope']=='test' or (doctor_active(db) and db.execute("SELECT value FROM settings WHERE key='doctor_session'").fetchone()==(meta['scope'],))))
+    except (OSError,ValueError,TypeError,KeyError,IndexError): valid=False
+    if not valid: db.execute("DELETE FROM settings WHERE key IN ('eyes_auto_lease','eyes_auto_meta')")
+    db.execute("UPDATE jobs SET state='blocked',note='Autorización autónoma revocada; no reenviar sin revisión' WHERE state='pending' AND id IN (SELECT id FROM eyes_auto_jobs WHERE lease NOT IN (SELECT value FROM settings WHERE key='eyes_auto_lease'))")
+
+def next_job(db, target):
+    revoke_stale_eyes(db)
+    # Project results and multipart readings retain their relative order.
+    # Approved captures precede old diagnostics. Nothing is deleted or retried blindly.
+    return db.execute("SELECT id FROM jobs WHERE target=? AND state='pending' AND (? OR id NOT GLOB 'diag-error-*' OR id GLOB 'diag-error-test-*') ORDER BY CASE WHEN NOT "+AUX+" THEN 0 WHEN id GLOB 'eyes-*' THEN 1 ELSE 2 END, rowid LIMIT 1", (target,doctor_active(db))).fetchone()
+
+def capture_review(db,target):
+    if not target or not doctor_active(db): return None
+    revoke_stale_eyes(db)
+    lease=db.execute("SELECT value FROM settings WHERE key='eyes_auto_meta'").fetchone()
+    scope=db.execute("SELECT value FROM settings WHERE key='doctor_session'").fetchone()
+    if not lease or not scope: return None
+    try:
+        if json.loads(lease[0]).get('scope')!=scope[0]: return None
+    except (ValueError,TypeError): return None
+    row=db.execute("SELECT task FROM dispatch_review WHERE scope=? AND target=? AND state='pending' AND EXISTS (SELECT 1 FROM jobs WHERE id='review-'||dispatch_review.task AND state='submitted') ORDER BY rowid LIMIT 1",(scope[0],target)).fetchone()
+    return row[0] if row else None
+
+
+def handle(db, m):
+    op = m.get('op')
+    if op in ('claim','finish','confirmSeen','bind','unbind','focusRequest','submitBlock','captureReady') and not db.in_transaction:
+        db.execute('BEGIN IMMEDIATE')
+    target = db.execute("SELECT value FROM settings WHERE key='target'").fetchone()
+    target = target[0] if target else None
+    if op == 'bind':
+        db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Vinculación cambiada' WHERE state='pending'")
+        url = canonical(m.get('url'))
+        db.execute("DELETE FROM settings WHERE key='focus_request'")
+        db.execute("INSERT OR REPLACE INTO settings VALUES ('target',?)", (url,))
+        return {'ok': True, 'target': url}
+    if op == 'unbind':
+        db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Chat desvinculado' WHERE state='pending'")
+        db.execute("DELETE FROM settings WHERE key IN ('target','focus_request')")
+        return {'ok': True}
+    if op == 'submitBlock':
+        if not target or canonical(m.get('url'))!=target: raise ValueError('Chat distinto')
+        id_,raw=m.get('id'),m.get('payload')
+        if not isinstance(id_,str) or not re.fullmatch(r'op-[a-f0-9-]{36}',id_) or not isinstance(raw,str) or not 0<len(raw.encode())<=2*1024*1024 or '\x00' in raw: raise ValueError('Solicitud inválida')
+        if not (raw in REMOTE_COMMANDS or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
+        old=db.execute('SELECT target,payload,state FROM outgoing WHERE id=?',(id_,)).fetchone()
+        if old:
+            if old[0]!=target or (old[1] and old[1]!=raw): raise ValueError('ID reutilizado')
+            return {'ok':True,'state':old[2]}
+        if db.execute("SELECT 1 FROM outgoing WHERE target=? AND state IN ('pending','processing')",(target,)).fetchone(): return {'ok':False,'error':'Una solicitud anterior sigue en curso'}
+        db.execute("INSERT INTO outgoing VALUES (?,?,?,'pending','Recibida de Firefox')",(id_,target,raw))
+        return {'ok':True,'state':'pending'}
+    if op == 'captureReady':
+        if not target or canonical(m.get('url'))!=target or gui_busy() or paused(db,target): return {'ok':False}
+        task=capture_review(db,target)
+        if not task or m.get('task')!=task: return {'ok':False}
+        db.execute("INSERT OR REPLACE INTO settings VALUES ('dispatch_capture_ready',?)",(json.dumps({'task':task,'target':target,'at':time.time()}),))
+        return {'ok':True}
+    if op == 'focusRequest':
+        if not target or canonical(m.get('url'))!=target or gui_busy(): return {'ok':False}
+        revoke_stale_eyes(db)
+        active=doctor_active(db) or bool(db.execute("SELECT value FROM settings WHERE key='eyes_auto_lease'").fetchone())
+        if db.execute("SELECT value FROM settings WHERE key='auto_focus'").fetchone()==('0',): return {'ok':False}
+        passive=m.get('passive') is True
+        id_=m.get('id')
+        if passive:
+            if paused(db,target) or not isinstance(id_,str) or id_.startswith('eyes-') or next_job(db,target)!=(id_,) or db.execute("SELECT 1 FROM images WHERE id=?",(id_,)).fetchone(): return {'ok':False}
+        elif not active: return {'ok':False}
+        db.execute("INSERT OR REPLACE INTO settings VALUES ('focus_request',?)",(json.dumps({'target':target,'at':time.time(),'passive':passive,'id':id_}),))
+        return {'ok':True}
+    if op == 'peek':
+        boot=boot_id()
+        if boot:
+            db.execute("UPDATE jobs SET state='uncertain',note='Reinicio detectado durante entrega; no se reenvía automáticamente' WHERE state='claimed' AND id IN (SELECT id FROM claim_boot WHERE boot<>?)",(boot,))
+        if not target: return {'ok': True, 'target': None}
+        stopped = paused(db, target)
+        row = None if stopped else next_job(db,target)
+        review = [{'id':r[0],'message':r[1],'image':r[0].startswith('eyes-')} for r in db.execute("SELECT id,message FROM jobs WHERE target=? AND state='uncertain' ORDER BY CASE WHEN id GLOB 'eyes-*' THEN 1 ELSE 0 END,rowid DESC LIMIT 12",(target,))]
+        held = db.execute("SELECT count(*) FROM jobs WHERE target=? AND state IN ('uncertain','blocked')",(target,)).fetchone()[0]
+        return {'ok': True, 'target': target, 'paused':stopped, 'review':review, 'held':held, 'captureReview':capture_review(db,target), 'pendingDeliveries':db.execute("SELECT count(*) FROM jobs WHERE target=? AND state='pending'",(target,)).fetchone()[0], 'outgoing':db.execute("SELECT count(*) FROM outgoing WHERE target=? AND state IN ('pending','processing')",(target,)).fetchone()[0], 'id': row[0] if row else None, 'guiBusy': gui_busy(), 'autoMode':doctor_active(db) or bool(db.execute("SELECT value FROM settings WHERE key='eyes_auto_lease'").fetchone()), 'autoFocus': db.execute("SELECT value FROM settings WHERE key='auto_focus'").fetchone() != ('0',)}
+    if op == 'confirmSeen':
+        if canonical(m.get('url')) != target: raise ValueError('Chat distinto del vinculado')
+        ids=m.get('ids')
+        if not isinstance(ids,list) or len(ids)>40 or not all(isinstance(i,str) and re.fullmatch(r'[A-Za-z0-9_-]{1,180}',i) for i in ids): raise ValueError('IDs inválidos')
+        count=0
+        for id_ in ids:
+            count+=db.execute("UPDATE jobs SET state='submitted',note='ID confirmado en mensaje de usuario del chat vinculado' WHERE target=? AND id=? AND state='uncertain' AND id NOT GLOB 'eyes-*'",(target,id_)).rowcount
+        image_ids=m.get('imageIds',[])
+        if not isinstance(image_ids,list) or len(image_ids)>12 or not all(isinstance(i,str) and re.fullmatch(r'eyes-[a-f0-9]{32}',i) for i in image_ids): raise ValueError('IDs de imagen inválidos')
+        for id_ in image_ids:
+            if db.execute("UPDATE jobs SET state='submitted',note='Imagen y texto confirmados en chat vinculado' WHERE target=? AND id=? AND state='uncertain'",(target,id_)).rowcount:
+                count+=1
+                db.execute('DELETE FROM images WHERE id=?',(id_,))
+                db.execute("UPDATE jobs SET state='cancelled',note='Imagen reconciliada' WHERE target=? AND id=? AND state='pending'",(target,'diag-error-'+id_))
+        return {'ok':True,'count':count}
+    if op == 'claim':
+        url = canonical(m.get('url'))
+        if url != target: raise ValueError('Chat distinto del vinculado')
+        id_ = m.get('id')
+        if paused(db,url): raise ValueError('Cola en pausa')
+        if gui_busy(): return {'ok':False,'error':'Hay un diálogo de Kit Local abierto'}
+        first=next_job(db,url)
+        if not first or first[0]!=id_: raise ValueError('Orden de entrega inválido')
+        image = db.execute('SELECT jpeg FROM images WHERE id=?',(id_,)).fetchone()
+        if image and (m.get('imageDraft') is not True or len(image[0]) > 600*1024):
+            return {'ok':False,'error':'Recarga la extensión compatible con Michi Eyes'}
+        if id_.startswith('eyes-') and not image: return {'ok':False,'error':'Captura no disponible'}
+        updated = db.execute("UPDATE jobs SET state='claimed' WHERE id=? AND target=? AND state='pending'", (id_, url)).rowcount
+        if not updated: return {'ok': False, 'error': 'Entrega ya reclamada o inexistente'}
+        msg = db.execute('SELECT message FROM jobs WHERE id=?',(id_,)).fetchone()[0]
+        response={'ok':True,'id':id_,'message':msg}
+        boot=boot_id()
+        if boot: db.execute('INSERT OR REPLACE INTO claim_boot VALUES (?,?)',(id_,boot))
+        if image:
+            response['image']=base64.b64encode(image[0]).decode('ascii')
+            approval=db.execute('SELECT expires FROM image_approvals WHERE id=?',(id_,)).fetchone()
+            response['autoUntil']=approval[0]*1000 if approval and approval[0]>time.time() else 0
+            if db.execute('SELECT 1 FROM eyes_auto_jobs WHERE id=?',(id_,)).fetchone():
+                meta=json.loads(db.execute("SELECT value FROM settings WHERE key='eyes_auto_meta'").fetchone()[0])
+                response['autoUntil']=min(response['autoUntil'],int(meta['expires']*1000))
+            db.execute('DELETE FROM image_approvals WHERE id=?',(id_,))
+        return response
+    if op == 'finish':
+        state = m.get('state')
+        if state not in ('submitted','uncertain','blocked'): raise ValueError('Estado inválido')
+        n = db.execute("UPDATE jobs SET state=?, note=? WHERE id=? AND state='claimed'", (state, str(m.get('note',''))[:200], m.get('id'))).rowcount
+        if n: db.execute('DELETE FROM claim_boot WHERE id=?',(m.get('id'),))
+        if n and state=='submitted': db.execute('DELETE FROM images WHERE id=?',(m.get('id'),))
+        # Report image delivery failure independently; never treat a manual draft as a failed send.
+        id_=m.get('id'); note=str(m.get('note',''))
+        if n and doctor_active(db) and state in ('blocked','uncertain') and isinstance(id_,str) and re.fullmatch(r'eyes-[a-f0-9]{32}',id_):
+            if not note.startswith('Borrador manual o autorización caducada'):
+                row=db.execute('SELECT target FROM jobs WHERE id=?',(id_,)).fetchone()
+                if row and row[0]==target:
+                    msg=('Kit Local: diagnóstico de entrega de imagen. Código: IMAGE_DELIVERY_UNCONFIRMED. '
+                         'Captura: '+id_+'. Estado: '+state+'. No se confirma la entrega. '
+                         'Revisar el borrador y la cola; no repetir un envío incierto. No autoriza operaciones.')
+                    db.execute("INSERT OR IGNORE INTO jobs (id,target,message,state) VALUES (?,?,?,'pending')",('diag-error-'+id_,target,msg))
+        return {'ok': bool(n)}
+    raise ValueError('Operación no permitida')
+
+def main():
+    hdr = sys.stdin.buffer.read(4)
+    if len(hdr) != 4: return
+    size = struct.unpack('=I', hdr)[0]
+    if size > 4*1024*1024: return
+    try:
+        raw = sys.stdin.buffer.read(size)
+        if len(raw) != size: raise ValueError('Mensaje incompleto')
+        with closing(db_open()) as db, db: response = handle(db, json.loads(raw))
+    except (ValueError, TypeError, AttributeError, sqlite3.Error):
+        response = {'ok': False, 'error': 'Solicitud rechazada por el puente local'}
+    payload = json.dumps(response, ensure_ascii=False).encode('utf-8')
+    sys.stdout.buffer.write(struct.pack('=I', len(payload)) + payload)
+    sys.stdout.buffer.flush()
+
+if __name__ == '__main__': main()

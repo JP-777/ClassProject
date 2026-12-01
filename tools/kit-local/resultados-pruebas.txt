@@ -1,0 +1,39 @@
+test_ambiguous (__main__.DOM.test_ambiguous) ... ok
+test_attachment (__main__.DOM.test_attachment) ... ok
+test_busy (__main__.DOM.test_busy) ... ok
+test_disabled (__main__.DOM.test_disabled) ... ok
+test_draft (__main__.DOM.test_draft) ... ok
+test_empty (__main__.DOM.test_empty) ... ok
+test_legacy (__main__.DOM.test_legacy) ... ok
+test_old_modern (__main__.DOM.test_old_modern) ... ok
+test_unknown_control (__main__.DOM.test_unknown_control) ... ok
+test_unknown_editor (__main__.DOM.test_unknown_editor) ... ok
+test_unrelated_fieldset (__main__.DOM.test_unrelated_fieldset) ... ok
+test_peek_counts_and_order (__main__.Host.test_peek_counts_and_order) ... ok
+test_cancel (__main__.Migration.test_cancel) ... ok
+test_changed_during_confirmation (__main__.Migration.test_changed_during_confirmation) ... ok
+test_cross_project (__main__.Migration.test_cross_project) ... ok
+test_inflight (__main__.Migration.test_inflight) ... ok
+test_outgoing (__main__.Migration.test_outgoing) ... ok
+test_partial_group (__main__.Migration.test_partial_group) ... ok
+test_transfer_and_backup (__main__.Migration.test_transfer_and_backup) ... ok
+test_uncertain (__main__.Migration.test_uncertain) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 2.013s
+
+OK
+Origen: https://chatgpt.com/g/project/c/old-chat-1234 
+Destino: https://chatgpt.com/g/project/c/new-chat-1234
+Transferir: read-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+Migración cancelada.
+Origen: https://chatgpt.com/g/project/c/old-chat-1234 
+Destino: https://chatgpt.com/g/project/c/new-chat-1234
+Transferir: read-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+Origen: https://chatgpt.com/g/project/c/old-chat-1234 
+Destino: https://chatgpt.com/g/project/c/new-chat-1234
+Transferir: read-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+Transferir: poll-error-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+Conservar en origen (revisión requerida): eyes-cccccccccccccccccccccccccccccccc
+Respaldo: /tmp/tmpen1fbwoe/firefox-delivery-migrate-69fpfw6b.sqlite3.bak 
+Transferidas: 2
