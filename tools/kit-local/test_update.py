@@ -182,4 +182,40 @@ class Notices(unittest.TestCase):
         self.assertEqual(path.stat().st_mode&0o777,0o600)
         self.assertNotIn(b'SECRET_DOCUMENT',path.read_bytes())
 
+
+class ThemedNotices(unittest.TestCase):
+    def test_fixed_notice_uses_existing_theme_and_three_seconds(self):
+        with patch.object(kit,'timed_dialog') as d,patch.object(kit,'_voice_queue') as q,patch.object(kit,'speak') as voice:
+            for event,(title,phrase) in kit._NOTICE_TEXT.items():
+                kit._notice_visual(event)
+                d.assert_called_with('--msgbox',title+'\n\n'+phrase,manual=False,seconds=3,notice_event=event)
+            self.assertEqual(q.join.call_count,len(kit._NOTICE_TEXT))
+            voice.assert_not_called()
+    def test_unknown_event_is_not_an_action(self):
+        with patch.object(kit,'timed_dialog') as d,patch.object(kit,'speak') as voice:
+            with self.assertRaises(kit.KitError): kit._notice_visual('arbitrary command')
+            d.assert_not_called(); voice.assert_not_called()
+        self.assertFalse(kit.allowed_request('<<<KIT-NOTICE-WINDOW>>>'))
+    def test_visual_failure_keeps_voice_and_no_action(self):
+        with patch.object(kit,'timed_dialog',side_effect=RuntimeError('no display')),patch.object(kit,'_voice_thread',None),patch.object(kit,'_voice_queue') as q,patch.object(kit,'speak') as voice,patch.object(kit,'notify') as n,patch.object(kit,'log'):
+            kit._notice_visual('base-error')
+            title,phrase=kit._NOTICE_TEXT['base-error']
+            voice.assert_called_once_with(phrase); n.assert_called_once_with(title,phrase,fallback=False); q.join.assert_called_once()
+    def test_no_duplicate_voice_if_window_fails_after_audio_started(self):
+        with patch.object(kit,'timed_dialog',side_effect=RuntimeError('late failure')),patch.object(kit,'_voice_thread',object()),patch.object(kit,'_voice_queue'),patch.object(kit,'speak') as voice,patch.object(kit,'notify'),patch.object(kit,'log'):
+            kit._notice_visual('publication-ok'); voice.assert_not_called()
+    def test_worker_launches_fixed_local_child_and_does_not_speak_twice(self):
+        q=unittest.mock.Mock(); q.get.side_effect=[('publication-recovered',kit.time.monotonic()),StopIteration()]
+        with patch.object(kit,'_notice_windows',q),patch.object(kit.subprocess,'run') as r,patch.object(kit,'speak') as voice:
+            with self.assertRaises(StopIteration): kit._notice_window_worker()
+            args=r.call_args.args[0]
+            self.assertEqual(args,[sys.executable,str(pathlib.Path(kit.__file__).resolve()),'notice-window','publication-recovered'])
+            self.assertEqual(r.call_args.kwargs['timeout'],120)
+            q.task_done.assert_called_once(); voice.assert_not_called()
+    def test_notice_output_only_queues_event(self):
+        q=unittest.mock.Mock(); worker=unittest.mock.Mock(); worker.is_alive.return_value=True
+        with patch.object(kit,'_notice_windows',q),patch.object(kit,'_notice_window_thread',worker),patch.object(kit,'speak') as voice:
+            kit._notice_output('publication-ok'); kit._notice_output('arbitrary command')
+            self.assertEqual(q.put_nowait.call_count,1); self.assertEqual(q.put_nowait.call_args.args[0][0],'publication-ok'); voice.assert_not_called()
+
 if __name__=='__main__': unittest.main(verbosity=2)
