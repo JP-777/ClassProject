@@ -32,6 +32,7 @@ def run_tests(kit, files):
             self.data = Path(self.tmp.name)
             for mod, name, value in [(kit,'DATA',self.data),(kit,'log',lambda *_:None),(host,'DATA',self.data)]:
                 p = patch.object(mod,name,value); p.start(); self.addCleanup(p.stop)
+            p=patch.object(kit,'_notice_output'); p.start(); self.addCleanup(p.stop)
             self.call('bind',url=NEW)
         def call(self, op, **kw):
             with contextlib.closing(host.db_open()) as d,d:

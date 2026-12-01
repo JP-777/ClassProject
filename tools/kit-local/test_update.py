@@ -28,6 +28,7 @@ class Update(unittest.TestCase):
         self.data=pathlib.Path(self.tmp.name)
         for m,n,v in [(kit,'DATA',self.data),(host,'DATA',self.data),(kit,'log',lambda *a:None)]:
             p=patch.object(m,n,v); p.start(); self.addCleanup(p.stop)
+        p=patch.object(kit,'_notice_output'); p.start(); self.addCleanup(p.stop)
         self.call('bind',url=NEW)
         self.version='0.3.0-pre2.36.'+str(kit.update_version_number(kit.UPDATE_VERSION)+1)
         files={'manifest.json':json.dumps({'version':'0.3.36.'+self.version.rsplit('.',1)[1]}),
@@ -127,5 +128,58 @@ class Update(unittest.TestCase):
             self.assertEqual(calls[:2],['test_stability.py','test_update.py'])
         exercise(True); exercise(False)
         self.assertIn(('update-installed-'+self.digest,'pending'),self.rows('SELECT id,state FROM jobs'))
+
+
+class Notices(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.data=pathlib.Path(self.tmp.name)
+        self.output=unittest.mock.Mock()
+        for n,v in [('DATA',self.data),('log',lambda *_:None),('_notice_output',self.output)]:
+            p=patch.object(kit,n,v); p.start(); self.addCleanup(p.stop)
+    def test_error_once_and_sanitized(self):
+        raw='<<<COMMIT kit: confidential path'
+        report='Código: BASE_MISMATCH. secret-url'
+        kit.native_failure_notice('op-1',raw,NEW,report,False)
+        kit.native_failure_notice('op-1',raw,NEW,report,False)
+        self.output.assert_called_once_with('base-error')
+        self.assertNotIn('secret-url',str(kit._NOTICE_TEXT))
+    def test_update_rejection_and_exact_retry(self):
+        raw='example update'
+        kit.native_failure_notice('op-1',raw,NEW,'Código: UPDATE_REJECTED.',True)
+        kit.prepared_update_notice(raw,NEW,'a'*64)
+        kit.prepared_update_notice(raw,NEW,'a'*64)
+        self.assertEqual([c.args[0] for c in self.output.call_args_list],['update-error','update-recovered'])
+    def test_update_recovery_after_prior_preparation(self):
+        raw='example update'; digest='a'*64
+        kit.prepared_update_notice(raw,NEW,digest)
+        kit.native_failure_notice('op-2',raw,NEW,'Código: UPDATE_REJECTED.',True)
+        kit.prepared_update_notice(raw,NEW,digest)
+        kit.prepared_update_notice(raw,NEW,digest)
+        self.assertEqual([c.args[0] for c in self.output.call_args_list],['update-ready','update-error','update-recovered'])
+    def test_publication_recovery_only_for_same_documents(self):
+        raw='<<<COMMIT kit: example\n<<<BASE '+'a'*40+'\n<<<ARCHIVO docs/test.md\n# Test\n>>>FIN'
+        fixed=raw.replace('a'*40,'b'*40)
+        kit.native_failure_notice('op-1',raw,NEW,'Código: BASE_MISMATCH.',False)
+        kit.track_publication_notice('1'*40,NEW,fixed.replace('# Test','# Other'))
+        kit.confirmed_publication_notice('1'*40)
+        kit.track_publication_notice('2'*40,OLD,fixed)
+        kit.confirmed_publication_notice('2'*40)
+        kit.track_publication_notice('3'*40,NEW,fixed)
+        kit.confirmed_publication_notice('3'*40); kit.confirmed_publication_notice('3'*40)
+        self.assertEqual([c.args[0] for c in self.output.call_args_list],['base-error','publication-ok','publication-ok','publication-recovered'])
+    def test_no_notice_for_untracked_old_commit(self):
+        kit.confirmed_publication_notice('4'*40)
+        self.output.assert_not_called()
+    def test_failed_output_does_not_change_operation(self):
+        self.output.side_effect=RuntimeError('simulated audio/window')
+        kit.native_failure_notice('op-1','test',NEW,'Código: GIT_TIMEOUT.',False)
+        kit.native_failure_notice('op-1','test',NEW,'Código: GIT_TIMEOUT.',False)
+        self.output.assert_called_once_with('timeout-error')
+    def test_database_private_and_no_document_body(self):
+        kit.native_failure_notice('op-1','SECRET_DOCUMENT',NEW,'Código: UNKNOWN.',False)
+        path=self.data/'operation-notices.sqlite3'
+        self.assertEqual(path.stat().st_mode&0o777,0o600)
+        self.assertNotIn(b'SECRET_DOCUMENT',path.read_bytes())
 
 if __name__=='__main__': unittest.main(verbosity=2)
