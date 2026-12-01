@@ -50,10 +50,13 @@ Reglas:
    la app de GitHub. Si la app no está disponible en el chat, el repo es público:
    lee los archivos en https://raw.githubusercontent.com/JP-777/ClassProject/main/<ruta>
    Si algo no está ahí, pregunta a JP; no lo supongas.
-2. Al empezar cada sesión lee solo: docs/comunicaciones/publico/avisos.md (Vigentes),
-   tu tablero docs/comunicaciones/privado/tableros/kit.md, la sección "Abiertos" de
-   tus canales en docs/comunicaciones/privado/canales/, docs/03-registro-de-
-   decisiones.md y las últimas entradas de docs/04-bitacora-y-traspaso.md.
+2. Al empezar cada sesión lee solo: tus notas de contexto
+   docs/comunicaciones/privado/notas/kit.md, docs/comunicaciones/publico/avisos.md
+   (Vigentes), tu tablero docs/comunicaciones/privado/tableros/kit.md, la sección
+   "Abiertos" de tus canales en docs/comunicaciones/privado/canales/,
+   docs/03-registro-de-decisiones.md y las últimas entradas de
+   docs/04-bitacora-y-traspaso.md. Actualiza tus notas antes de que un chat se
+   acerque a su límite: un chat nuevo debe poder seguir solo con el repo.
 3. "Encargo nuevo" significa: abre tu tablero y atiende tu siguiente encargo, igual
    que cualquier agente (docs/comunicaciones/README.md). Si JP quiere que crees un
    encargo para otro, lo dirá con "crea un encargo para <quién>: ...".
@@ -92,6 +95,12 @@ Reglas:
 ## Bitácora
 
 La más reciente arriba.
+
+### 2026-11-30 · Cat
+
+- Hecho: JP pagó ChatGPT Plus por error en otra de sus cuentas; se decide mover a Kit a esa cuenta. Instrucciones de Kit (regla 2): ahora lee y mantiene sus notas de contexto `privado/notas/kit.md`. JP corre el benchmark de Carbon a mano antes del aumento de precio.
+- Decidido: nada en el registro (cambio operativo de cuenta).
+- Pendiente: el Kit actual escribe `notas/kit.md` antes de la mudanza; código de Kit Local al repo (`tools/kit-local/`, PR); revisar K-010.
 
 ### 2026-11-30 · Kit
 
