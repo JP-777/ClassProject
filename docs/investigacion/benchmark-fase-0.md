@@ -78,6 +78,7 @@ Además, anotar **errores graves** (dato falso, fórmula mal, contenido inapropi
 
 Lo que aprendimos:
 
+- **Gasto real:** el contador de AI Studio del proyecto de pago marcaba **PEN 41.40 (unos $11)** a las 00:40 del 1 de diciembre, casi todo de esta corrida, por 0 clases completas. Pasó el tope de $10 porque el CSV no veía lo que seguía generándose en segundo plano.
 - **Carbon es lento y gasta mucho:** de 1.5 a 5 minutos por escena, y unos 50 000 tokens por escena (la clase de límites llevaba 291 810 con 6 de 11). Una clase completa serían unos 500 000 tokens: varios dólares, muy lejos de la puerta de $1. La estimación de arriba (150 000 tokens por clase) era baja para Carbon.
 - **Fallo del script: al agotar el tiempo no cancela la generación** en el servidor. Las clases 1 a 3 siguieron generándose en segundo plano mientras empezaban las siguientes. Eso explica los 429 de voz desde la clase 3 (varias clases pidiendo voz a la vez) y hace que los tokens del CSV sean **menores** que el gasto real. El gasto real se mira en AI Studio.
 - **Fallo de precios:** `precios.json` tenía para Carbon la tarifa del 1 de diciembre ($4 / $20), así que los costos del CSV de las clases 4 y 5 están al doble. Las clases que agotaron el tiempo quedaron sin costo (vacío, no cero).
