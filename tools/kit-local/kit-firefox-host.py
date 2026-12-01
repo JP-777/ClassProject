@@ -74,6 +74,8 @@ def next_job(db, target):
     revoke_stale_eyes(db)
     # Project results and multipart readings retain their relative order.
     # Approved captures precede old diagnostics. Nothing is deleted or retried blindly.
+    # publication-error-op-* is a normal ordered publication result;
+    # only diag-error-* remains gated by Doctor session/test policy.
     return db.execute("SELECT id FROM jobs WHERE target=? AND state='pending' AND (? OR id NOT GLOB 'diag-error-*' OR id GLOB 'diag-error-test-*') ORDER BY CASE WHEN NOT "+AUX+" THEN 0 WHEN id GLOB 'eyes-*' THEN 1 ELSE 2 END, rowid LIMIT 1", (target,doctor_active(db))).fetchone()
 
 def capture_review(db,target):
