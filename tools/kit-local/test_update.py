@@ -597,5 +597,27 @@ class Michi15Recovery(unittest.TestCase):
             self.assertEqual(d.execute('SELECT count(*) FROM jobs WHERE id=?',('reload-confirmed-'+self.sha,)).fetchone(),(1,))
 
 
+    def test_flow_prepublication_regression_no_remote_write(self):
+        ident='build-'+self.ident
+        report={'ref':ident,'stage':'generation','returncode':1,'failures':1,'errors':None}
+        with contextlib.closing(host.db_open()) as d,d:
+            d.execute('CREATE TABLE IF NOT EXISTS michi_diagnostics (id TEXT PRIMARY KEY,target TEXT NOT NULL,report TEXT NOT NULL)')
+            d.execute('INSERT INTO michi_diagnostics VALUES (?,?,?)',('build-error-'+uuid.uuid4().hex,NEW,json.dumps(report)))
+        kit.michi17_flow_failure(NEW,ident,'build',kit.KitError('synthetic'))
+        with contextlib.closing(host.db_open()) as d:
+            r=json.loads(d.execute("SELECT report FROM michi_diagnostics WHERE id GLOB 'michi-diagnostic-*' ORDER BY rowid DESC LIMIT 1").fetchone()[0])
+        self.assertEqual(r['stage'],'execution'); self.assertTrue(r['execution_started']); self.assertIs(r['write_started'],False); self.assertEqual(r['reason'],'test_failed')
+    def test_flow_unknown_write_not_claimed(self):
+        ident='build-'+self.ident
+        with contextlib.closing(host.db_open()) as d,d:
+            d.execute('CREATE TABLE IF NOT EXISTS michi_diagnostics (id TEXT PRIMARY KEY,target TEXT NOT NULL,report TEXT NOT NULL)')
+            for target,stage in [(OLD,'generation'),(NEW,'publish')]:
+                d.execute('INSERT INTO michi_diagnostics VALUES (?,?,?)',('build-error-'+uuid.uuid4().hex,target,json.dumps({'ref':ident,'stage':stage,'returncode':1,'failures':1})))
+        for kind,ref in [('build',ident),('update','update-'+self.sha)]:
+            kit.michi17_flow_failure(NEW,ref,kind,kit.KitError('synthetic'))
+            with contextlib.closing(host.db_open()) as d:
+                r=json.loads(d.execute("SELECT report FROM michi_diagnostics WHERE id GLOB 'michi-diagnostic-*' ORDER BY rowid DESC LIMIT 1").fetchone()[0])
+            self.assertTrue(r['execution_started']); self.assertIsNone(r['write_started']); self.assertEqual(r['reason'],'unknown')
+
 
 if __name__=='__main__': unittest.main(verbosity=2)
