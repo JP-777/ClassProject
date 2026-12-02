@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.11
+# Kit Local 0.3.0-pre2.36.12
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.11.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.12.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.11 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.12 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -60,3 +60,7 @@ El marcador nativo KIT-DOWNLOAD-ARM solo abre la ventana de consentimiento local
 ## Michi Build, PR, Merge y Update (.11)
 
 Permiso de descarga de un archivo: 30 min, limitado al chat y al nombre/SHA exactos. Michi Build conserva la apertura automática y ejecuta el generador y las pruebas con bubblewrap, sin red, HOME real, credenciales ni acceso a la sesión gráfica; requiere bwrap operativo y detiene si no está disponible. Entradas del generador: --source, --bundle, --out. Los temporizadores son cancelables: generar/probar 3 s, revisar diff antes de crear rama 15 s, publicar rama 3 s, crear PR 3 s. gh debe estar instalado y autenticado en GitHub. Solo PR de la siguiente versión y repo fijo. El recibo registra head, base y SHA256. Para una PR revisada por Kit: `<<<KIT-MERGE NUM HEAD BASE SHA256>>>` (solo nativo); vuelve a comprobar head, base, cambios limitados y protecciones; espera 15 s. No fuerza merge ni repite una escritura ambigua. GitHub fija head, no la base atómicamente; si los padres difieren, se detiene la instalación y se requiere revisión. La fusión verificada prepara Update, con 3 s para probar en aislamiento y 3 s para instalar; las propuestas independientes conservan aprobación manual. Instalación real ejecuta código revisado con los permisos del usuario y mantiene respaldo y rollback. Recarga Firefox todavía manual si la extensión temporal lo requiere. Pruebas reales de bwrap, gh, temporizadores y DOM pendientes.
+
+## Corrección y Michi Diagnostics (.12)
+
+Corrige la prueba que confundía el HOME aislado con el real. Los fallos Build incluyen etapa, tipo de error, código de salida y resultados de pruebas reconocidas (sin texto libre ni credenciales). KIT-OP-STATUS amplía consultas de solo lectura al chat vinculado: solicitudes, descargas, asistentes, PR, diagnósticos y disponibilidad de dependencias. No admite comandos arbitrarios, rutas ni registros brutos. No reintenta escrituras ambiguas. Las pruebas reales del flujo y la revisión independiente siguen pendientes.
