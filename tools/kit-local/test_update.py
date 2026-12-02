@@ -229,7 +229,7 @@ class GuiUpdateAndDownload(unittest.TestCase):
     def test_download_grammar(self):
         valid='<<<KIT-DOWNLOAD michi-download-test-1234abcd.txt '+'a'*64+'>>>'
         self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch(valid))
-        for bad in [valid.replace('michi-download-test-','../michi-download-test-'),valid.replace('.txt','.sh'),valid+'\nls',valid.replace('michi-download-test-1234abcd.txt','kit-local-pre2.36.14-generar.py')]: self.assertIsNone(host.DOWNLOAD_RE.fullmatch(bad))
+        for bad in [valid.replace('michi-download-test-','../michi-download-test-'),valid.replace('.txt','.sh'),valid+'\nls',valid.replace('michi-download-test-1234abcd.txt','kit-local-pre2.36.15-generar.py')]: self.assertIsNone(host.DOWNLOAD_RE.fullmatch(bad))
         self.assertFalse(kit.allowed_request(valid))
     def test_download_claim_one_shot_and_verified_receipt(self):
         with tempfile.TemporaryDirectory() as td,patch.object(host,'DATA',pathlib.Path(td)),patch.object(host,'gui_busy',return_value=False),patch.object(host.os.path,'lexists',return_value=False):
@@ -403,6 +403,80 @@ class Michi12Diagnostics(unittest.TestCase):
             kit.michi_build_failure(NEW,'generation',ValueError('SECRET'),{'failed':['test_sandbox_arguments'],'returncode':1})
             status=kit.michi_status(NEW); self.assertIn('generation',status); self.assertIn('test_sandbox_arguments',status); self.assertNotIn('SECRET',status)
             with self.assertRaises(kit.KitError): kit.michi_status(OLD)
+
+
+class Michi13Diagnostics(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.data=pathlib.Path(self.tmp.name)
+        for name,value in [('DATA',self.data),('log',lambda *_:None)]:
+            p=patch.object(kit,name,value); p.start(); self.addCleanup(p.stop)
+        self.base='a'*40; self.head='b'*40; self.merge='c'*40; self.source='reviewed source'
+        self.digest=hashlib.sha256(self.source.encode()).hexdigest()
+        self.branch='kit-local/pre2.36.'+str(kit.update_version_number(kit.UPDATE_VERSION)+1)
+        self.raw=f'<<<KIT-MERGE 23 {self.head} {self.base} {self.digest}>>>'
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("INSERT INTO settings VALUES ('target',?)",(NEW,))
+            kit.michi_tables(d); d.execute('INSERT INTO michi_pr VALUES (?,?,?,?,?,?,?,?)',(23,NEW,self.branch,self.head,self.base,self.digest,'review',''))
+    def rows(self,sql,args=()):
+        with contextlib.closing(kit.delivery_db()) as d: return d.execute(sql,args).fetchall()
+    def report(self):
+        return json.loads(self.rows('SELECT report FROM michi_diagnostics ORDER BY rowid DESC LIMIT 1')[0][0])
+    def pr(self,merged=False):
+        return {'number':23,'state':'closed' if merged else 'open','merged':merged,'draft':False,'mergeable':True,'mergeable_state':'clean','changed_files':1,'merge_commit_sha':self.merge,'head':{'repo':{'full_name':kit.MICHI_REPO},'ref':self.branch,'sha':self.head},'base':{'repo':{'full_name':kit.MICHI_REPO},'ref':'main','sha':self.base}}
+    def test_native_diagnostic_queries(self):
+        for command in kit.MICHI_QUERIES:
+            self.assertIn(command,host.REMOTE_COMMANDS)
+            with self.assertRaises(kit.KitError): kit.handle(command,'x',None)
+        with self.assertRaises(kit.KitError): kit.michi13_query(OLD,'test')
+        kit.handle('<<<KIT-DIAG-TEST>>>','x',None,native_target=NEW)
+        r=self.report(); self.assertEqual(r['reason'],'controlled_failure'); self.assertFalse(r['write_started'])
+    def test_merge_report_and_no_raw_secrets(self):
+        e=kit.MichiGhError(1,b'private token ghp_SECRET HTTP 403')
+        kit.michi13_failure(NEW,'merge','merge_api',e,reference=23,write_started=True)
+        r=self.report(); self.assertEqual(r['http_status'],403); self.assertEqual(r['returncode'],1); self.assertTrue(r['write_started'])
+        self.assertNotIn('SECRET',json.dumps(self.rows('SELECT message FROM jobs')))
+        kit.michi13_failure(OLD,'merge','merge_api',e,reference=23)
+        self.assertEqual(len(self.rows('SELECT id FROM michi_diagnostics')),1)
+    def test_external_merge_view_no_authorization(self):
+        def gh(*args):
+            endpoint=args[-1]
+            if '/git/commits/' in endpoint: return json.dumps({'parents':[{'sha':self.base},{'sha':self.head}]})
+            if '/git/ref/heads/main' in endpoint: return json.dumps({'object':{'sha':self.merge}})
+            raise AssertionError('unexpected query')
+        with patch.object(kit,'michi_pr_view',return_value=self.pr(True)),patch.object(kit,'michi_gh',side_effect=gh): kit.michi13_query(NEW,'merge')
+        msg=self.rows('SELECT message FROM jobs')[0][0]
+        self.assertIn('external_merged',msg); self.assertIn('query_authorizes_install',msg)
+        self.assertEqual(self.rows('SELECT state,merged FROM michi_pr'),[('review','')])
+        self.assertFalse(kit.michi_reviewed_update({'target':NEW,'commit':self.merge},self.digest))
+    def test_wait_delivery_does_not_clear_claim_or_lease(self):
+        with contextlib.closing(kit.delivery_db()) as d,d: d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('other',?,'PRIVATE','claimed')",(OLD,))
+        self.assertEqual(kit.michi13_wait_delivery(NEW,seconds=0),'delivery_claimed')
+        self.assertEqual(self.rows('SELECT state FROM jobs'),[('claimed',)])
+        with contextlib.closing(kit.delivery_db()) as d,d: d.execute("INSERT INTO settings VALUES ('eyes_auto_lease','private-lease')")
+        self.assertEqual(kit.michi13_wait_delivery(NEW,seconds=0),'eyes_active')
+    def test_second_verification_failure_no_write(self):
+        def gh(*args):
+            endpoint=args[-1]
+            if endpoint.endswith('/git/ref/heads/main'): return json.dumps({'object':{'sha':self.base}})
+            if endpoint.endswith('/files?per_page=100'): return json.dumps([{'filename':'tools/kit-local/kit-local.py','status':'modified'}])
+            raise AssertionError('unexpected write or query')
+        def git(repo,*args,**kwargs):
+            if args[0]=='ls-remote': return types.SimpleNamespace(stdout=self.head+'\trefs/heads/'+self.branch+'\n',returncode=0)
+            if args[0]=='fetch':
+                self.assertIn('--no-write-fetch-head',args); self.assertNotIn('origin',args)
+                return types.SimpleNamespace(stdout='',returncode=0)
+            raise AssertionError('unexpected git')
+        with patch.object(kit,'michi_gh',side_effect=gh),patch.object(kit,'michi_pr_view',side_effect=[self.pr(),kit.MichiGhError(1,b'HTTP 503 hidden')]),patch.object(kit,'flow_gui_free',return_value=True),patch.object(kit,'refresh_agents',return_value=(self.data,self.base)),patch.object(kit,'git',side_effect=git),patch.object(kit,'blob',return_value=self.source),patch.object(kit,'update_inspect'),patch.object(kit,'timed_dialog',return_value=True) as dialog,patch.object(kit,'update_stage') as update:
+            kit.michi_merge(self.raw,NEW); dialog.assert_called_once(); update.assert_not_called()
+        self.assertEqual(self.rows('SELECT state FROM michi_pr'),[('review',)])
+        self.assertEqual(self.report()['stage'],'verify_pr'); self.assertFalse(self.report()['write_started']); self.assertEqual(self.report()['http_status'],503)
+    def test_update_failure_reports_stage(self):
+        def fail(digest,*,graphical,progress):
+            progress('test_run',{'returncode':1,'tests':12,'failures':1,'failed':['test_sandbox_arguments','SECRET']}); raise kit.OperationError('UPDATE_REJECTED','private')
+        with patch.object(kit,'_update_install_impl',side_effect=fail):
+            with self.assertRaises(kit.OperationError): kit.update_install(self.digest,graphical=True)
+        r=self.report(); self.assertEqual(r['stage'],'test_run'); self.assertFalse(r['write_started']); self.assertEqual(r['tests']['failed'],['test_sandbox_arguments'])
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
