@@ -229,7 +229,7 @@ class GuiUpdateAndDownload(unittest.TestCase):
     def test_download_grammar(self):
         valid='<<<KIT-DOWNLOAD michi-download-test-1234abcd.txt '+'a'*64+'>>>'
         self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch(valid))
-        for bad in [valid.replace('michi-download-test-','../michi-download-test-'),valid.replace('.txt','.sh'),valid+'\nls',valid.replace('michi-download-test-1234abcd.txt','kit-local-pre2.36.12-generar.py')]: self.assertIsNone(host.DOWNLOAD_RE.fullmatch(bad))
+        for bad in [valid.replace('michi-download-test-','../michi-download-test-'),valid.replace('.txt','.sh'),valid+'\nls',valid.replace('michi-download-test-1234abcd.txt','kit-local-pre2.36.13-generar.py')]: self.assertIsNone(host.DOWNLOAD_RE.fullmatch(bad))
         self.assertFalse(kit.allowed_request(valid))
     def test_download_claim_one_shot_and_verified_receipt(self):
         with tempfile.TemporaryDirectory() as td,patch.object(host,'DATA',pathlib.Path(td)),patch.object(host,'gui_busy',return_value=False),patch.object(host.os.path,'lexists',return_value=False):
@@ -350,5 +350,41 @@ class QueueLane(unittest.TestCase):
                 with self.assertRaises(ValueError): host.handle(d,{'op':'claim','url':NEW,'id':'normal'})
                 self.assertTrue(host.handle(d,{'op':'claim','url':NEW,'id':'queue-report-test'})['ok'])
                 self.assertIsNone(host.handle(d,{'op':'peek'})['id'])
+
+
+class Michi11(unittest.TestCase):
+    def test_merge_grammar(self):
+        raw='<<<KIT-MERGE 12 '+'a'*40+' '+'b'*40+' '+'c'*64+'>>>'
+        self.assertIsNotNone(kit.MICHI_MERGE_RE.fullmatch(raw)); self.assertIsNotNone(host.MICHI_MERGE_RE.fullmatch(raw))
+        self.assertFalse(kit.allowed_request(raw))
+        for bad in (raw+'\nls',raw.replace(' 12 ',' 0 '),raw.replace('a'*40,'../a')):
+            self.assertIsNone(kit.MICHI_MERGE_RE.fullmatch(bad)); self.assertIsNone(host.MICHI_MERGE_RE.fullmatch(bad))
+    def test_pr_validate(self):
+        p={'state':'open','draft':False,'head':{'repo':{'full_name':kit.MICHI_REPO},'ref':'kit-local/pre2.36.12','sha':'a'*40},'base':{'repo':{'full_name':kit.MICHI_REPO},'ref':'main','sha':'b'*40}}
+        kit.michi_pr_validate(p,'kit-local/pre2.36.12','a'*40,'b'*40)
+        for key,value in [('state','closed'),('draft',True)]:
+            q=dict(p); q[key]=value
+            with self.assertRaises(kit.KitError): kit.michi_pr_validate(q,'kit-local/pre2.36.12','a'*40,'b'*40)
+        with self.assertRaises(kit.KitError): kit.michi_pr_validate(p,'kit-local/pre2.36.12','d'*40,'b'*40)
+    def test_sandbox_missing_is_closed(self):
+        with patch.object(kit.shutil,'which',return_value=None):
+            with self.assertRaises(kit.KitError): kit.michi_sandbox(pathlib.Path('/tmp'),['/usr/bin/python3','-V'])
+    def test_sandbox_arguments(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(kit.shutil,'which',return_value='/usr/bin/bwrap'):
+            a=kit.michi_sandbox(pathlib.Path(td),['/usr/bin/python3','/work/test_update.py'])
+            self.assertIn('--unshare-all',a); self.assertIn('--clearenv',a); self.assertNotIn(str(pathlib.Path.home()),a)
+            self.assertEqual(a[-3:],['--','/usr/bin/python3','/work/test_update.py'])
+    def test_reviewed_timers(self):
+        meta={'version':'0.3.0-pre2.36.12','commit':'a'*40,'target':NEW}
+        with patch.object(kit,'michi_reviewed_update',return_value=True),patch.object(kit,'timed_dialog',return_value=True) as d:
+            kit.update_gui_approval(meta,'b'*64); kit.update_gui_approval(meta,'b'*64,True)
+            self.assertEqual([x.kwargs for x in d.call_args_list],[{'manual':False,'seconds':3}]*2)
+    def test_review_record_required(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)):
+            meta={'target':NEW,'commit':'a'*40}
+            self.assertFalse(kit.michi_reviewed_update(meta,'b'*64))
+            with contextlib.closing(kit.delivery_db()) as d,d:
+                kit.michi_tables(d); d.execute('INSERT INTO michi_pr VALUES (?,?,?,?,?,?,?,?)',(12,NEW,'kit-local/pre2.36.12','c'*40,'d'*40,'b'*64,'merged','a'*40))
+            self.assertTrue(kit.michi_reviewed_update(meta,'b'*64)); self.assertFalse(kit.michi_reviewed_update(meta,'c'*64)); self.assertFalse(kit.michi_reviewed_update({'target':OLD,'commit':'a'*40},'b'*64))
 
 if __name__=='__main__': unittest.main(verbosity=2)
