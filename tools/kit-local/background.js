@@ -2,6 +2,7 @@
 const host = 'classproject_kit_local';
 const native = m => browser.runtime.sendNativeMessage(host, m);
 let running = false;
+const reloadInjected = new Set();
 let lastFocus = 0;
 function canonical(value) {
   try { const u = new URL(value); if (u.origin === 'https://chatgpt.com' && /^\/(?:g\/[A-Za-z0-9_-]+\/)?c\/[A-Za-z0-9_-]{8,128}\/?$/.test(u.pathname)) return u.origin + u.pathname.replace(/\/$/, ''); } catch (_) {}
@@ -33,6 +34,28 @@ async function tick() {
     if (tabs.length !== 1) { if (!status.id) return; await badge('...', 'Entrega pendiente: abre una sola pestaña del chat vinculado'); return; }
     const tab = tabs[0];
     const win = await browser.windows.get(tab.windowId);
+    // Reload only after a verified installation receipt and an empty, idle editor.
+    // Native host owns the one-shot marker; no remote debugger or page refresh.
+    const reloadVersion=browser.runtime.getManifest().version;
+    let reloadPlan=await native({op:'reloadPoll',url:status.target,version:reloadVersion});
+    if ((reloadPlan?.action==='claim' || reloadPlan?.action==='confirm') && !status.guiBusy && !status.paused && !status.id && tab.active && win.focused) {
+      let probe=null;
+      try { probe=await browser.tabs.sendMessage(tab.id,{op:'reloadVersion',target:status.target}); } catch (_) {
+        if (reloadPlan.action==='confirm' && canonical((await browser.tabs.get(tab.id)).url)===status.target && !reloadInjected.has(tab.id)) {
+          reloadInjected.add(tab.id);
+          try { await browser.tabs.executeScript(tab.id,{file:'content.js',allFrames:false}); } catch (_) {}
+          try { probe=await browser.tabs.sendMessage(tab.id,{op:'reloadVersion',target:status.target}); } catch (_) {}
+        }
+      }
+      if (!probe?.ok || probe.version!==reloadVersion) return;
+      if (reloadPlan.action==='claim') {
+        const claim=await native({op:'reloadClaim',url:status.target,version:reloadVersion});
+        if (claim?.action==='reload') browser.runtime.reload();
+        return;
+      }
+      await native({op:'reloadConfirm',url:status.target,version:reloadVersion,contentVersion:probe.version});
+      return;
+    }
     if (!tab.active || !win.focused) {
       // A completed new assistant block also needs focus, even with an empty delivery queue.
       let probe = null;

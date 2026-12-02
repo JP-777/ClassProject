@@ -192,7 +192,7 @@ async function deliver(m) {
 }
 
 // Autocopy is deliberately restricted to a new, complete assistant turn.
-const autoTests = new Set(["<<<KIT-TEST>>>", "<<<KIT-AUTOCOPY-TEST>>>", "<<<KIT-AUTOCOPY-TEST-2>>>", "<<<KIT-AUTOCOPY-TEST-3>>>", "<<<KIT-SESSION>>>", "<<<KIT-SESSION-SIMULATION>>>", "<<<KIT-SESSION-SIMULATION-2>>>", "<<<KIT-SEND-TEST>>>", "<<<KIT-ROUNDTRIP-TEST>>>", "<<<KIT-DELIVERY-STATUS>>>", "<<<KIT-COPY-RESULT>>>", "<<<KIT-RESUME-PENDING>>>", "<<<KIT-HISTORY>>>", "<<<KIT-SOUND-TEST>>>", "<<<KIT-SOUND-SETTINGS>>>", "<<<KIT-EYES-CAPTURE>>>", "<<<KIT-EYES-CAPTURE-TEST>>>", "<<<KIT-DIAGNOSTIC-CAPTURE>>>", "<<<KIT-CHECK-AGENT>>>", "<<<KIT-EYES-AUTONOMOUS>>>", "<<<KIT-EYES-AUTONOMOUS-TEST>>>", "<<<KIT-EYES-AUTONOMOUS-STOP>>>", "<<<KIT-SESSION-END>>>", "<<<KIT-OP-STATUS>>>", "<<<KIT-DIAG-MERGE>>>", "<<<KIT-DIAG-FLOW>>>", "<<<KIT-DIAG-DOWNLOAD>>>", "<<<KIT-DIAG-UPDATE>>>", "<<<KIT-DIAG-TEST>>>"]);
+const autoTests = new Set(["<<<KIT-DOWNLOAD-CYCLE-START>>>", "<<<KIT-DOWNLOAD-CYCLE-STOP>>>", "<<<KIT-DIAG-RELOAD>>>", "<<<KIT-TEST>>>", "<<<KIT-AUTOCOPY-TEST>>>", "<<<KIT-AUTOCOPY-TEST-2>>>", "<<<KIT-AUTOCOPY-TEST-3>>>", "<<<KIT-SESSION>>>", "<<<KIT-SESSION-SIMULATION>>>", "<<<KIT-SESSION-SIMULATION-2>>>", "<<<KIT-SEND-TEST>>>", "<<<KIT-ROUNDTRIP-TEST>>>", "<<<KIT-DELIVERY-STATUS>>>", "<<<KIT-COPY-RESULT>>>", "<<<KIT-RESUME-PENDING>>>", "<<<KIT-HISTORY>>>", "<<<KIT-SOUND-TEST>>>", "<<<KIT-SOUND-SETTINGS>>>", "<<<KIT-EYES-CAPTURE>>>", "<<<KIT-EYES-CAPTURE-TEST>>>", "<<<KIT-DIAGNOSTIC-CAPTURE>>>", "<<<KIT-CHECK-AGENT>>>", "<<<KIT-EYES-AUTONOMOUS>>>", "<<<KIT-EYES-AUTONOMOUS-TEST>>>", "<<<KIT-EYES-AUTONOMOUS-STOP>>>", "<<<KIT-SESSION-END>>>", "<<<KIT-OP-STATUS>>>", "<<<KIT-DIAG-MERGE>>>", "<<<KIT-DIAG-FLOW>>>", "<<<KIT-DIAG-DOWNLOAD>>>", "<<<KIT-DIAG-UPDATE>>>", "<<<KIT-DIAG-TEST>>>"]);
 const dispatchReadyRE = /<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9]{32}>>>/;
 const userActions = '[data-message-author-role="user"],button[aria-label="Edit message"],button[aria-label="Editar mensaje"]';
 const assistantActions = 'button[aria-label="Read aloud"],button[aria-label="Leer en voz alta"]';
@@ -206,7 +206,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.15-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.16-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -231,6 +231,7 @@ function downloadClick(m) {
 }
 
 function isAutoBlock(s) {
+  if (/^<<<KIT-RECOVER-DOWNLOAD op-[a-f0-9-]{36} [a-f0-9]{64}>>>$/.test(s)) return true;
   if (/^<<<KIT-MERGE [1-9][0-9]{0,8} [a-f0-9]{40} [a-f0-9]{40} [a-f0-9]{64}>>>$/.test(s)) return true;
   if (s==='<<<KIT-DOWNLOAD-ARM>>>') return true;
   if (/^<<<KIT-DELIVERY-RESOLVE queue-report-[a-f0-9]{32} [A-Za-z0-9_-]{1,180} (submitted|cancelled|retry)>>>$/.test(s)) return true;
@@ -432,6 +433,7 @@ async function autoScan(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.15'});
   if (m.op === 'autoScan') return autoScan(m);
   if (m.op === 'downloadClick') return Promise.resolve(downloadClick(m));
   if (m.op === 'autoAck') { if (semanticAuto?.target===m.target && semanticAuto.submission?.id===m.id) {semanticAuto.armed=false;semanticAuto.candidate=null;semanticAuto.submission=null;} if (autoState?.target===m.target && autoState.opId===m.id) { if (autoState.candidate?.startsWith('<<<COMMIT kit: ')) autoState.seen.add(autoState.candidate); autoState.armed=false; autoState.candidate=null; autoState.opId=null; } return Promise.resolve({ok:true}); }

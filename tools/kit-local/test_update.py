@@ -229,8 +229,14 @@ class GuiUpdateAndDownload(unittest.TestCase):
     def test_download_grammar(self):
         valid='<<<KIT-DOWNLOAD michi-download-test-1234abcd.txt '+'a'*64+'>>>'
         self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch(valid))
-        for bad in [valid.replace('michi-download-test-','../michi-download-test-'),valid.replace('.txt','.sh'),valid+'\nls',valid.replace('michi-download-test-1234abcd.txt','kit-local-pre2.36.16-generar.py')]: self.assertIsNone(host.DOWNLOAD_RE.fullmatch(bad))
+        for bad in [valid.replace('michi-download-test-','../michi-download-test-'),valid.replace('.txt','.sh'),valid+'\nls']: self.assertIsNone(host.DOWNLOAD_RE.fullmatch(bad))
         self.assertFalse(kit.allowed_request(valid))
+    def test_download_reject_future_version(self):
+        bad='<<<KIT-DOWNLOAD kit-local-pre2.36.'+str(kit.update_version_number(kit.UPDATE_VERSION)+2)+'-generar.py '+'a'*64+'>>>'
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch(bad))
+    def test_download_accept_next_version(self):
+        valid='<<<KIT-DOWNLOAD kit-local-pre2.36.'+str(kit.update_version_number(kit.UPDATE_VERSION)+1)+'-generar.py '+'a'*64+'>>>'
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch(valid))
     def test_download_claim_one_shot_and_verified_receipt(self):
         with tempfile.TemporaryDirectory() as td,patch.object(host,'DATA',pathlib.Path(td)),patch.object(host,'gui_busy',return_value=False),patch.object(host.os.path,'lexists',return_value=False):
             with contextlib.closing(host.db_open()) as d,d:
@@ -523,6 +529,73 @@ class Michi13Diagnostics(unittest.TestCase):
         self.exercise_merge_write()
     def test_merge_ambiguous_write_no_retry(self):
         self.exercise_merge_write(ambiguous=True)
+
+
+class Michi15Recovery(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.home=pathlib.Path(self.tmp.name); self.data=self.home/'data'; self.data.mkdir(); (self.home/'Downloads').mkdir()
+        for obj,name,value in [(kit,'HOME',self.home),(kit,'DATA',self.data),(kit,'log',lambda *_:None),(host,'DATA',self.data)]:
+            p=patch.object(obj,name,value); p.start(); self.addCleanup(p.stop)
+        with contextlib.closing(host.db_open()) as d,d: host.handle(d,{'op':'bind','url':NEW})
+        self.ident='op-'+str(uuid.uuid4()); self.name='kit-local-pre2.36.'+str(kit.update_version_number(kit.UPDATE_VERSION)+1)+'-generar.py'
+        self.sha=hashlib.sha256(b'test').hexdigest()
+    def test_cycle_scoped_bounded_revocation(self):
+        with self.assertRaises(kit.KitError): kit.handle('<<<KIT-DOWNLOAD-CYCLE-START>>>','x',None)
+        kit.michi15_cycle(NEW,True)
+        with contextlib.closing(host.db_open()) as d,d:
+            a=json.loads(d.execute("SELECT value FROM settings WHERE key='download_cycle'").fetchone()[0]); self.assertEqual(a['remaining'],3)
+            self.assertIsNone(host.cycle_claim(d,OLD,self.name)); self.assertIsNone(host.cycle_claim(d,NEW,'michi-download-test-1234abcd.txt'))
+            self.assertIsNotNone(host.cycle_claim(d,NEW,self.name))
+            with patch.object(host,'gui_busy',return_value=False),patch.object(host.os.path,'lexists',return_value=False):
+                m={'op':'downloadClaim','url':NEW,'id':self.ident,'payload':'<<<KIT-DOWNLOAD '+self.name+' '+self.sha+'>>>'}
+                self.assertTrue(host.handle(d,m)['ok']); self.assertFalse(host.handle(d,m)['ok'])
+            b=json.loads(d.execute("SELECT value FROM settings WHERE key='download_cycle'").fetchone()[0]); self.assertEqual(b['remaining'],2)
+        kit.michi15_cycle(NEW,True)
+        with contextlib.closing(host.db_open()) as d,d:
+            self.assertEqual(json.loads(d.execute("SELECT value FROM settings WHERE key='download_cycle'").fetchone()[0])['remaining'],2)
+        kit.michi15_revoke(NEW)
+        with contextlib.closing(host.db_open()) as d: self.assertIsNone(host.cycle_claim(d,NEW,self.name))
+    def test_recovery_failed_file_exact_hash(self):
+        path=self.home/'Downloads'/self.name; path.write_bytes(b'test')
+        with contextlib.closing(host.db_open()) as d,d: d.execute("INSERT INTO download_attempt VALUES (?,?,?,?,?,'failed')",(self.ident,NEW,self.name,'0'*64,0))
+        raw='<<<KIT-RECOVER-DOWNLOAD '+self.ident+' '+self.sha+'>>>'
+        with self.assertRaises(kit.KitError): kit.handle(raw,'x',None)
+        with self.assertRaises(kit.KitError): kit.michi15_recover(raw.replace(self.sha,'f'*64),NEW)
+        self.assertTrue(path.exists())
+        kit.michi15_recover(raw,NEW)
+        self.assertFalse(path.exists()); self.assertEqual((path.parent/(path.name+'.fallido-'+self.ident[3:])).read_bytes(),b'test')
+        with contextlib.closing(host.db_open()) as d: self.assertEqual(d.execute('SELECT state FROM download_attempt').fetchone(),('quarantined',))
+        with self.assertRaises(kit.KitError): kit.michi15_recover(raw,NEW)
+    def test_recovery_refuses_unproven_build(self):
+        path=self.home/'Downloads'/self.name; path.write_bytes(b'test')
+        with contextlib.closing(host.db_open()) as d,d:
+            kit.flow_tables(d); d.execute("INSERT INTO download_attempt VALUES (?,?,?,?,?,'verified')",(self.ident,NEW,self.name,self.sha,0)); d.execute("INSERT INTO flow_launch VALUES (?,?,'build',?,'finished',?)",('build-'+self.ident,NEW,self.ident,0))
+        raw='<<<KIT-RECOVER-DOWNLOAD '+self.ident+' '+self.sha+'>>>'
+        with self.assertRaises(kit.KitError): kit.michi15_recover(raw,NEW)
+        self.assertTrue(path.exists())
+    def test_recovery_refuses_symlink_and_existing_destination(self):
+        path=self.home/'Downloads'/self.name; other=self.home/'other'; other.write_bytes(b'test'); path.symlink_to(other)
+        with self.assertRaises(OSError): kit.michi15_file(self.name)
+        path.unlink(); path.write_bytes(b'test'); actual,identity=kit.michi15_file(self.name)
+        dest=path.parent/(path.name+'.fallido-'+self.ident[3:]); dest.write_bytes(b'untouched')
+        with self.assertRaises(OSError): kit.michi15_archive(self.name,actual,identity,self.ident)
+        self.assertEqual(dest.read_bytes(),b'untouched'); self.assertEqual(path.read_bytes(),b'test')
+    def test_reload_one_shot_and_exact_version(self):
+        nextv=kit.update_version_number(kit.UPDATE_VERSION)+1; version='0.3.0-pre2.36.'+str(nextv); ext='0.3.36.'+str(nextv); old='0.3.36.'+str(nextv-1)
+        kit.michi15_cycle(NEW,True); kit.michi15_reload_stage(NEW,version,self.sha)
+        with contextlib.closing(host.db_open()) as d,d,patch.object(host,'gui_busy',return_value=False):
+            self.assertIsNone(host.cycle_claim(d,NEW,self.name))
+            req={'op':'reloadClaim','url':NEW,'version':old}
+            self.assertFalse(host.handle(d,req)['ok'])
+            d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+self.sha,NEW,'verified'))
+            self.assertEqual(host.handle(d,req)['action'],'reload'); self.assertFalse(host.handle(d,req)['ok'])
+            wrong={'op':'reloadConfirm','url':NEW,'version':ext,'contentVersion':old}
+            self.assertEqual(host.handle(d,wrong)['action'],'confirm')
+            self.assertEqual(host.handle(d,{**wrong,'contentVersion':ext})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{**wrong,'contentVersion':ext})['action'],'none')
+            self.assertEqual(d.execute('SELECT count(*) FROM jobs WHERE id=?',('reload-confirmed-'+self.sha,)).fetchone(),(1,))
+
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
