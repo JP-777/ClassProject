@@ -229,7 +229,7 @@ class GuiUpdateAndDownload(unittest.TestCase):
     def test_download_grammar(self):
         valid='<<<KIT-DOWNLOAD michi-download-test-1234abcd.txt '+'a'*64+'>>>'
         self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch(valid))
-        for bad in [valid.replace('michi-download-test-','../michi-download-test-'),valid.replace('.txt','.sh'),valid+'\nls',valid.replace('michi-download-test-1234abcd.txt','kit-local-pre2.36.13-generar.py')]: self.assertIsNone(host.DOWNLOAD_RE.fullmatch(bad))
+        for bad in [valid.replace('michi-download-test-','../michi-download-test-'),valid.replace('.txt','.sh'),valid+'\nls',valid.replace('michi-download-test-1234abcd.txt','kit-local-pre2.36.14-generar.py')]: self.assertIsNone(host.DOWNLOAD_RE.fullmatch(bad))
         self.assertFalse(kit.allowed_request(valid))
     def test_download_claim_one_shot_and_verified_receipt(self):
         with tempfile.TemporaryDirectory() as td,patch.object(host,'DATA',pathlib.Path(td)),patch.object(host,'gui_busy',return_value=False),patch.object(host.os.path,'lexists',return_value=False):
@@ -372,7 +372,7 @@ class Michi11(unittest.TestCase):
     def test_sandbox_arguments(self):
         with tempfile.TemporaryDirectory() as td,patch.object(kit.shutil,'which',return_value='/usr/bin/bwrap'):
             a=kit.michi_sandbox(pathlib.Path(td),['/usr/bin/python3','/work/test_update.py'])
-            self.assertIn('--unshare-all',a); self.assertIn('--clearenv',a); self.assertNotIn(str(pathlib.Path.home()),a)
+            self.assertIn('--unshare-all',a); self.assertIn('--clearenv',a); self.assertEqual(a[a.index('--setenv')+1:a.index('--setenv')+3],['HOME','/work/home']); self.assertNotIn('/work/home',a[:a.index('--setenv')]); self.assertEqual(a.count('--bind'),1); self.assertEqual(a[a.index('--bind')+1:a.index('--bind')+3],[str(pathlib.Path(td).resolve()),'/work'])
             self.assertEqual(a[-3:],['--','/usr/bin/python3','/work/test_update.py'])
     def test_reviewed_timers(self):
         meta={'version':'0.3.0-pre2.36.12','commit':'a'*40,'target':NEW}
@@ -386,5 +386,23 @@ class Michi11(unittest.TestCase):
             with contextlib.closing(kit.delivery_db()) as d,d:
                 kit.michi_tables(d); d.execute('INSERT INTO michi_pr VALUES (?,?,?,?,?,?,?,?)',(12,NEW,'kit-local/pre2.36.12','c'*40,'d'*40,'b'*64,'merged','a'*40))
             self.assertTrue(kit.michi_reviewed_update(meta,'b'*64)); self.assertFalse(kit.michi_reviewed_update(meta,'c'*64)); self.assertFalse(kit.michi_reviewed_update({'target':OLD,'commit':'a'*40},'b'*64))
+
+
+class Michi12Diagnostics(unittest.TestCase):
+    def test_build_evidence_no_raw_output(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)):
+            folder=pathlib.Path(td)/'build-logs'; folder.mkdir(); p=folder/'michi-build-test.log'
+            p.write_text('token=SECRET-DO-NOT-SEND\nFAIL: test_sandbox_arguments (suite.Test)\nRan 45 tests in 0.489s\nFAILED (failures=1)\n'); p.chmod(0o600)
+            report=kit.michi_build_evidence(p,1,False)
+            self.assertEqual(report['failed'],['test_sandbox_arguments']); self.assertEqual(report['tests'],45); self.assertEqual(report['failures'],1)
+            self.assertNotIn('SECRET',json.dumps(report))
+            p.unlink(); p.symlink_to('/etc/passwd'); self.assertEqual(kit.michi_build_evidence(p,1,False)['failed'],[])
+    def test_build_status_bound_chat(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)),patch.object(kit,'log'):
+            with contextlib.closing(kit.delivery_db()) as d,d: d.execute("INSERT INTO settings VALUES ('target',?)",(NEW,))
+            kit.michi_build_failure(NEW,'generation',ValueError('SECRET'),{'failed':['test_sandbox_arguments'],'returncode':1})
+            status=kit.michi_status(NEW); self.assertIn('generation',status); self.assertIn('test_sandbox_arguments',status); self.assertNotIn('SECRET',status)
+            with self.assertRaises(kit.KitError): kit.michi_status(OLD)
+
 
 if __name__=='__main__': unittest.main(verbosity=2)
