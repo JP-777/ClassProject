@@ -128,7 +128,7 @@ function matchingUserCount(message, marker, exact=false) {
 function reconcile(m) {
   if (canonical()!==m.target || !focusedPage() || delivering || !Array.isArray(m.review)) return {ids:[],imageIds:[]};
   const jobs=m.review.slice(0,12).filter(j=>j && typeof j.id==='string' && /^[A-Za-z0-9_-]{1,180}$/.test(j.id) && typeof j.message==='string');
-  return {ids:jobs.filter(j=>!j.id.startsWith('eyes-') && matchingUserCount('KITLOCAL-ID: '+j.id+'\n\n'+j.message,'KITLOCAL-ID: '+j.id,true)===1).map(j=>j.id),imageIds:jobs.filter(j=>j.image===true && /^eyes-[a-f0-9]{32}$/.test(j.id) && imageReceipt('KITLOCAL-ID: '+j.id+'\n\n'+j.message,j.id+'.jpg')).map(j=>j.id)};
+  return {ids:jobs.filter(j=>j.image!==true && (!j.id.startsWith('eyes-') || /^eyes-stop-[a-f0-9]{32}$/.test(j.id)) && matchingUserCount('KITLOCAL-ID: '+j.id+'\n\n'+j.message,'KITLOCAL-ID: '+j.id,true)===1).map(j=>j.id),imageIds:jobs.filter(j=>j.image===true && /^eyes-[a-f0-9]{32}$/.test(j.id) && imageReceipt('KITLOCAL-ID: '+j.id+'\n\n'+j.message,j.id+'.jpg')).map(j=>j.id)};
 }
 let delivering = false;
 async function deliver(m) {
@@ -206,7 +206,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.18-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.19-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -433,7 +433,7 @@ async function autoScan(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.17'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.18'});
   if (m.op === 'autoScan') return autoScan(m);
   if (m.op === 'downloadClick') return Promise.resolve(downloadClick(m));
   if (m.op === 'autoAck') { if (semanticAuto?.target===m.target && semanticAuto.submission?.id===m.id) {semanticAuto.armed=false;semanticAuto.candidate=null;semanticAuto.submission=null;} if (autoState?.target===m.target && autoState.opId===m.id) { if (autoState.candidate?.startsWith('<<<COMMIT kit: ')) autoState.seen.add(autoState.candidate); autoState.armed=false; autoState.candidate=null; autoState.opId=null; } return Promise.resolve({ok:true}); }
@@ -531,6 +531,7 @@ function canAutoImage(m, p, message, name, prior) {
   return Number.isFinite(m.autoUntil) && Date.now()<m.autoUntil && canonical()===m.target && focusedEditor(p) && p===composer() && !busy() && norm(text(p)||'')===norm(message) && imageAttachmentSeen(p,name,prior) && draftPreviews(p).length===1 && !uploadInProgress(p) && sendButtons(p).length===1;
 }
 async function deliverImage(m) {
+  let clicked=false;
   if (delivering || !ready(m.target) || typeof m.image !== 'string' || m.image.length>819200 || !/^eyes-[a-f0-9]{32}$/.test(m.id) || typeof m.message!=='string' || m.message.length>1000) return {state:'blocked',note:'Captura o editor inválidos; no se insertó nada'};
   delivering=true;
   try {
@@ -576,7 +577,7 @@ async function deliverImage(m) {
       if (button!==lastButton || preview!==lastPreview) {stable=0;lastButton=button;lastPreview=preview;}
       if (++stable<8) continue;
       if (!canAutoImage(m,p,message,file.name,prior) || sendButtons(p)[0]!==button || draftPreviews(p)[0]!==preview) break;
-      button.click();
+      clicked=true; button.click();
       for (let j=0;j<160;j++) {
         await sleep(250);
         if (canonical()!==m.target) break;
@@ -585,6 +586,6 @@ async function deliverImage(m) {
       return {state:'uncertain',note:'Se pulsó Enviar una vez; no se confirmó imagen y texto. No repetir automáticamente.'};
     }
     return {state:'uncertain',note:'Adjunto preparado; no se verificó carga estable o autorización. Envío manual, no se pulsó Enviar.'};
-  } catch (e) { const kind=['TypeError','SecurityError','NotAllowedError','InvalidStateError','NotSupportedError'].includes(e?.name)?e.name:'Error'; return {state:'uncertain',note:'Adjunto: '+kind+'. Usa eyes-copy con el ID. No se pulsó Enviar.'}; }
+  } catch (e) { const kind=['TypeError','SecurityError','NotAllowedError','InvalidStateError','NotSupportedError'].includes(e?.name)?e.name:'Error'; return {state:'uncertain',note:clicked?'Adjunto después de Enviar: '+kind+'. No repetir automáticamente.':'Adjunto: '+kind+'. Usa eyes-copy con el ID. No se pulsó Enviar.'}; }
   finally {delivering=false;}
 }

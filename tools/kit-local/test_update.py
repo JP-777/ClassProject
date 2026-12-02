@@ -619,5 +619,61 @@ class Michi15Recovery(unittest.TestCase):
                 r=json.loads(d.execute("SELECT report FROM michi_diagnostics WHERE id GLOB 'michi-diagnostic-*' ORDER BY rowid DESC LIMIT 1").fetchone()[0])
             self.assertTrue(r['execution_started']); self.assertIsNone(r['write_started']); self.assertEqual(r['reason'],'unknown')
 
+    def test_stop_receipt_is_text_and_deliverable(self):
+        ident='eyes-stop-'+'1'*32
+        kit.queue_delivery(ident,NEW,'Kit Local: autorización autónoma revocada.')
+        with contextlib.closing(host.db_open()) as d,d,patch.object(host,'gui_busy',return_value=False):
+            r=host.handle(d,{'op':'claim','url':NEW,'id':ident,'imageDraft':True})
+            self.assertTrue(r['ok']); self.assertNotIn('image',r)
+            self.assertTrue(host.handle(d,{'op':'finish','id':ident,'state':'submitted','note':'ok'})['ok'])
+        with contextlib.closing(host.db_open()) as d:
+            self.assertEqual(d.execute('SELECT state FROM jobs WHERE id=?',(ident,)).fetchone(),('submitted',))
+    def test_missing_real_capture_cannot_be_claimed_as_text(self):
+        ident='eyes-'+'2'*32
+        kit.queue_delivery(ident,NEW,'Synthetic capture')
+        with contextlib.closing(host.db_open()) as d,d,patch.object(host,'gui_busy',return_value=False):
+            r=host.handle(d,{'op':'claim','url':NEW,'id':ident,'imageDraft':True}); self.assertFalse(r['ok'])
+            self.assertEqual(d.execute('SELECT state FROM jobs WHERE id=?',(ident,)).fetchone(),('pending',))
+    def test_image_failure_stage_is_bounded(self):
+        for note,stage in [('Sin evidencia tras selector PRIVATE','attachment_not_seen'),('Se pulsó Enviar una vez; PRIVATE','receipt_not_confirmed'),('Adjunto después de Enviar: Error','receipt_exception'),('PRIVATE raw content','unknown')]:
+            self.assertEqual(host.image_failure_stage(note),stage)
+    def test_image_failure_outside_doctor_is_sanitized(self):
+        ident='eyes-'+'3'*32
+        kit.queue_delivery(ident,NEW,'Synthetic capture')
+        with contextlib.closing(host.db_open()) as d,d:
+            d.execute("UPDATE jobs SET state='claimed' WHERE id=?",(ident,))
+            self.assertTrue(host.handle(d,{'op':'finish','id':ident,'state':'uncertain','note':'Sin evidencia tras selector PRIVATE'})['ok'])
+            msg=d.execute('SELECT message FROM jobs WHERE id=?',('diag-error-test-'+ident,)).fetchone()[0]
+            self.assertIn('Etapa: attachment_not_seen',msg); self.assertNotIn('PRIVATE',msg)
+    def test_plan_separator_only(self):
+        for sep in ('. ',' ',': ',' · '):
+            plan='## Trabajo por agente (en orden)\n\n### ia-ag1 · Antigravity\n1. **S15 · Diagnóstico controlado**'+sep+'Crea exactamente X. `contexto: nuevo`\n'
+            self.assertEqual(kit.plan_entries(plan),[['ia-ag1','S15 · Diagnóstico controlado','Crea exactamente X. `contexto: nuevo`']])
+        self.assertEqual(kit.plan_entries('## Trabajo por agente\n### ia-ag1\n1. **T** ...literal `contexto: nuevo`')[0][2],'...literal `contexto: nuevo`')
+    def test_resume_cancelled_review_fresh_scope_no_dispatch(self):
+        path='docs/comunicaciones/privado/sesiones/2026-12-02-simulacion.md'; text='approved'
+        (self.data/'approved-plan.json').write_text(json.dumps({'path':path,'digest':hashlib.sha256(text.encode()).hexdigest(),'base':COMMIT}))
+        kit.queue_delivery('review-K-E014',NEW,'Retained')
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("UPDATE jobs SET state='submitted' WHERE id='review-K-E014'")
+            d.execute("INSERT INTO dispatch_review VALUES (?,?,?,?,?,?,'cancelled',?,?,?)",('K-E014','ia-ag1','nuevo',COMMIT,'old',NEW,'eyes-'+'4'*32,1.0,'old'))
+        with patch.object(kit,'blob',return_value=text),patch.object(kit,'board',return_value=(False,[])),patch.object(kit,'next_task',return_value=('K-E014','nuevo')),patch.object(kit,'approved_dispatch',return_value=True),patch.object(kit,'refresh_agents',return_value=('repo',COMMIT)),patch.object(kit,'open_tabs',return_value={'ia-ag1'}),patch.object(kit,'dispatch_pending') as send:
+            self.assertEqual(kit.michi18_resume_reviews('repo',COMMIT,{'ia-ag1':'nuevo'},path,NEW),['K-E014']); send.assert_not_called()
+        with contextlib.closing(kit.delivery_db()) as d:
+            row=d.execute("SELECT scope,state,capture,captured,identity FROM dispatch_review WHERE task='K-E014'").fetchone()
+            self.assertNotEqual(row[0],'old'); self.assertEqual(row[1:],('pending',None,None,None))
+        kit.doctor_session_end()
+    def test_plan_approval_exact_digest_and_path(self):
+        path='docs/comunicaciones/privado/sesiones/2026-12-02-simulacion.md'; text='approved'
+        self.assertFalse(kit.michi18_plan_approved(path,text))
+        (self.data/'approved-plan.json').write_text(json.dumps({'path':path,'digest':hashlib.sha256(text.encode()).hexdigest(),'base':COMMIT}))
+        self.assertTrue(kit.michi18_plan_approved(path,text)); self.assertFalse(kit.michi18_plan_approved(path,text+'!')); self.assertFalse(kit.michi18_plan_approved(path+'x',text))
+
+    def test_resume_previous_dispatch_marker(self):
+        with contextlib.closing(kit.history()) as d,d:
+            d.execute("INSERT INTO dispatched VALUES ('ia-ag1','K-E014')")
+        self.assertTrue(kit.michi18_prior_dispatch('ia-ag1','K-E014'))
+        self.assertFalse(kit.michi18_prior_dispatch('ia-ag1','K-E015'))
+
 
 if __name__=='__main__': unittest.main(verbosity=2)
