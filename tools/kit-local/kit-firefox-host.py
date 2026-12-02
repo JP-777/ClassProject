@@ -7,12 +7,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 DATA = Path.home() / '.local/share/kit-local'
 EXT = 'kit-local@classproject.local'
-REMOTE_COMMANDS = frozenset(['<<<KIT-TEST>>>', '<<<KIT-AUTOCOPY-TEST>>>', '<<<KIT-AUTOCOPY-TEST-2>>>', '<<<KIT-AUTOCOPY-TEST-3>>>', '<<<KIT-SESSION>>>', '<<<KIT-SESSION-SIMULATION>>>', '<<<KIT-SESSION-SIMULATION-2>>>', '<<<KIT-SEND-TEST>>>', '<<<KIT-ROUNDTRIP-TEST>>>', '<<<KIT-DELIVERY-STATUS>>>', '<<<KIT-COPY-RESULT>>>', '<<<KIT-RESUME-PENDING>>>', '<<<KIT-HISTORY>>>', '<<<KIT-SOUND-TEST>>>', '<<<KIT-SOUND-SETTINGS>>>', '<<<KIT-EYES-CAPTURE>>>', '<<<KIT-EYES-CAPTURE-TEST>>>', '<<<KIT-DIAGNOSTIC-CAPTURE>>>', '<<<KIT-CHECK-AGENT>>>', '<<<KIT-EYES-AUTONOMOUS>>>', '<<<KIT-EYES-AUTONOMOUS-TEST>>>', '<<<KIT-EYES-AUTONOMOUS-STOP>>>', '<<<KIT-SESSION-END>>>', '<<<KIT-OP-STATUS>>>', '<<<KIT-DIAG-MERGE>>>', '<<<KIT-DIAG-FLOW>>>', '<<<KIT-DIAG-DOWNLOAD>>>', '<<<KIT-DIAG-UPDATE>>>', '<<<KIT-DIAG-TEST>>>'])
+REMOTE_COMMANDS = frozenset(['<<<KIT-TEST>>>', '<<<KIT-AUTOCOPY-TEST>>>', '<<<KIT-AUTOCOPY-TEST-2>>>', '<<<KIT-AUTOCOPY-TEST-3>>>', '<<<KIT-SESSION>>>', '<<<KIT-SESSION-SIMULATION>>>', '<<<KIT-SESSION-SIMULATION-2>>>', '<<<KIT-SEND-TEST>>>', '<<<KIT-ROUNDTRIP-TEST>>>', '<<<KIT-DELIVERY-STATUS>>>', '<<<KIT-COPY-RESULT>>>', '<<<KIT-RESUME-PENDING>>>', '<<<KIT-HISTORY>>>', '<<<KIT-SOUND-TEST>>>', '<<<KIT-SOUND-SETTINGS>>>', '<<<KIT-EYES-CAPTURE>>>', '<<<KIT-EYES-CAPTURE-TEST>>>', '<<<KIT-DIAGNOSTIC-CAPTURE>>>', '<<<KIT-CHECK-AGENT>>>', '<<<KIT-EYES-AUTONOMOUS>>>', '<<<KIT-EYES-AUTONOMOUS-TEST>>>', '<<<KIT-EYES-AUTONOMOUS-STOP>>>', '<<<KIT-SESSION-END>>>', '<<<KIT-OP-STATUS>>>', '<<<KIT-DIAG-MERGE>>>', '<<<KIT-DIAG-FLOW>>>', '<<<KIT-DIAG-DOWNLOAD>>>', '<<<KIT-DIAG-UPDATE>>>', '<<<KIT-DIAG-TEST>>>', '<<<KIT-DOWNLOAD-CYCLE-START>>>', '<<<KIT-DOWNLOAD-CYCLE-STOP>>>', '<<<KIT-DIAG-RELOAD>>>'])
 DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9]{32}>>>')
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.15-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.16-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -46,6 +46,46 @@ def download_poll(db,target):
         db.execute("INSERT OR IGNORE INTO jobs (id,target,message,state) VALUES (?,?,?,'pending')",('download-'+id_,target,message))
 
 
+def cycle_claim(db,target,name):
+    row=db.execute("SELECT value FROM settings WHERE key='download_cycle'").fetchone()
+    try:
+        cycle=json.loads(row[0]); valid=cycle['target']==target and bool(boot_id()) and cycle.get('boot')==boot_id() and time.time()<cycle['expires'] and type(cycle['remaining']) is int and 0<cycle['remaining']<=3 and name=='kit-local-pre2.36.'+str(cycle['version'])+'-generar.py'
+        return cycle if valid else None
+    except (TypeError,ValueError,KeyError,IndexError): return None
+
+
+def reload_handshake(db,target,m):
+    # Marker is written only by the verified installer. No arbitrary reload requests.
+    if not target or canonical(m.get('url'))!=target: return {'ok':False}
+    try:
+        row=db.execute("SELECT value FROM settings WHERE key='reload_pending'").fetchone(); p=json.loads(row[0])
+        if p['target']!=target or not re.fullmatch(r'0\.3\.36\.[1-9][0-9]{0,3}',p['version']) or not re.fullmatch(r'[a-f0-9]{64}',p['digest']): return {'ok':False}
+    except (TypeError,ValueError,KeyError,IndexError): return {'ok':False}
+    version=m.get('version')
+    if not isinstance(version,str) or not re.fullmatch(r'0\.3\.36\.[1-9][0-9]{0,3}',version): return {'ok':False}
+    if p['state']=='confirmed': return {'ok':True,'action':'none'}
+    if time.time()>p['expires']:
+        if p['state'] in ('pending','claimed'):
+            p['state']='expired'; db.execute("UPDATE settings SET value=? WHERE key='reload_pending'",(json.dumps(p),))
+            db.execute("INSERT OR IGNORE INTO jobs (id,target,message,state) VALUES (?,?,?,'pending')",('reload-error-'+p['digest'],target,'Michi Reload: recarga no confirmada antes del plazo; no se repetirá automáticamente. Versión esperada: '+p['version']+'.'))
+        return {'ok':False}
+    if gui_busy() or paused(db,target) or db.execute("SELECT 1 FROM outgoing WHERE state IN ('pending','processing')").fetchone(): return {'ok':False}
+    if db.execute("SELECT 1 FROM jobs WHERE id=? AND target=? AND state='submitted'",('update-installed-'+p['digest'],target)).fetchone() is None: return {'ok':False}
+    if version==p['version']:
+        if m['op']=='reloadConfirm' and m.get('contentVersion')==version:
+            p['state']='confirmed'; db.execute("UPDATE settings SET value=? WHERE key='reload_pending'",(json.dumps(p),))
+            db.execute("INSERT OR IGNORE INTO jobs (id,target,message,state) VALUES (?,?,?,'pending')",('reload-confirmed-'+p['digest'],target,'Michi Reload: extensión '+version+' y script del chat confirmados. Permisos de descarga revocados; falta prueba de ida y vuelta.'))
+            return {'ok':True,'action':'confirmed'}
+        return {'ok':True,'action':'confirm','version':p['version']}
+    if p['state']!='pending' or int(version.rsplit('.',1)[1])+1!=int(p['version'].rsplit('.',1)[1]): return {'ok':False}
+    if m['op']=='reloadClaim':
+        p['state']='claimed'; db.execute("UPDATE settings SET value=? WHERE key='reload_pending'",(json.dumps(p),))
+        return {'ok':True,'action':'reload','version':p['version']}
+    return {'ok':True,'action':'claim','version':p['version']}
+
+
+MICHI_RECOVER_RE = re.compile('<<<KIT-RECOVER-DOWNLOAD (op-[a-f0-9-]{36}) ([a-f0-9]{64})>>>')
+
 def download_claim(db,target,m):
     if not target or canonical(m.get('url'))!=target or gui_busy() or paused(db,target): return {'ok':False}
     raw=m.get('payload'); match=DOWNLOAD_RE.fullmatch(raw) if isinstance(raw,str) else None
@@ -54,11 +94,15 @@ def download_claim(db,target,m):
     row=db.execute("SELECT value FROM settings WHERE key='download_arm'").fetchone()
     try: arm=json.loads(row[0]); valid=arm['target']==target and time.time()<arm['expires']
     except (TypeError,ValueError,KeyError,IndexError): valid=False
-    if not valid: return {'ok':False,'error':'Descarga no autorizada localmente'}
     name,sha=match.groups()
+    cycle=None if valid else cycle_claim(db,target,name)
+    if not valid and not cycle: return {'ok':False,'error':'Descarga no autorizada localmente'}
     if db.execute('SELECT 1 FROM download_attempt WHERE id=?',(id_,)).fetchone(): return {'ok':False}
     if os.path.lexists(Path.home()/'Downloads'/name): return {'ok':False,'error':'Archivo ya existente; no se sobrescribe'}
-    db.execute("DELETE FROM settings WHERE key='download_arm'")
+    if valid: db.execute("DELETE FROM settings WHERE key='download_arm'")
+    else:
+        cycle['remaining']-=1
+        db.execute("UPDATE settings SET value=? WHERE key='download_cycle'",(json.dumps(cycle),))
     db.execute("INSERT INTO download_attempt VALUES (?,?,?,?,?,'pending')",(id_,target,name,sha,time.time()+90))
     return {'ok':True}
 
@@ -152,27 +196,29 @@ def capture_review(db,target):
 
 def handle(db, m):
     op = m.get('op')
-    if op in ('claim','finish','confirmSeen','bind','unbind','focusRequest','submitBlock','captureReady','downloadClaim') and not db.in_transaction:
+    if op in ('claim','finish','confirmSeen','bind','unbind','focusRequest','submitBlock','captureReady','downloadClaim','reloadPoll','reloadClaim','reloadConfirm') and not db.in_transaction:
         db.execute('BEGIN IMMEDIATE')
     target = db.execute("SELECT value FROM settings WHERE key='target'").fetchone()
     target = target[0] if target else None
     if op == 'bind':
         db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Vinculación cambiada' WHERE state='pending'")
         url = canonical(m.get('url'))
-        db.execute("DELETE FROM settings WHERE key IN ('focus_request','download_arm')")
+        db.execute("DELETE FROM settings WHERE key IN ('focus_request','download_arm','download_cycle','reload_pending')")
         db.execute("INSERT OR REPLACE INTO settings VALUES ('target',?)", (url,))
         return {'ok': True, 'target': url}
     if op == 'unbind':
         db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Chat desvinculado' WHERE state='pending'")
-        db.execute("DELETE FROM settings WHERE key IN ('target','focus_request','download_arm')")
+        db.execute("DELETE FROM settings WHERE key IN ('target','focus_request','download_arm','download_cycle','reload_pending')")
         return {'ok': True}
+    if op in ('reloadPoll','reloadClaim','reloadConfirm'):
+        return reload_handshake(db,target,m)
     if op == 'downloadClaim':
         return download_claim(db,target,m)
     if op == 'submitBlock':
         if not target or canonical(m.get('url'))!=target: raise ValueError('Chat distinto')
         id_,raw=m.get('id'),m.get('payload')
         if not isinstance(id_,str) or not re.fullmatch(r'op-[a-f0-9-]{36}',id_) or not isinstance(raw,str) or not 0<len(raw.encode())<=2*1024*1024 or '\x00' in raw: raise ValueError('Solicitud inválida')
-        if not (raw in REMOTE_COMMANDS or raw == "<<<KIT-DOWNLOAD-ARM>>>" or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or MICHI_MERGE_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
+        if not (raw in REMOTE_COMMANDS or raw == "<<<KIT-DOWNLOAD-ARM>>>" or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or MICHI_MERGE_RE.fullmatch(raw) or MICHI_RECOVER_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
         old=db.execute('SELECT target,payload,state FROM outgoing WHERE id=?',(id_,)).fetchone()
         if old:
             if old[0]!=target or (old[1] and old[1]!=raw): raise ValueError('ID reutilizado')

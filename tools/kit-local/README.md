@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.14
+# Kit Local 0.3.0-pre2.36.15
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.14.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.15.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.14 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.15 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -72,3 +72,7 @@ Consultas nativas de solo lectura y alcance fijo: `KIT-DIAG-MERGE` (PR local/rem
 ## Validación integral (.14)
 
 Versión de prueba del ciclo Download → Build → PR → Merge → Update. Conserva la lógica de ejecución y las protecciones de .13. Añade regresiones simuladas de fusión confirmada, autorización vinculada al commit y rechazo de reintento tras respuesta ambigua de GitHub. Las pruebas simuladas no certifican la fusión ni instalación reales.
+
+## Michi Recovery y Reload (.15)
+
+Ciclo de descargas desde chat vinculado: KIT-DOWNLOAD-CYCLE-START y KIT-DOWNLOAD-CYCLE-STOP. Máximo tres intentos del siguiente generador, 30 minutos sin renovar ciclo activo, revocación al instalar o cancelar, desvincular o finalizar sesión. La recuperación KIT-RECOVER-DOWNLOAD recibe ID de intento y SHA256 real: solo archivos registrados y fallidos o Build detenido antes de publicar; conserva evidencia sin sobrescribir. KIT-DIAG-DOWNLOAD amplía hashes y estado del ciclo. Michi Reload pide una recarga única tras instalación verificada y recibo entregado, y confirma versión del manifiesto y script de chat mediante KIT-DIAG-RELOAD. No habilita depuración remota ni refresca el chat. La primera instalación desde .14 requiere recarga manual; la prueba real de autorrecarga es .15 → .16. Si no se confirma, no se repite automáticamente.
