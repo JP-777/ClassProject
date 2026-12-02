@@ -7,12 +7,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 DATA = Path.home() / '.local/share/kit-local'
 EXT = 'kit-local@classproject.local'
-REMOTE_COMMANDS = frozenset(['<<<KIT-TEST>>>', '<<<KIT-AUTOCOPY-TEST>>>', '<<<KIT-AUTOCOPY-TEST-2>>>', '<<<KIT-AUTOCOPY-TEST-3>>>', '<<<KIT-SESSION>>>', '<<<KIT-SESSION-SIMULATION>>>', '<<<KIT-SESSION-SIMULATION-2>>>', '<<<KIT-SEND-TEST>>>', '<<<KIT-ROUNDTRIP-TEST>>>', '<<<KIT-DELIVERY-STATUS>>>', '<<<KIT-COPY-RESULT>>>', '<<<KIT-RESUME-PENDING>>>', '<<<KIT-HISTORY>>>', '<<<KIT-SOUND-TEST>>>', '<<<KIT-SOUND-SETTINGS>>>', '<<<KIT-EYES-CAPTURE>>>', '<<<KIT-EYES-CAPTURE-TEST>>>', '<<<KIT-DIAGNOSTIC-CAPTURE>>>', '<<<KIT-CHECK-AGENT>>>', '<<<KIT-EYES-AUTONOMOUS>>>', '<<<KIT-EYES-AUTONOMOUS-TEST>>>', '<<<KIT-EYES-AUTONOMOUS-STOP>>>', '<<<KIT-SESSION-END>>>', '<<<KIT-OP-STATUS>>>'])
+REMOTE_COMMANDS = frozenset(['<<<KIT-TEST>>>', '<<<KIT-AUTOCOPY-TEST>>>', '<<<KIT-AUTOCOPY-TEST-2>>>', '<<<KIT-AUTOCOPY-TEST-3>>>', '<<<KIT-SESSION>>>', '<<<KIT-SESSION-SIMULATION>>>', '<<<KIT-SESSION-SIMULATION-2>>>', '<<<KIT-SEND-TEST>>>', '<<<KIT-ROUNDTRIP-TEST>>>', '<<<KIT-DELIVERY-STATUS>>>', '<<<KIT-COPY-RESULT>>>', '<<<KIT-RESUME-PENDING>>>', '<<<KIT-HISTORY>>>', '<<<KIT-SOUND-TEST>>>', '<<<KIT-SOUND-SETTINGS>>>', '<<<KIT-EYES-CAPTURE>>>', '<<<KIT-EYES-CAPTURE-TEST>>>', '<<<KIT-DIAGNOSTIC-CAPTURE>>>', '<<<KIT-CHECK-AGENT>>>', '<<<KIT-EYES-AUTONOMOUS>>>', '<<<KIT-EYES-AUTONOMOUS-TEST>>>', '<<<KIT-EYES-AUTONOMOUS-STOP>>>', '<<<KIT-SESSION-END>>>', '<<<KIT-OP-STATUS>>>', '<<<KIT-DIAG-MERGE>>>', '<<<KIT-DIAG-FLOW>>>', '<<<KIT-DIAG-DOWNLOAD>>>', '<<<KIT-DIAG-UPDATE>>>', '<<<KIT-DIAG-TEST>>>'])
 DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9]{32}>>>')
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.13-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.14-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -39,8 +39,8 @@ def download_poll(db,target):
         try: actual=download_file(name)
         except (OSError,ValueError): actual='invalid'
         if actual==sha: state='verified'; message='Michi Download: archivo descargado e integridad SHA256 verificada: '+name+'. No se ejecutó.'
-        elif actual is not None and time.time()>deadline: state='failed'; message='Michi Download: archivo no coincide o no es regular. No ejecutar: '+name+'.'
-        elif time.time()>deadline: state='failed'; message='Michi Download: descarga no confirmada. Revisa Firefox y Descargas; no se repetirá automáticamente.'
+        elif actual is not None and time.time()>deadline: state='failed'; message='Michi Download: archivo no coincide o no es regular. No ejecutar: '+name+'. Michi Diagnostics: etapa=integrity; motivo='+('invalid_file' if actual=='invalid' else 'hash_mismatch')+'.'
+        elif time.time()>deadline: state='failed'; message='Michi Download: descarga no confirmada. Michi Diagnostics: etapa=download; motivo=file_missing_at_deadline. No se repetirá automáticamente.'
         else: continue
         db.execute('UPDATE download_attempt SET state=? WHERE id=?',(state,id_))
         db.execute("INSERT OR IGNORE INTO jobs (id,target,message,state) VALUES (?,?,?,'pending')",('download-'+id_,target,message))

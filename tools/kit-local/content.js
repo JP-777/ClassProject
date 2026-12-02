@@ -192,7 +192,7 @@ async function deliver(m) {
 }
 
 // Autocopy is deliberately restricted to a new, complete assistant turn.
-const autoTests = new Set(["<<<KIT-TEST>>>", "<<<KIT-AUTOCOPY-TEST>>>", "<<<KIT-AUTOCOPY-TEST-2>>>", "<<<KIT-AUTOCOPY-TEST-3>>>", "<<<KIT-SESSION>>>", "<<<KIT-SESSION-SIMULATION>>>", "<<<KIT-SESSION-SIMULATION-2>>>", "<<<KIT-SEND-TEST>>>", "<<<KIT-ROUNDTRIP-TEST>>>", "<<<KIT-DELIVERY-STATUS>>>", "<<<KIT-COPY-RESULT>>>", "<<<KIT-RESUME-PENDING>>>", "<<<KIT-HISTORY>>>", "<<<KIT-SOUND-TEST>>>", "<<<KIT-SOUND-SETTINGS>>>", "<<<KIT-EYES-CAPTURE>>>", "<<<KIT-EYES-CAPTURE-TEST>>>", "<<<KIT-DIAGNOSTIC-CAPTURE>>>", "<<<KIT-CHECK-AGENT>>>", "<<<KIT-EYES-AUTONOMOUS>>>", "<<<KIT-EYES-AUTONOMOUS-TEST>>>", "<<<KIT-EYES-AUTONOMOUS-STOP>>>", "<<<KIT-SESSION-END>>>", "<<<KIT-OP-STATUS>>>"]);
+const autoTests = new Set(["<<<KIT-TEST>>>", "<<<KIT-AUTOCOPY-TEST>>>", "<<<KIT-AUTOCOPY-TEST-2>>>", "<<<KIT-AUTOCOPY-TEST-3>>>", "<<<KIT-SESSION>>>", "<<<KIT-SESSION-SIMULATION>>>", "<<<KIT-SESSION-SIMULATION-2>>>", "<<<KIT-SEND-TEST>>>", "<<<KIT-ROUNDTRIP-TEST>>>", "<<<KIT-DELIVERY-STATUS>>>", "<<<KIT-COPY-RESULT>>>", "<<<KIT-RESUME-PENDING>>>", "<<<KIT-HISTORY>>>", "<<<KIT-SOUND-TEST>>>", "<<<KIT-SOUND-SETTINGS>>>", "<<<KIT-EYES-CAPTURE>>>", "<<<KIT-EYES-CAPTURE-TEST>>>", "<<<KIT-DIAGNOSTIC-CAPTURE>>>", "<<<KIT-CHECK-AGENT>>>", "<<<KIT-EYES-AUTONOMOUS>>>", "<<<KIT-EYES-AUTONOMOUS-TEST>>>", "<<<KIT-EYES-AUTONOMOUS-STOP>>>", "<<<KIT-SESSION-END>>>", "<<<KIT-OP-STATUS>>>", "<<<KIT-DIAG-MERGE>>>", "<<<KIT-DIAG-FLOW>>>", "<<<KIT-DIAG-DOWNLOAD>>>", "<<<KIT-DIAG-UPDATE>>>", "<<<KIT-DIAG-TEST>>>"]);
 const dispatchReadyRE = /<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9]{32}>>>/;
 const userActions = '[data-message-author-role="user"],button[aria-label="Edit message"],button[aria-label="Editar mensaje"]';
 const assistantActions = 'button[aria-label="Read aloud"],button[aria-label="Leer en voz alta"]';
@@ -206,7 +206,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.13-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.14-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
