@@ -229,7 +229,7 @@ class GuiUpdateAndDownload(unittest.TestCase):
     def test_download_grammar(self):
         valid='<<<KIT-DOWNLOAD michi-download-test-1234abcd.txt '+'a'*64+'>>>'
         self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch(valid))
-        for bad in [valid.replace('michi-download-test-','../michi-download-test-'),valid.replace('.txt','.sh'),valid+'\nls',valid.replace('michi-download-test-1234abcd.txt','kit-local-pre2.36.15-generar.py')]: self.assertIsNone(host.DOWNLOAD_RE.fullmatch(bad))
+        for bad in [valid.replace('michi-download-test-','../michi-download-test-'),valid.replace('.txt','.sh'),valid+'\nls',valid.replace('michi-download-test-1234abcd.txt','kit-local-pre2.36.16-generar.py')]: self.assertIsNone(host.DOWNLOAD_RE.fullmatch(bad))
         self.assertFalse(kit.allowed_request(valid))
     def test_download_claim_one_shot_and_verified_receipt(self):
         with tempfile.TemporaryDirectory() as td,patch.object(host,'DATA',pathlib.Path(td)),patch.object(host,'gui_busy',return_value=False),patch.object(host.os.path,'lexists',return_value=False):
@@ -477,6 +477,52 @@ class Michi13Diagnostics(unittest.TestCase):
         with patch.object(kit,'_update_install_impl',side_effect=fail):
             with self.assertRaises(kit.OperationError): kit.update_install(self.digest,graphical=True)
         r=self.report(); self.assertEqual(r['stage'],'test_run'); self.assertFalse(r['write_started']); self.assertEqual(r['tests']['failed'],['test_sandbox_arguments'])
+
+
+    def exercise_merge_write(self, ambiguous=False):
+        writes=[]
+        def gh(*args):
+            if args[:3]==('api','--method','PUT'):
+                self.assertEqual(args[3],'repos/'+kit.MICHI_REPO+'/pulls/23/merge')
+                self.assertEqual(args[4:],('-f','sha='+self.head,'-f','merge_method=merge'))
+                self.assertEqual(self.rows('SELECT state FROM michi_pr'),[('merging',)])
+                writes.append(args)
+                if ambiguous: raise kit.MichiGhError(1,b'HTTP 503 private-token')
+                return json.dumps({'merged':True,'sha':self.merge})
+            endpoint=args[-1]
+            if endpoint.endswith('/git/ref/heads/main'): return json.dumps({'object':{'sha':self.base}})
+            if endpoint.endswith('/files?per_page=100'): return json.dumps([{'filename':'tools/kit-local/kit-local.py','status':'modified'}])
+            raise AssertionError('unexpected query')
+        def git(repo,*args,**kwargs):
+            if args[0]=='ls-remote': return types.SimpleNamespace(stdout=self.head+'\trefs/heads/'+self.branch+'\n',returncode=0)
+            if args[0]=='fetch':
+                self.assertIn('--no-write-fetch-head',args); self.assertEqual(args[-1],self.head)
+                return types.SimpleNamespace(stdout='',returncode=0)
+            if args[0]=='merge-base': return types.SimpleNamespace(returncode=0)
+            if args[0]=='show': return types.SimpleNamespace(stdout=self.base+' '+self.head+'\n',returncode=0)
+            raise AssertionError('unexpected git')
+        def refresh(): return self.data,self.merge if writes else self.base
+        def view(number): return self.pr(bool(writes))
+        with patch.object(kit,'michi_gh',side_effect=gh),patch.object(kit,'michi_pr_view',side_effect=view),patch.object(kit,'flow_gui_free',return_value=True),patch.object(kit,'refresh_agents',side_effect=refresh),patch.object(kit,'git',side_effect=git),patch.object(kit,'blob',return_value=self.source),patch.object(kit,'update_inspect'),patch.object(kit,'timed_dialog',return_value=True) as dialog,patch.object(kit,'update_stage') as update:
+            kit.michi_merge(self.raw,NEW)
+            dialog.assert_called_once(); self.assertEqual(dialog.call_args.kwargs['seconds'],15)
+            self.assertEqual(len(writes),1)
+            if ambiguous:
+                r=self.report(); self.assertEqual(r['stage'],'merge_api'); self.assertTrue(r['write_started']); self.assertEqual(r['http_status'],503)
+                self.assertEqual(self.rows('SELECT state FROM michi_pr'),[('merging',)])
+                kit.michi_merge(self.raw,NEW)
+                self.assertEqual(len(writes),1); update.assert_not_called()
+                self.assertFalse(kit.michi_reviewed_update({'target':NEW,'commit':self.merge},self.digest))
+            else:
+                self.assertEqual(self.rows('SELECT state,merged FROM michi_pr'),[('merged',self.merge)])
+                self.assertTrue(kit.michi_reviewed_update({'target':NEW,'commit':self.merge},self.digest))
+                version='0.3.0-pre2.36.'+self.branch.rsplit('.',1)[1]
+                update.assert_called_once_with(f'<<<KIT-UPDATE {version} {self.merge} {self.digest}>>>',NEW)
+                self.assertEqual(self.rows('SELECT id FROM jobs'),[('michi-merge-'+self.head,)])
+    def test_merge_full_success_simulated(self):
+        self.exercise_merge_write()
+    def test_merge_ambiguous_write_no_retry(self):
+        self.exercise_merge_write(ambiguous=True)
 
 
 if __name__=='__main__': unittest.main(verbosity=2)

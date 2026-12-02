@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.13
+# Kit Local 0.3.0-pre2.36.14
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.13.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.14.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.13 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.14 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -68,3 +68,7 @@ Corrige la prueba que confundía el HOME aislado con el real. Los fallos Build i
 ## Michi Diagnostics y Merge (.13)
 
 Consultas nativas de solo lectura y alcance fijo: `KIT-DIAG-MERGE` (PR local/remota y padres), `KIT-DIAG-FLOW` (asistentes), `KIT-DIAG-DOWNLOAD` (descargas y permiso), `KIT-DIAG-UPDATE` (paquetes), `KIT-DIAG-TEST` (fallo controlado sin escritura). Se conservan KIT-OP-STATUS y el diagnóstico Build. Nunca se aceptan comandos de shell, rutas libres ni registros brutos. Fallos Merge/Update/apertura incluyen etapa, motivo reconocido, categoría, códigos y, cuando hay salida de pruebas, identificadores permitidos. La consulta de PR no modifica el registro de revisión ni autoriza instalación. Merge usa repositorio HTTPS fijo y SHA exacto sin depender de FETCH_HEAD; espera de forma acotada si una entrega está en tránsito, comprueba nuevamente y mantiene el rechazo de operaciones incompatibles y de reintentos ambiguos. El diagnóstico no sustituye revisión ni confirmación de instalación.
+
+## Validación integral (.14)
+
+Versión de prueba del ciclo Download → Build → PR → Merge → Update. Conserva la lógica de ejecución y las protecciones de .13. Añade regresiones simuladas de fusión confirmada, autorización vinculada al commit y rechazo de reintento tras respuesta ambigua de GitHub. Las pruebas simuladas no certifican la fusión ni instalación reales.
