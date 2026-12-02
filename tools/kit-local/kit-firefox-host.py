@@ -12,7 +12,10 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.10-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.11-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+
+
+QUEUE_RESOLVE_RE = re.compile(r'<<<KIT-DELIVERY-RESOLVE (queue-report-[a-f0-9]{32}) ([A-Za-z0-9_-]{1,180}) (submitted|cancelled|retry)>>>')
 
 
 def download_file(name):
@@ -120,6 +123,11 @@ def revoke_stale_eyes(db):
     if not valid: db.execute("DELETE FROM settings WHERE key IN ('eyes_auto_lease','eyes_auto_meta')")
     db.execute("UPDATE jobs SET state='blocked',note='Autorización autónoma revocada; no reenviar sin revisión' WHERE state='pending' AND id IN (SELECT id FROM eyes_auto_jobs WHERE lease NOT IN (SELECT value FROM settings WHERE key='eyes_auto_lease'))")
 
+def queue_lane(db,target):
+    if db.execute("SELECT 1 FROM jobs WHERE state='claimed'").fetchone(): return None
+    return db.execute("SELECT id FROM jobs WHERE target=? AND state='pending' AND (id GLOB 'queue-report-*' OR id GLOB 'queue-resolution-*') AND NOT EXISTS (SELECT 1 FROM images WHERE images.id=jobs.id) ORDER BY rowid LIMIT 1",(target,)).fetchone()
+
+
 def next_job(db, target):
     revoke_stale_eyes(db)
     # Project results and multipart readings retain their relative order.
@@ -163,7 +171,7 @@ def handle(db, m):
         if not target or canonical(m.get('url'))!=target: raise ValueError('Chat distinto')
         id_,raw=m.get('id'),m.get('payload')
         if not isinstance(id_,str) or not re.fullmatch(r'op-[a-f0-9-]{36}',id_) or not isinstance(raw,str) or not 0<len(raw.encode())<=2*1024*1024 or '\x00' in raw: raise ValueError('Solicitud inválida')
-        if not (raw in REMOTE_COMMANDS or UPDATE_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
+        if not (raw in REMOTE_COMMANDS or raw == "<<<KIT-DOWNLOAD-ARM>>>" or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
         old=db.execute('SELECT target,payload,state FROM outgoing WHERE id=?',(id_,)).fetchone()
         if old:
             if old[0]!=target or (old[1] and old[1]!=raw): raise ValueError('ID reutilizado')
@@ -196,10 +204,11 @@ def handle(db, m):
         if not target: return {'ok': True, 'target': None}
         download_poll(db,target)
         stopped = paused(db, target)
-        row = None if stopped else next_job(db,target)
+        lane = queue_lane(db,target) if stopped else None
+        row = lane if stopped else next_job(db,target)
         review = [{'id':r[0],'message':r[1],'image':r[0].startswith('eyes-')} for r in db.execute("SELECT id,message FROM jobs WHERE target=? AND state='uncertain' ORDER BY CASE WHEN id GLOB 'eyes-*' THEN 1 ELSE 0 END,rowid DESC LIMIT 12",(target,))]
         held = db.execute("SELECT count(*) FROM jobs WHERE target=? AND state IN ('uncertain','blocked')",(target,)).fetchone()[0]
-        return {'ok': True, 'target': target, 'paused':stopped, 'review':review, 'held':held, 'captureReview':capture_review(db,target), 'pendingDeliveries':db.execute("SELECT count(*) FROM jobs WHERE target=? AND state='pending'",(target,)).fetchone()[0], 'outgoing':db.execute("SELECT count(*) FROM outgoing WHERE target=? AND state IN ('pending','processing')",(target,)).fetchone()[0], 'id': row[0] if row else None, 'guiBusy': gui_busy(), 'autoMode':doctor_active(db) or bool(db.execute("SELECT value FROM settings WHERE key='eyes_auto_lease'").fetchone()), 'autoFocus': db.execute("SELECT value FROM settings WHERE key='auto_focus'").fetchone() != ('0',)}
+        return {'ok': True, 'target': target, 'paused':stopped, 'queueLane':bool(lane), 'queueReviewAllowed':not bool(db.execute("SELECT 1 FROM jobs WHERE state='claimed'").fetchone()), 'review':review, 'held':held, 'captureReview':capture_review(db,target), 'pendingDeliveries':db.execute("SELECT count(*) FROM jobs WHERE target=? AND state='pending'",(target,)).fetchone()[0], 'outgoing':db.execute("SELECT count(*) FROM outgoing WHERE target=? AND state IN ('pending','processing')",(target,)).fetchone()[0], 'id': row[0] if row else None, 'guiBusy': gui_busy(), 'autoMode':doctor_active(db) or bool(db.execute("SELECT value FROM settings WHERE key='eyes_auto_lease'").fetchone()), 'autoFocus': db.execute("SELECT value FROM settings WHERE key='auto_focus'").fetchone() != ('0',)}
     if op == 'confirmSeen':
         if canonical(m.get('url')) != target: raise ValueError('Chat distinto del vinculado')
         ids=m.get('ids')
@@ -219,9 +228,10 @@ def handle(db, m):
         url = canonical(m.get('url'))
         if url != target: raise ValueError('Chat distinto del vinculado')
         id_ = m.get('id')
-        if paused(db,url): raise ValueError('Cola en pausa')
+        stopped=paused(db,url)
         if gui_busy(): return {'ok':False,'error':'Hay un diálogo de Kit Local abierto'}
-        first=next_job(db,url)
+        first=queue_lane(db,url) if stopped else next_job(db,url)
+        if stopped and (not first or first[0]!=id_): raise ValueError('Cola en pausa')
         if not first or first[0]!=id_: raise ValueError('Orden de entrega inválido')
         image = db.execute('SELECT jpeg FROM images WHERE id=?',(id_,)).fetchone()
         if image and (m.get('imageDraft') is not True or len(image[0]) > 600*1024):

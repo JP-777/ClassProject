@@ -229,7 +229,7 @@ class GuiUpdateAndDownload(unittest.TestCase):
     def test_download_grammar(self):
         valid='<<<KIT-DOWNLOAD michi-download-test-1234abcd.txt '+'a'*64+'>>>'
         self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch(valid))
-        for bad in [valid.replace('michi-download-test-','../michi-download-test-'),valid.replace('.txt','.sh'),valid+'\nls',valid.replace('michi-download-test-1234abcd.txt','kit-local-pre2.36.11-generar.py')]: self.assertIsNone(host.DOWNLOAD_RE.fullmatch(bad))
+        for bad in [valid.replace('michi-download-test-','../michi-download-test-'),valid.replace('.txt','.sh'),valid+'\nls',valid.replace('michi-download-test-1234abcd.txt','kit-local-pre2.36.12-generar.py')]: self.assertIsNone(host.DOWNLOAD_RE.fullmatch(bad))
         self.assertFalse(kit.allowed_request(valid))
     def test_download_claim_one_shot_and_verified_receipt(self):
         with tempfile.TemporaryDirectory() as td,patch.object(host,'DATA',pathlib.Path(td)),patch.object(host,'gui_busy',return_value=False),patch.object(host.os.path,'lexists',return_value=False):
@@ -255,5 +255,100 @@ class GuiUpdateAndDownload(unittest.TestCase):
             p=pathlib.Path(td)/'Downloads'; p.mkdir(); f=p/'michi-download-test-1234abcd.txt'; f.write_bytes(b'test')
             self.assertEqual(host.download_file(f.name),hashlib.sha256(b'test').hexdigest()); f.unlink(); f.symlink_to('/etc/passwd')
             with self.assertRaises(OSError): host.download_file(f.name)
+
+
+class IntegratedFlow(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.data=pathlib.Path(self.tmp.name)
+        for m,n,v in [(kit,'DATA',self.data),(host,'DATA',self.data),(kit,'log',lambda *_:None)]:
+            p=patch.object(m,n,v); p.start(); self.addCleanup(p.stop)
+        with contextlib.closing(host.db_open()) as d,d: host.handle(d,{'op':'bind','url':NEW})
+    def job(self,id_,target=NEW,state='uncertain',message='PRIVATE BODY',image=False):
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute('INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,?)',(id_,target,message,state))
+            if image: d.execute('INSERT INTO images VALUES (?,?)',(id_,b'private'))
+    def rows(self,q,args=()):
+        with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
+    def test_report_current_chat_metadata_only(self):
+        self.job('eyes-a',image=True); self.job('eyes-other',OLD)
+        rid,counts,other=kit.queue_report(NEW)
+        self.assertEqual((counts,other),([('uncertain',1)],1))
+        msg=self.rows('SELECT message FROM jobs WHERE id=?',(rid,))[0][0]
+        self.assertIn('eyes-a',msg); self.assertNotIn('eyes-other',msg); self.assertNotIn('PRIVATE BODY',msg)
+    def test_report_window_is_themed_three_seconds(self):
+        with patch.object(kit,'timed_dialog') as dialog: kit.delivery_status()
+        self.assertEqual(dialog.call_args.kwargs,{'manual':False,'seconds':3,'notice_event':'queue-report'})
+    def test_resolution_cancel_idempotent_preserves_image(self):
+        self.job('eyes-a',image=True); rid,_,_=kit.queue_report(NEW)
+        raw=f'<<<KIT-DELIVERY-RESOLVE {rid} eyes-a cancelled>>>'
+        kit.queue_resolve(raw,NEW); kit.queue_resolve(raw,NEW)
+        self.assertEqual(self.rows("SELECT state FROM jobs WHERE id='eyes-a'"),[('cancelled',)])
+        self.assertEqual(self.rows('SELECT jpeg FROM images'),[(b'private',)])
+        self.assertEqual(len(self.rows("SELECT id FROM jobs WHERE id LIKE 'queue-resolution-%'")),1)
+    def test_resolution_rejects_stale_cross_chat_and_image_retry(self):
+        self.job('eyes-a',image=True); self.job('other',OLD); self.job('text-a')
+        rid,_,_=kit.queue_report(NEW)
+        with contextlib.closing(kit.delivery_db()) as d,d: d.execute("UPDATE jobs SET note='changed' WHERE id='text-a'")
+        for job,act in [('eyes-a','retry'),('other','cancelled'),('text-a','submitted')]: kit.queue_resolve(f'<<<KIT-DELIVERY-RESOLVE {rid} {job} {act}>>>',NEW)
+        self.assertEqual(self.rows("SELECT state FROM jobs WHERE id IN ('eyes-a','other','text-a')"),[('uncertain',)]*3)
+    def test_expired_snapshot_and_native_only(self):
+        self.job('text-a'); rid,_,_=kit.queue_report(NEW)
+        with contextlib.closing(kit.delivery_db()) as d,d: d.execute('UPDATE queue_snapshot SET expires=0')
+        raw=f'<<<KIT-DELIVERY-RESOLVE {rid} text-a submitted>>>'
+        self.assertFalse(kit.allowed_request(raw)); self.assertTrue(host.QUEUE_RESOLVE_RE.fullmatch(raw))
+        kit.queue_resolve(raw,NEW); self.assertEqual(self.rows("SELECT state FROM jobs WHERE id='text-a'"),[('uncertain',)])
+    def test_update_launch_once_after_receipt_submitted(self):
+        sha='a'*64; kit.flow_schedule_update(sha,NEW)
+        self.job('update-ready-'+sha,state='pending')
+        with patch.object(kit.subprocess,'run') as run:
+            kit.flow_tick(); run.assert_not_called()
+            with contextlib.closing(kit.delivery_db()) as d,d: d.execute("UPDATE jobs SET state='submitted' WHERE id=?",('update-ready-'+sha,))
+            kit.flow_tick(); kit.flow_tick(); run.assert_called_once()
+            self.assertEqual(run.call_args.args[0][-2:],['auto-flow','update-'+sha]); self.assertIn('systemd-run',run.call_args.args[0])
+    def test_build_launch_only_verified_next_generator(self):
+        ident='op-'+str(uuid.uuid4()); sha='b'*64; name='kit-local-pre2.36.'+str(kit.update_version_number(kit.UPDATE_VERSION)+1)+'-generar.py'
+        with contextlib.closing(host.db_open()) as d,d:
+            d.execute("INSERT INTO download_attempt VALUES (?,?,?,?,?,'verified')",(ident,NEW,name,sha,host.time.time()+90))
+            d.execute("INSERT INTO download_attempt VALUES (?,?,?,?,?,'verified')",('op-'+str(uuid.uuid4()),NEW,'michi-download-test-1234abcd.txt',sha,host.time.time()+90))
+        self.job('download-'+ident,state='submitted')
+        with patch.object(kit.subprocess,'run') as run: kit.flow_tick(); kit.flow_tick(); run.assert_called_once()
+        self.assertEqual(self.rows('SELECT kind,state FROM flow_launch'),[('build','launched')])
+    def test_rebound_flow_does_not_execute(self):
+        sha='a'*64; kit.flow_schedule_update(sha,NEW)
+        with contextlib.closing(kit.delivery_db()) as d,d: d.execute("UPDATE flow_launch SET state='launched'")
+        with contextlib.closing(host.db_open()) as d,d: host.handle(d,{'op':'bind','url':OLD})
+        with patch.object(kit,'update_install') as install: kit.flow_execute('update-'+sha); install.assert_not_called()
+    def test_download_arm_requires_local_click(self):
+        raw='<<<KIT-DOWNLOAD-ARM>>>'
+        self.assertFalse(kit.allowed_request(raw))
+        with patch.object(kit,'timed_dialog',return_value=False) as dialog:
+            kit.download_arm(NEW)
+            self.assertTrue(dialog.call_args.kwargs['manual'])
+        self.assertEqual(self.rows("SELECT value FROM settings WHERE key='download_arm'"),[])
+        with patch.object(kit,'timed_dialog',side_effect=[True,True]) as dialog:
+            kit.download_arm(NEW)
+            self.assertTrue(dialog.call_args_list[0].kwargs['manual'])
+        arm=json.loads(self.rows("SELECT value FROM settings WHERE key='download_arm'")[0][0]); self.assertEqual(arm['target'],NEW)
+        self.assertEqual(len(self.rows("SELECT id FROM jobs WHERE id LIKE 'download-arm-%'")),2)
+    def test_embedded_build_requires_exact_digest(self):
+        ns={'__name__':'kit_build_test'}; exec(compile(kit.MICHI_BUILD_SOURCE,'embedded','exec'),ns)
+        with tempfile.TemporaryDirectory() as td:
+            f=pathlib.Path(td)/'candidate.py'; f.write_bytes(b'pass')
+            with self.assertRaises(ValueError): ns['verified_generator'](f,'a'*64)
+            self.assertEqual(ns['verified_generator'](f,hashlib.sha256(b'pass').hexdigest()),b'pass')
+
+class QueueLane(unittest.TestCase):
+    def test_paused_report_lane_cannot_claim_normal_jobs(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(host,'DATA',pathlib.Path(td)),patch.object(host,'gui_busy',return_value=False):
+            with contextlib.closing(host.db_open()) as d,d:
+                host.handle(d,{'op':'bind','url':NEW})
+                d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('text-blocked',?,'private','uncertain')",(NEW,))
+                d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('normal',?,'normal','pending')",(NEW,))
+                d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('queue-report-test',?,'metadata','pending')",(NEW,))
+                peek=host.handle(d,{'op':'peek'}); self.assertTrue(peek['paused']); self.assertTrue(peek['queueLane']); self.assertEqual(peek['id'],'queue-report-test')
+                with self.assertRaises(ValueError): host.handle(d,{'op':'claim','url':NEW,'id':'normal'})
+                self.assertTrue(host.handle(d,{'op':'claim','url':NEW,'id':'queue-report-test'})['ok'])
+                self.assertIsNone(host.handle(d,{'op':'peek'})['id'])
 
 if __name__=='__main__': unittest.main(verbosity=2)

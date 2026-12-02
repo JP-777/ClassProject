@@ -86,9 +86,21 @@ async function tick() {
         if (ids.length || imageIds.length) {await native({op:'confirmSeen',url:status.target,ids,imageIds}); status=await native({op:'peek'}); if (!status.ok || status.target!==canonical(tab.url) || status.guiBusy) return;}
       } catch (_) { /* Unproven deliveries stay unresolved. */ }
     }
-    if (status.paused) { await badge('!', 'Entrega de proyecto incierta o en tránsito; revisa Kit Local history', '#A33'); return; }
+    if (status.paused) {
+      if (!status.queueReviewAllowed) {await badge('!', 'Entrega en tránsito; no se altera la cola','#A33');return;}
+      try {
+        const scan=await browser.tabs.sendMessage(tab.id,{op:'autoScan',target:status.target,allowCopy:true,nativeQueue:true});
+        const raw=scan?.outgoing?.payload;
+        if (typeof raw==='string' && (raw==='<<<KIT-DELIVERY-STATUS>>>' || /^<<<KIT-DELIVERY-RESOLVE queue-report-[a-f0-9]{32} [A-Za-z0-9_-]{1,180} (submitted|cancelled|retry)>>>$/.test(raw))) {
+          const result=await native({op:'submitBlock',url:status.target,...scan.outgoing});
+          if (result.ok) await browser.tabs.sendMessage(tab.id,{op:'autoAck',target:status.target,id:scan.outgoing.id});
+          return;
+        }
+      } catch (_) {}
+      if (!status.queueLane || !status.id) {await badge('!', 'Cola en pausa; solo informe o resolución de Kit','#A33');return;}
+    }
     // Observe only the unique, focused, explicitly linked chat. Never copy while a delivery is queued.
-    try {
+    if (!status.paused) try {
       const scan = await browser.tabs.sendMessage(tab.id,{op:'autoScan',target:status.target,allowCopy:true,nativeQueue:true});
       if (scan?.downloadCandidate) {
         const candidate=scan.downloadCandidate;
@@ -111,7 +123,7 @@ async function tick() {
       if (scan?.error) await badge('!','Autocopiado detenido: '+scan.error,'#A33');
       if (!status.id && scan?.status && !scan?.copied && !scan?.error) await badge(scan.status,(scan.note || 'Autocopiado')+' · Entregas aisladas: '+status.held+' · Solicitudes locales: '+(status.outgoing||0));
     } catch (_) { /* Preserve the previously validated delivery path. */ }
-    if (!status.id && status.captureReview && !status.guiBusy) {
+    if (!status.paused && !status.id && status.captureReview && !status.guiBusy) {
       const ready=await browser.tabs.sendMessage(tab.id,{op:'ready',target:status.target});
       if (ready?.ok && await browser.idle.queryState(15)==='idle') {
         const r=await native({op:'captureReady',url:status.target,task:status.captureReview});
