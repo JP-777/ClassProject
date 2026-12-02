@@ -12,7 +12,7 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.18-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.19-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -153,7 +153,7 @@ def gui_busy():
 
 
 # Images and poll notices are independent of ordered project messages.
-AUX = "(id GLOB 'eyes-*' OR id GLOB 'poll-error-*' OR id GLOB 'poll-recovered-*' OR id GLOB 'diag-error-*' OR id GLOB 'check-agent-*')"
+AUX = "((id GLOB 'eyes-*' AND id NOT GLOB 'eyes-stop-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]') OR id GLOB 'poll-error-*' OR id GLOB 'poll-recovered-*' OR id GLOB 'diag-error-*' OR id GLOB 'check-agent-*')"
 
 def paused(db, target):
     return bool(db.execute("SELECT 1 FROM jobs WHERE state='claimed' OR (target=? AND state IN ('uncertain','blocked') AND NOT "+AUX+") LIMIT 1", (target,)).fetchone())
@@ -179,7 +179,7 @@ def next_job(db, target):
     # Approved captures precede old diagnostics. Nothing is deleted or retried blindly.
     # publication-error-op-* is a normal ordered publication result;
     # only diag-error-* remains gated by Doctor session/test policy.
-    return db.execute("SELECT id FROM jobs WHERE target=? AND state='pending' AND (? OR id NOT GLOB 'diag-error-*' OR id GLOB 'diag-error-test-*') ORDER BY CASE WHEN NOT "+AUX+" THEN 0 WHEN id GLOB 'eyes-*' THEN 1 ELSE 2 END, rowid LIMIT 1", (target,doctor_active(db))).fetchone()
+    return db.execute("SELECT id FROM jobs WHERE target=? AND state='pending' AND (? OR id NOT GLOB 'diag-error-*' OR id GLOB 'diag-error-test-*') ORDER BY CASE WHEN NOT "+AUX+" THEN 0 WHEN (id GLOB 'eyes-*' AND id NOT GLOB 'eyes-stop-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]') THEN 1 ELSE 2 END, rowid LIMIT 1", (target,doctor_active(db))).fetchone()
 
 def capture_review(db,target):
     if not target or not doctor_active(db): return None
@@ -192,6 +192,25 @@ def capture_review(db,target):
     except (ValueError,TypeError): return None
     row=db.execute("SELECT task FROM dispatch_review WHERE scope=? AND target=? AND state='pending' AND EXISTS (SELECT 1 FROM jobs WHERE id='review-'||dispatch_review.task AND state='submitted') ORDER BY rowid LIMIT 1",(scope[0],target)).fetchone()
     return row[0] if row else None
+
+
+def image_failure_stage(note):
+    # Fixed vocabulary only. Never copy DOM content, paths, draft text or images.
+    if not isinstance(note,str): return 'unknown'
+    for prefix,stage in (
+        ('Captura o editor inválidos','preflight'),('No se obtuvo foco','focus'),
+        ('JPEG inválido','jpeg'),('ID ya visible','existing_id'),
+        ('Ya hay un adjunto visible','existing_attachment'),
+        ('Cambió el editor antes de adjuntar','pre_attach'),
+        ('Cambió el selector','input_changed'),('Cambió el editor durante el adjunto','attach_editor_changed'),
+        ('Sin evidencia tras','attachment_not_seen'),('Cambió el adjunto','attachment_changed'),
+        ('Borrador no confirmado','draft_not_confirmed'),
+        ('Borrador manual o autorización caducada','approval_expired'),
+        ('Adjunto preparado','upload_not_stable'),('Se pulsó Enviar una vez','receipt_not_confirmed'),
+        ('Adjunto después de Enviar:','receipt_exception'),('Adjunto:','attachment_exception'),
+        ('Conexión interrumpida','transport_interrupted')):
+        if note.startswith(prefix): return stage
+    return 'unknown'
 
 
 def handle(db, m):
@@ -240,7 +259,7 @@ def handle(db, m):
         passive=m.get('passive') is True
         id_=m.get('id')
         if passive:
-            if paused(db,target) or not isinstance(id_,str) or id_.startswith('eyes-') or next_job(db,target)!=(id_,) or db.execute("SELECT 1 FROM images WHERE id=?",(id_,)).fetchone(): return {'ok':False}
+            if paused(db,target) or not isinstance(id_,str) or (id_.startswith('eyes-') and re.fullmatch(r'eyes-stop-[a-f0-9]{32}',id_) is None) or next_job(db,target)!=(id_,) or db.execute("SELECT 1 FROM images WHERE id=?",(id_,)).fetchone(): return {'ok':False}
         elif not active: return {'ok':False}
         db.execute("INSERT OR REPLACE INTO settings VALUES ('focus_request',?)",(json.dumps({'target':target,'at':time.time(),'passive':passive,'id':id_}),))
         return {'ok':True}
@@ -253,7 +272,7 @@ def handle(db, m):
         stopped = paused(db, target)
         lane = queue_lane(db,target) if stopped else None
         row = lane if stopped else next_job(db,target)
-        review = [{'id':r[0],'message':r[1],'image':r[0].startswith('eyes-')} for r in db.execute("SELECT id,message FROM jobs WHERE target=? AND state='uncertain' ORDER BY CASE WHEN id GLOB 'eyes-*' THEN 1 ELSE 0 END,rowid DESC LIMIT 12",(target,))]
+        review = [{'id':r[0],'message':r[1],'image':bool((r[0].startswith('eyes-') and re.fullmatch(r'eyes-stop-[a-f0-9]{32}',r[0]) is None) or db.execute('SELECT 1 FROM images WHERE id=?',(r[0],)).fetchone())} for r in db.execute("SELECT id,message FROM jobs WHERE target=? AND state='uncertain' ORDER BY CASE WHEN (id GLOB 'eyes-*' AND id NOT GLOB 'eyes-stop-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]') THEN 1 ELSE 0 END,rowid DESC LIMIT 12",(target,))]
         held = db.execute("SELECT count(*) FROM jobs WHERE target=? AND state IN ('uncertain','blocked')",(target,)).fetchone()[0]
         return {'ok': True, 'target': target, 'paused':stopped, 'queueLane':bool(lane), 'queueReviewAllowed':not bool(db.execute("SELECT 1 FROM jobs WHERE state='claimed'").fetchone()), 'review':review, 'held':held, 'captureReview':capture_review(db,target), 'pendingDeliveries':db.execute("SELECT count(*) FROM jobs WHERE target=? AND state='pending'",(target,)).fetchone()[0], 'outgoing':db.execute("SELECT count(*) FROM outgoing WHERE target=? AND state IN ('pending','processing')",(target,)).fetchone()[0], 'id': row[0] if row else None, 'guiBusy': gui_busy(), 'autoMode':doctor_active(db) or bool(db.execute("SELECT value FROM settings WHERE key='eyes_auto_lease'").fetchone()), 'autoFocus': db.execute("SELECT value FROM settings WHERE key='auto_focus'").fetchone() != ('0',)}
     if op == 'confirmSeen':
@@ -262,14 +281,14 @@ def handle(db, m):
         if not isinstance(ids,list) or len(ids)>40 or not all(isinstance(i,str) and re.fullmatch(r'[A-Za-z0-9_-]{1,180}',i) for i in ids): raise ValueError('IDs inválidos')
         count=0
         for id_ in ids:
-            count+=db.execute("UPDATE jobs SET state='submitted',note='ID confirmado en mensaje de usuario del chat vinculado' WHERE target=? AND id=? AND state='uncertain' AND id NOT GLOB 'eyes-*'",(target,id_)).rowcount
+            count+=db.execute("UPDATE jobs SET state='submitted',note='ID confirmado en mensaje de usuario del chat vinculado' WHERE target=? AND id=? AND state='uncertain' AND (id NOT GLOB 'eyes-*' OR id GLOB 'eyes-stop-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]') AND NOT EXISTS (SELECT 1 FROM images WHERE images.id=jobs.id)",(target,id_)).rowcount
         image_ids=m.get('imageIds',[])
         if not isinstance(image_ids,list) or len(image_ids)>12 or not all(isinstance(i,str) and re.fullmatch(r'eyes-[a-f0-9]{32}',i) for i in image_ids): raise ValueError('IDs de imagen inválidos')
         for id_ in image_ids:
             if db.execute("UPDATE jobs SET state='submitted',note='Imagen y texto confirmados en chat vinculado' WHERE target=? AND id=? AND state='uncertain'",(target,id_)).rowcount:
                 count+=1
                 db.execute('DELETE FROM images WHERE id=?',(id_,))
-                db.execute("UPDATE jobs SET state='cancelled',note='Imagen reconciliada' WHERE target=? AND id=? AND state='pending'",(target,'diag-error-'+id_))
+                db.execute("UPDATE jobs SET state='cancelled',note='Imagen reconciliada' WHERE target=? AND id IN (?,?) AND state='pending'",(target,'diag-error-'+id_,'diag-error-test-'+id_))
         return {'ok':True,'count':count}
     if op == 'claim':
         url = canonical(m.get('url'))
@@ -283,7 +302,7 @@ def handle(db, m):
         image = db.execute('SELECT jpeg FROM images WHERE id=?',(id_,)).fetchone()
         if image and (m.get('imageDraft') is not True or len(image[0]) > 600*1024):
             return {'ok':False,'error':'Recarga la extensión compatible con Michi Eyes'}
-        if id_.startswith('eyes-') and not image: return {'ok':False,'error':'Captura no disponible'}
+        if (id_.startswith('eyes-') and re.fullmatch(r'eyes-stop-[a-f0-9]{32}',id_) is None) and not image: return {'ok':False,'error':'Captura no disponible'}
         updated = db.execute("UPDATE jobs SET state='claimed' WHERE id=? AND target=? AND state='pending'", (id_, url)).rowcount
         if not updated: return {'ok': False, 'error': 'Entrega ya reclamada o inexistente'}
         msg = db.execute('SELECT message FROM jobs WHERE id=?',(id_,)).fetchone()[0]
@@ -307,14 +326,14 @@ def handle(db, m):
         if n and state=='submitted': db.execute('DELETE FROM images WHERE id=?',(m.get('id'),))
         # Report image delivery failure independently; never treat a manual draft as a failed send.
         id_=m.get('id'); note=str(m.get('note',''))
-        if n and doctor_active(db) and state in ('blocked','uncertain') and isinstance(id_,str) and re.fullmatch(r'eyes-[a-f0-9]{32}',id_):
+        if n and state in ('blocked','uncertain') and isinstance(id_,str) and re.fullmatch(r'eyes-[a-f0-9]{32}',id_):
             if not note.startswith('Borrador manual o autorización caducada'):
                 row=db.execute('SELECT target FROM jobs WHERE id=?',(id_,)).fetchone()
                 if row and row[0]==target:
                     msg=('Kit Local: diagnóstico de entrega de imagen. Código: IMAGE_DELIVERY_UNCONFIRMED. '
-                         'Captura: '+id_+'. Estado: '+state+'. No se confirma la entrega. '
+                         'Captura: '+id_+'. Estado: '+state+'. Etapa: '+image_failure_stage(note)+'. No se confirma la entrega. '
                          'Revisar el borrador y la cola; no repetir un envío incierto. No autoriza operaciones.')
-                    db.execute("INSERT OR IGNORE INTO jobs (id,target,message,state) VALUES (?,?,?,'pending')",('diag-error-'+id_,target,msg))
+                    db.execute("INSERT OR IGNORE INTO jobs (id,target,message,state) VALUES (?,?,?,'pending')",(('diag-error-' if doctor_active(db) else 'diag-error-test-')+id_,target,msg))
         return {'ok': bool(n)}
     raise ValueError('Operación no permitida')
 
