@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.16
+# Kit Local 0.3.0-pre2.36.17
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.16.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.17.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.16 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.17 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -81,3 +81,8 @@ Ciclo de descargas desde chat vinculado: KIT-DOWNLOAD-CYCLE-START y KIT-DOWNLOAD
 ## Validación de Michi Reload (.16)
 
 Candidata de verificación integral: conserva las protecciones y pruebas de .15, actualiza la versión y limita la descarga al siguiente generador (.17). La recarga automática debe confirmarse en Firefox real; las pruebas simuladas no acreditan su ejecución.
+
+
+## Precisión de diagnóstico (.17)
+
+Los fallos del asistente exterior durante execution declaran execution_started=true. write_started=false solo si existe evidencia inequívoca del mismo Build antes de publicación; null significa escritura no determinada. En particular, no se infiere que un fallo de actualización haya escrito archivos. Los fallos de regresión correlacionados usan test_failed; no se autoriza reintento por el diagnóstico. Se conservan las protecciones de .16.
