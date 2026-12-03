@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E017](../encargos/activos/K-E017-simulacion-s18.md) · S18 · Validación integral .25 · normal
 
 ## Bloqueados
 
