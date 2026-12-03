@@ -12,7 +12,7 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.20-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.21-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -204,6 +204,10 @@ def image_failure_stage(note):
         ('Ya hay un adjunto visible','existing_attachment'),
         ('Cambió el editor antes de adjuntar','pre_attach'),
         ('Cambió el selector','input_changed'),('Cambió el editor durante el adjunto','attach_editor_changed'),
+        ('Sin evidencia tras selector JPEG compatible; estado=retained;','attachment_input_retained'),
+        ('Sin evidencia tras selector JPEG compatible; estado=cleared;','attachment_input_cleared'),
+        ('Sin evidencia tras selector JPEG compatible; estado=detached;','attachment_input_detached'),
+        ('Sin evidencia tras pegado simulado','attachment_paste_not_seen'),
         ('Sin evidencia tras','attachment_not_seen'),('Cambió el adjunto','attachment_changed'),
         ('Borrador no confirmado','draft_not_confirmed'),
         ('Borrador manual o autorización caducada','approval_expired'),
