@@ -3,7 +3,7 @@ id: K-E016
 titulo: S17 · Validación final
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: normal
 contexto: nuevo
 creado: 2026-12-03
