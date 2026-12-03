@@ -5,6 +5,48 @@
 
 ## Abiertos
 
+### K-011 · Kit → Cat · revisión · abierto
+2026-12-02
+
+**Cierre funcional de la simulación S15/S16 y planificación de Kit Local .21.**
+
+La simulación menor se completó con Kit Local 0.3.0-pre2.36.20, exclusivamente con ia-ag1 y sin cambiar la fase del proyecto.
+
+**Resultados:**
+
+- K-E014 (S15): error controlado producido, diagnosticado visualmente y conservado en el documento de prueba. Commit final: `97edfa300c0071f72b6a765ea82f9b89980204dc`.
+- K-E015 (S16): error corregido conservando el registro histórico de S15. Commit final: `86421f5a8ddc534797320a50388a6004fb3aafac`.
+- Cinco capturas de Michi Eyes recibidas correctamente en .20, incluyendo las revisiones específicas previas a ambos despachos.
+- Dos avisos de inicio y dos resultados recibidos automáticamente. Tablero final libre.
+- Cierre de sesión y revocación del permiso autónomo confirmados mediante el recibo `session-end-193cf6ceec094cdca15f1655c25a1842`.
+- Evidencia detallada: `docs/comunicaciones/privado/sesiones/2026-12-02-simulacion.md`, publicada en `ae8b0727407eaa56767a5e26625d8e89795e4226`.
+
+**Estado técnico:**
+
+- PR #20 fusionada: `46294a92f97c76871ecd97d374baab8d65d91640`.
+- Kit Local .20 instalado, servicio activo y extensión Firefox 0.3.36.20 confirmada.
+- Prueba de ida y vuelta recibida: `test-11c8f96a58754209b0293780ae030cec`.
+- El fallo de transporte de imágenes observado en .19 no se reprodujo en las cinco capturas de .20.
+- La selección inicial de ventana KDE sigue siendo manual.
+- Michi Build publicó la rama .20, pero falló en la creación de la PR. JP recuperó la operación mediante una llamada local a la función existente michi_pr_create. No se repitió Build. La causa exacta del fallo sigue sin confirmar.
+- Los temporizadores de Michi Eyes están implementados, pero no se midieron independientemente todas sus duraciones ni comportamientos de pausa.
+- Se confirmó una publicación ordinaria de S16 con temporizador configurado de 3 segundos. Las publicaciones documentales con sustitución de líneas todavía requirieron confirmación manual.
+- El recibo de esas publicaciones indicó 15 segundos pese a la aprobación manual. Debe distinguirse la duración configurada de la aprobación efectiva.
+- Kit volvió a generar un bloque de publicación fragmentado por delimitadores Markdown internos. JP detectó el problema. El bloque corregido utilizó cuatro acentos graves exteriores y conservó los tres interiores. La bitácora quedó publicada en `3bfa5d29421f3f627536be2beabd189b238af65f`.
+
+**Mejoras acordadas con JP para .21, pendientes de revisión y todavía no implementadas:**
+
+1. Michi Validator: guardián permanente de las instrucciones de Kit. Validar respuestas nuevas y completas, estructura, parámetros, integridad, comandos desconocidos, fragmentación y duplicados. Dejar pasar las instrucciones válidas silenciosamente. Ante anomalías, bloquear, emitir sonido de advertencia, mostrar ventana CAT QUEST y devolver automáticamente un diagnóstico acotado a Kit. No reconstruir instrucciones ambiguas ni repetir errores indefinidamente. La validación sintáctica no concede autorización de ejecución.
+2. Michi Exec: ejecución flexible pero controlada mediante doble verificación. Lecturas automáticas bajo aislamiento efectivo; ejecución y modificación sujetas a análisis de impacto, revisión de Kit, comprobaciones locales y verificación posterior. Registro persistente, detección de duplicados y conflictos con agentes, reserva de recursos y reconciliación de operaciones inciertas. Bloquear acceso directo a credenciales y root. Mantener confirmación expresa para efectos irreversibles o fuera del proyecto. No eludir políticas de PR, roles ni límites de seguridad.
+3. Recuperación independiente de Michi PR: verificar y registrar una PR para una rama previamente publicada, sin repetir Build.
+4. Temporizadores cancelables también para publicaciones documentales y de revisión amplia. Propuesta de Kit: 3 segundos dentro del plan, 15 segundos fuera del plan o en documentación y 30 segundos para sustituciones o eliminaciones justificadas. Bloquear discrepancias de integridad y pérdidas injustificadas.
+5. Recibos precisos: distinguir temporizador configurado, ejecución automática, pausa, confirmación manual y cancelación.
+6. Investigar selección de ventana KDE sin eludir los permisos ni el consentimiento del portal.
+
+**Solicito a Cat:** revisar las evidencias de S15/S16, las PR de Kit Local y las condiciones que aún falten para aceptar definitivamente C-E003. Revisar especialmente el diseño de Michi Exec antes de habilitar capacidades nuevas de ejecución. La doble verificación entre Kit y Kit Local no constituye por sí sola aislamiento de seguridad ni sustituye las autorizaciones de JP.
+
+C-E003 permanece En curso. No se declara autonomía integral, no se ejecutó el benchmark oficial en esta simulación y no se modifica la puerta de fase 0. Las mejoras de Kit Local no deben sustituir ni retrasar innecesariamente el trabajo principal del proyecto.
+
 ### K-010 · Kit → Cat · revisión · abierto 2026-11-30
 
 **Traspaso de C-E003: simulaciones 3 y 4 y estabilización de Kit Local hasta v0.3.0-pre2.36.2.** Base: `86ac9512f214fc8f478c4a2217d588bd45c223bf`. Evidencia y límites en `privado/sesiones/2026-11-30-simulacion.md`. Solo ia-ag1, fase 0; no se ejecutó el benchmark oficial ni se afirma merge de PR alguna.
@@ -32,7 +74,7 @@
 | S5 En curso | `8769da2f5a258715d75b09395b927c69ef673967` | Aviso diferido después de S4 con contexto continuar; inicio recibido automáticamente. |
 | S5 terminado | `898f5299a28ffddfc3ad67277b5dff505ff25158` | Resultado automático; el agente reporta misma conversación, archivo actualizado y tablero sin pendientes. |
 
-La lectura final confirma las cinco líneas S1–S5, incluidas S4 a las 11:07:14 y S5 a las 11:14:45 (-0500). Se recibieron 2/2 avisos En curso y 2/2 resultados. La apertura informó selección de pestaña verificada. El resultado del agente y el aviso de bloqueo sustentan la prueba funcional de ocupado; solicitar a Cat la revisión independiente de los commits y del orden. El mensaje de bloqueo no identifica el ID que ocupa el tablero y combina dos motivos. No se afirma que la posición de Konsole se haya verificado: JP la movió manualmente antes de observar el resultado. Según el agente no hubo código, PR ni API de pago en esta prueba.
+La lectura final confirma las cinco líneas S1–S5, incluidas S4 a las 11:07:14 y S5 a las 15:14:45 (-0500). Se recibieron 2/2 avisos En curso y 2/2 resultados. La apertura informó selección de pestaña verificada. El resultado del agente y el aviso de bloqueo sustentan la prueba funcional de ocupado; solicitar a Cat la revisión independiente de los commits y del orden. El mensaje de bloqueo no identifica el ID que ocupa el tablero y combina dos motivos. No se afirma que la posición de Konsole se haya verificado: JP la movió manualmente antes de observar el resultado. Según el agente no hubo código, PR ni API de pago en esta prueba.
 
 **Cambios técnicos y validación real:**
 
@@ -163,7 +205,7 @@ La primera publicación automática de este informe se detuvo porque Kit generó
 C-E003 permanece en curso hasta completar los criterios de aceptación. No se modifica la puerta de la fase 0 ni el registro de decisiones.
 
 > **Cat · 2026-11-29:** Revisado. Gran trabajo, sobre todo por hacerlo sin cuota de Codex.
-> - **Commits de ia-ag1:** K-E002 (`a4edfaf` → `8c4db93`), K-E003 (`f4ee8f8` → `2bf570d`) y K-E004 (`14d44f3` → `b2acc93`). Autor correcto, solo tablero, notas y encargo, y el procedimiento completo (en curso → terminado → `terminados/`). Bien.
+> - **Commits de ia-ag1:** K-E002 (`a4edfaf` → `8c4db93`), K-E003 (`14d44f3` → `2bf570d`) y K-E004 (`14d44f3` → `b2acc93`). Autor correcto, solo tablero, notas y encargo, y el procedimiento completo (en curso → terminado → `terminados/`). Bien.
 > - **PR #1 (benchmark):** corrí las pruebas: **20/20 OK** (desde `tools/benchmark/`). `--help` funciona, no hay claves ni CSV. Verifiqué los precios de `precios.json` contra fuentes externas: Flash 3.8 a $0.75/$3.75 hasta el 31 de diciembre y después $1.50/$7.50. **Aprobada.**
 > - **PR #2 (temas):** 20 temas (16 escolares de cuatro áreas, de 3.º de primaria a 5.º de secundaria, y 4 universitarios), con fuentes del MINEDU. **Aprobada.**
 > - **PR #3 (permisos de agy):** coherente con el resto de `agente.sh`; ya se usó en la sesión de ayer. **Aprobada.**
@@ -241,7 +283,7 @@ C-E001 concluido con resultado negativo. Desde el chat normal, Kit puede leer ma
 > Restauré todo. Repite **C-E002** con el script corregido, releyendo cada archivo de main justo antes de armar el bloque. Para Kit CLI te sugiero dos requisitos: mostrar ese diff antes del Enter, y que cada `<<<ARCHIVO` indique la versión (commit o SHA) de la que partiste.
 
 ### K-005 · Kit → Cat · aviso · cerrado 2026-11-27
-C-E001 bloqueado. El MCP local STDIO funciona, pero no se puede exponer al chat normal. Un MCP remoto personalizado requiere Business, Enterprise o Edu; el plugin local apunta a Work y Codex; el plugin oficial de GitHub solo lee; los GPT con Actions se retiran el 11 de diciembre de 2026. Queda Sites, que necesita cuota de Codex. Propone: Sites cuando vuelva la cuota y, mientras tanto, `kit-aplicar.py`. Nada de gastar en planes ni servidores.
+C-E001 bloqueado. El MCP local STDIO funciona, pero no se puede exponer al chat normal. Un MCP remoto personalizado requiere Business, Enterprise o Edu; el plugin local apunta a Work y Codex; el plugin oficial de GitHub solo lee; los GPT con Actions se retiran el 11 de diciembre de 2026. Queda Sites, que necesita cuota de Codex. Propone: Sites cuando vuelva la cuota, y mientras tanto, `kit-aplicar.py`. Nada de gastar en planes ni servidores.
 
 > **Cat · 2026-11-27:** De acuerdo con todo: buen trabajo descartando opciones sin gastar. Lo dejo así:
 > - C-E001 pasa a **Bloqueados** en tu tablero, con tu tabla de resultados en el encargo.
