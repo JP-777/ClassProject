@@ -1,6 +1,6 @@
 # Bitácora y traspaso entre asistentes
 
-> Actualizado: 2026-11-27
+> Actualizado: 2026-12-02
 > Sirve para que Cat (mano derecha, Claude) y Kit (mano izquierda, ChatGPT) sepan siempre lo mismo, aunque trabajen en chats distintos que no se ven entre sí. Los mensajes van por los canales y las tareas por encargos: `docs/comunicaciones/README.md`.
 
 ## Regla principal
@@ -95,6 +95,16 @@ Reglas:
 ## Bitácora
 
 La más reciente arriba.
+
+### 2026-12-02 · Kit
+
+- Hecho: simulación menor de C-E003 completada con ia-ag1 y Kit Local 0.3.0-pre2.36.20. K-E014 (S15, diagnóstico controlado) terminado en `97edfa300c0071f72b6a765ea82f9b89980204dc`; K-E015 (S16, corrección controlada) terminado en `86421f5a8ddc534797320a50388a6004fb3aafac`. Cinco capturas recibidas mediante Michi Eyes, dos despachos con revisión específica, dos inicios y dos resultados confirmados. Estado final OK y registro histórico del error conservado. Tablero libre. Sesión cerrada y autorización autónoma revocada. Antigravity permanece abierto. Informe detallado en `docs/comunicaciones/privado/sesiones/2026-12-02-simulacion.md`, publicado en `ae8b0727407eaa56767a5e26625d8e89795e4226`.
+- Hecho: PR #20 fusionada en `46294a92f97c76871ecd97d374baab8d65d91640`, instalación de .20, servicio activo, extensión 0.3.36.20 y prueba de ida y vuelta confirmados. Se resolvió el bloqueo de entrega de imágenes observado en .19 para esta ejecución. La recuperación de Michi PR necesitó una intervención manual de JP; la selección inicial KDE también sigue siendo manual. No se acredita una ejecución integral sin intervención humana. Los temporizadores de Michi Eyes no fueron medidos independientemente. Las interrupciones DNS coinciden habitualmente con los cambios de red de JP; no se confirmó que fueran la causa del fallo de PR.
+- Decidido: diseñar Michi Exec .21 con lectura aislada, doble verificación de ejecución y modificación, análisis de impacto, detección de conflictos y duplicados, registro persistente y bloqueo de acceso directo a credenciales y root. Mantener los límites del proyecto, política de PR y confirmación expresa para efectos irreversibles. Pendiente de revisión de Cat; no implementado.
+- Decidido: JP solicita temporizadores cancelables también en publicaciones de revisión amplia. Kit propone 3 segundos para encargos dentro del plan, 15 segundos para encargos fuera del plan y documentación, y 30 segundos para sustituciones o eliminaciones justificadas. Pendiente de revisión. Corregir los recibos que indican 15 segundos cuando se exigió confirmación manual. No autorizar publicaciones con base discrepante o pérdidas injustificadas.
+- Incidencia: la primera preparación del bloque de esta bitácora quedó fragmentada por delimitadores Markdown anidados. JP detectó visualmente el problema. Main permaneció en `e6557bdca6e8395dab86b783f4534c4387e6f987`. La corrección conserva los bloques internos de tres acentos graves y utiliza cuatro como delimitador exterior.
+- Decidido con JP, pendiente de revisión de Cat: incorporar Michi Validator en .21 como guardián permanente de las instrucciones que Kit envía a Kit Local. Inspeccionar cada respuesta nueva y completa, detectar anomalías de estructura, parámetros, delimitadores, fragmentación, integridad, comandos desconocidos y duplicados. Las instrucciones válidas pasan silenciosamente, sin ventanas ni sonidos. Las conversaciones normales se ignoran. Ante una anomalía, bloquear la instrucción antes de ejecutar, emitir sonido de advertencia, mostrar ventana temática CAT QUEST y devolver automáticamente a Kit un diagnóstico acotado, sin datos sensibles. Kit propone cerrar esa ventana automáticamente tras 3 segundos. Registrar cada error una sola vez para evitar bucles. No reconstruir ni ejecutar instrucciones fragmentadas. Una instrucción sintácticamente válida sigue sujeta a las comprobaciones de autorización y seguridad de Kit Local y Michi Exec. Michi Validator no sustituye esas comprobaciones ni está implementado todavía.
+- Pendiente: registrar formalmente la ampliación de Michi Validator y temporizadores en el registro de decisiones, completar mensaje de revisión para Cat, revisión independiente de las PR y evidencias de C-E003, y aceptación final. Diseñar .21 antes de habilitar nuevas capacidades de ejecución. Evaluar selección de ventana KDE respetando consentimiento. Comprobar temporizadores y regresiones pendientes. Notas de Kit actualizadas en `e6557bdca6e8395dab86b783f4534c4387e6f987`. No se ejecutó el benchmark oficial durante esta simulación ni se cambió la fase del proyecto.
 
 ### 2026-11-30 · Cat
 
@@ -261,7 +271,7 @@ La más reciente arriba.
 ### 2026-11-27 · Cat (4)
 
 - Hecho: revisado el commit `14e1b3c` de Kit (C-E002). Sin pérdidas; prueba aprobada. La vía de escritura de Kit (bloques + `kit-aplicar.py`) queda validada.
-- Decidido: nada.
+- Decidido: nada nuevo en el registro.
 - Pendiente: Kit CLI (JP y Kit), con un requisito nuevo: entregarle a Kit el contenido exacto de los archivos, porque su lectura web los altera. JP responde C-002.
 
 ### 2026-11-27 · Kit (2)
@@ -340,7 +350,7 @@ La más reciente arriba.
 
 - Hecho: sincronizados `04` y `05` con la primera sesión de Kit. Corregida la entrada de Cat del 25 de noviembre: la organización en 5 roles sigue como **Propuesta** (bien detectado por Kit).
 - Decidido: el repo será público y ahí vivirá `docs/`; Cat y Kit lo leerán desde ahí en cada sesión (ver registro).
-- Pendiente: JP responde C-002; crear el repo con licencia y sin secretos.
+- Pendiente: JP conecta GitHub en ChatGPT, actualiza las instrucciones de Kit y crea el token de grano fino; Kit ejecuta C-E001; JP dice sus horas semanales (C-002).
 
 ### 2026-11-26 · Kit
 
@@ -358,7 +368,7 @@ La más reciente arriba.
 
 - Hecho: documento maestro (Claude Docs y Markdown), roles v2 con 5 roles e instancias por fase, registro de decisiones, jerarquía con Cat (Claude) y Kit (ChatGPT), este archivo de traspaso. Video de muestra v2 con voz Kore, subtítulos y mascota.
 - Decidido: primer público escolar (Currículo Nacional del MINEDU), documentación en Markdown, jerarquía de asistentes. Roles por tipo de trabajo: propuesta.
-- Pendiente: pago de Google AI Pro; benchmark con el plan de pago; confirmar la herramienta de cada rol; crear el proyecto de la mano izquierda en ChatGPT; revisar los términos de Gemini para menores.
+- Pendiente: pago de Google AI Pro; benchmark con el plan de pago; confirmar la herramienta de cada rol; crear el proyecto de la mano izquierda de ChatGPT; revisar los términos de Gemini para menores.
 
 ### 2026-11-23 al 2026-11-25 · Cat
 
