@@ -740,4 +740,43 @@ class Michi15Recovery(unittest.TestCase):
         kit.doctor_session_end()
 
 
+    def test_michi20_portal_distinguishes_outcomes(self):
+        self.assertEqual(kit.michi20_portal_result(None),'CAPTURE_TIMEOUT')
+        self.assertEqual(kit.michi20_portal_result(1),'CAPTURE_CANCELLED')
+        self.assertEqual(kit.michi20_portal_result(2),'CAPTURE_DENIED')
+        self.assertIsNone(kit.michi20_portal_result(0))
+
+    def test_michi20_attachment_diagnostics_bounded(self):
+        for note,stage in [('Sin evidencia tras selector JPEG compatible; estado=retained; PRIVATE','attachment_input_retained'),('Sin evidencia tras selector JPEG compatible; estado=cleared; PRIVATE','attachment_input_cleared'),('Sin evidencia tras selector JPEG compatible; estado=detached; PRIVATE','attachment_input_detached'),('Sin evidencia tras pegado simulado (PRIVATE)','attachment_paste_not_seen'),('Sin evidencia tras selector PRIVATE','attachment_not_seen')]:
+            self.assertEqual(host.image_failure_stage(note),stage)
+
+    def test_michi20_scoped_browser_helpers(self):
+        import shutil
+        if not shutil.which('node'): self.skipTest('node no disponible')
+        js=kit.FIREFOX_FILES['content.js']
+        start=js.index('function imageScopes(p) {'); end=js.index('\n}',start)+2
+        helper=js[start:end]
+        start=js.index('function draftPreviews(p) {'); end=js.index('\n}',start)+2
+        helper+='\n'+js[start:end]
+        mock=r"""
+const assert=require('assert');
+const scopeSelector='scope',editorSelector='editor';
+const p={contains:()=>false};
+const img={parentElement:null,getAttribute:k=>k==='src'?'https://example.test/preview':'',getBoundingClientRect:()=>({width:50,height:50})};
+const rm={getAttribute:k=>k==='aria-label'?'Remove image':''};
+const card={parentElement:null,contains:()=>false,querySelectorAll:s=>s==='img'?[img]:[rm]}; img.parentElement=card;
+function scope(parent,editors,history=false,images=[]){return {parentElement:parent,matches:()=>true,id:'',querySelector:()=>history?{}:null,querySelectorAll:s=>s==='editor'?editors:s==='img'?images:[],contains:x=>x===p};}
+const history=scope(null,[p],true), outer=scope(history,[p],false,[img]), field=scope(outer,[p]); p.parentElement=field; card.parentElement=outer;
+const fieldRoot=()=>field,distinctEditors=x=>x,visible=()=>true,label=x=>x.getAttribute('aria-label');
+"""
+        checks=r"""
+assert.deepStrictEqual(imageScopes(p),[field,outer]);
+assert.deepStrictEqual(draftPreviews(p),[img]);
+card.querySelectorAll=s=>s==='img'?[img]:[];
+assert.deepStrictEqual(draftPreviews(p),[]);
+outer.id='thread-bottom'; assert.deepStrictEqual(imageScopes(p),[field]);
+"""
+        subprocess.run(['node','-e',mock+helper+checks],check=True,timeout=15)
+
+
 if __name__=='__main__': unittest.main(verbosity=2)

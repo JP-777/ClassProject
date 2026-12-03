@@ -206,7 +206,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.20-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.21-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -433,7 +433,7 @@ async function autoScan(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.19'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.20'});
   if (m.op === 'autoScan') return autoScan(m);
   if (m.op === 'downloadClick') return Promise.resolve(downloadClick(m));
   if (m.op === 'autoAck') { if (semanticAuto?.target===m.target && semanticAuto.submission?.id===m.id) {semanticAuto.armed=false;semanticAuto.candidate=null;semanticAuto.submission=null;} if (autoState?.target===m.target && autoState.opId===m.id) { if (autoState.candidate?.startsWith('<<<COMMIT kit: ')) autoState.seen.add(autoState.candidate); autoState.armed=false; autoState.candidate=null; autoState.opId=null; } return Promise.resolve({ok:true}); }
@@ -448,12 +448,12 @@ browser.runtime.onMessage.addListener((m,sender)=>{
 // Restrict attachment discovery to the recognized composer, not the page.
 function imageScopes(p) {
   const field=fieldRoot(p);
-  if (field) return [field];
-  const scopes=[];
+  const scopes=field?[field]:[];
   for (let e=p.parentElement;e;e=e.parentElement) {
-    if (!e.matches(scopeSelector)) continue;
+    if (!e.matches(scopeSelector) || e.id==='thread-bottom') continue;
+    if (e.querySelector('[data-message-author-role], [class*="DilResponseRoot-"]')) continue;
     const editors=distinctEditors([...e.querySelectorAll(editorSelector)]);
-    if (editors.length===1 && editors[0]===p) scopes.push(e);
+    if (editors.length===1 && editors[0]===p && !scopes.includes(e)) scopes.push(e);
   }
   return scopes;
 }
@@ -481,7 +481,21 @@ function imageInputChoice(p) {
   return {input:candidates[0],reason:'selector compatible único de máxima prioridad',count:inputs.length};
 }
 function draftPreviews(p) {
-  return [...new Set(imageScopes(p).flatMap(root=>[...root.querySelectorAll('img')]))].filter(e=>!p.contains(e) && visible(e) && /^(blob:|data:image\/)/.test(e.getAttribute('src')||'') && e.getBoundingClientRect().width>=24 && e.getBoundingClientRect().height>=24);
+  const scopes=imageScopes(p);
+  const remove=/^(remove|delete|quitar|eliminar)\b.*(file|attachment|image|archivo|adjunto|imagen)/i;
+  return [...new Set(scopes.flatMap(root=>[...root.querySelectorAll('img')]))].filter(e=>{
+    if(p.contains(e)||!visible(e)||e.getBoundingClientRect().width<24||e.getBoundingClientRect().height<24) return false;
+    const src=e.getAttribute('src')||'';
+    if(/^(blob:|data:image\/)/.test(src)) return true;
+    // Remote thumbnails only with an unambiguous attachment card: never a generic image.
+    if(!/^https?:\/\//.test(src)) return false;
+    for(let a=e.parentElement,i=0;a&&i<4&&!scopes.includes(a)&&!a.contains(p);a=a.parentElement,i++) {
+      if(a.querySelectorAll('img').length!==1) continue;
+      const controls=[...a.querySelectorAll('button,[role="button"]')].filter(visible);
+      if(controls.filter(b=>remove.test(label(b)||b.getAttribute('title')||'')).length===1) return true;
+    }
+    return false;
+  });
 }
 function imageAttachmentSeen(p, name, prior=[]) {
   // A recognized attachment/removal control or an exact filename in visible
@@ -555,12 +569,15 @@ async function deliverImage(m) {
       choice.input.dispatchEvent(new Event('change',{bubbles:true,composed:true}));
     } else p.dispatchEvent(new ClipboardEvent('paste',{clipboardData:transfer,bubbles:true,cancelable:true,composed:true}));
     let seen=false;
-    for (let i=0;i<75;i++) {
+    for (let i=0;i<150;i++) {
       await sleep(200);
       if (canonical()!==m.target || !focusedPage() || p!==composer() || busy() || norm(text(p)||'')) return {state:'uncertain',note:'Cambió el editor durante el adjunto; no se insertó texto ni se envió'};
       if (imageAttachmentSeen(p,file.name,prior)) {seen=true;break;}
     }
-    if (!seen) return {state:'uncertain',note:'Sin evidencia tras '+method+'; '+choice.count+' selector(es). No se insertó texto ni se envió. Usa eyes-copy con el ID.'};
+    if (!seen) {
+      const state=choice.input?(!choice.input.isConnected?'detached':choice.input.files?.length?'retained':'cleared'):'paste';
+      return {state:'uncertain',note:'Sin evidencia tras '+method+'; estado='+state+'; '+choice.count+' selector(es). No se insertó texto ni se envió. Usa eyes-copy con el ID.'};
+    }
     if (canonical()===m.target && focusedPage() && p===composer() && !busy() && !norm(text(p)||'') && imageAttachmentSeen(p,file.name,prior)) p.focus({preventScroll:true});
     if (canonical()!==m.target || !focusedEditor(p) || p!==composer() || busy() || norm(text(p)||'') || !imageAttachmentSeen(p,file.name,prior)) return {state:'uncertain',note:'Cambió el adjunto; no se insertó texto ni se envió'};
     document.execCommand('insertText',false,message);
