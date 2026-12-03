@@ -14,7 +14,7 @@
 
 - P8: publicación legítima confirmada mediante temporizador de 15 segundos.
 - P9: sustitución declarada confirmada mediante temporizador de 30 segundos.
-- Comprobación de pausa y reanudación.
+- P10: comprobación de pausa y reanudación; resultado pendiente del recibo.
 - Confirmación audiovisual de CAT QUEST.
 - Recuperación efectiva de una PR registrada.
 - Revisión final de Cat.
