@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.24
+# Kit Local 0.3.0-pre2.36.25
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.24.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.25.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.24 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.25 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -131,3 +131,8 @@ Prueba real de recuperación de rama sin PR pendiente: cancelar el diálogo de M
 ## Michi PR (.24)
 
 La fase PR de Build admite hasta 60 s de espera por una entrega en tránsito antes de cada preflight; los demás bloqueos conservan su precedencia y el cambio de chat detiene la espera. No cancela ni resuelve entregas, no relaja el control transaccional ni repite escrituras. Si la espera falla conserva la rama para recuperación explícita. El recibo Build conserva la categoría fija del bloqueo cuando vence la espera o se detecta incompatibilidad. Pruebas reales de recibos Exec .23 y concurrencia pendientes.
+
+
+## Michi Eyes (.25)
+
+Las capturas autónomas identifican selección inicial revisada o reutilización de la misma sesión y nodo PipeWire, sin publicar identificadores privados. Una sesión retenida incompleta o cambiada se rechaza antes de entregar imágenes; se revoca el permiso según el flujo existente. No certifica el título de la ventana desde el portal, ni guarda permisos entre sesiones ni automatiza la selección inicial. La validación real de los recibos queda pendiente.
