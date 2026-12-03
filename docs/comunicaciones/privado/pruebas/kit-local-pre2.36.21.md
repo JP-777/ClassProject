@@ -12,7 +12,7 @@
 
 ## Pendientes
 
-- Publicación legítima con temporizador de 15 segundos.
+- P8: publicación legítima confirmada mediante temporizador de 15 segundos.
 - Sustitución declarada con temporizador de 30 segundos.
 - Comprobación de pausa y reanudación.
 - Confirmación audiovisual de CAT QUEST.
