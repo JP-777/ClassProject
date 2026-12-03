@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E015](../encargos/activos/K-E015-simulacion-s16.md) · S16 · Corrección controlada · normal
 
 ## Bloqueados
 
