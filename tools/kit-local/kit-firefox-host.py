@@ -12,7 +12,7 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.19-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.20-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -125,6 +125,7 @@ def db_open():
     db.execute('CREATE TABLE IF NOT EXISTS eyes_auto_jobs (id TEXT PRIMARY KEY, lease TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS outgoing (id TEXT PRIMARY KEY, target TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL, note TEXT DEFAULT "")')
     db.execute('CREATE TABLE IF NOT EXISTS dispatch_review (task TEXT PRIMARY KEY, agent TEXT, context TEXT, sha TEXT, scope TEXT, target TEXT, state TEXT, capture TEXT, captured REAL, identity TEXT)')
+    db.execute('CREATE TABLE IF NOT EXISTS project_review_receipt (task TEXT,scope TEXT,receipt TEXT UNIQUE,PRIMARY KEY(task,scope))')
     db.execute('CREATE TABLE IF NOT EXISTS claim_boot (id TEXT PRIMARY KEY, boot TEXT NOT NULL)')
     db.execute("CREATE TABLE IF NOT EXISTS download_attempt (id TEXT PRIMARY KEY,target TEXT,name TEXT,sha TEXT,deadline REAL,state TEXT)")
     db.commit()
@@ -190,7 +191,7 @@ def capture_review(db,target):
     try:
         if json.loads(lease[0]).get('scope')!=scope[0]: return None
     except (ValueError,TypeError): return None
-    row=db.execute("SELECT task FROM dispatch_review WHERE scope=? AND target=? AND state='pending' AND EXISTS (SELECT 1 FROM jobs WHERE id='review-'||dispatch_review.task AND state='submitted') ORDER BY rowid LIMIT 1",(scope[0],target)).fetchone()
+    row=db.execute("SELECT task FROM dispatch_review WHERE scope=? AND target=? AND state='pending' AND EXISTS (SELECT 1 FROM jobs WHERE id=COALESCE((SELECT receipt FROM project_review_receipt WHERE task=dispatch_review.task AND scope=dispatch_review.scope),'review-'||dispatch_review.task) AND jobs.target=dispatch_review.target AND state='submitted') ORDER BY rowid LIMIT 1",(scope[0],target)).fetchone()
     return row[0] if row else None
 
 

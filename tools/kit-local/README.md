@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.18
+# Kit Local 0.3.0-pre2.36.19
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.18.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.19.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.18 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.19 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -91,3 +91,8 @@ Los fallos del asistente exterior durante execution declaran execution_started=t
 ## Revisión de sesión y Michi Eyes (.18)
 
 Los recibos de control eyes-stop con UUID válido se distinguen de los identificadores de captura; los identificadores históricos desconocidos siguen protegidos. Las imágenes reales conservan protección de integridad, consentimiento y no reenvío. Los diagnósticos de imagen incluyen una etapa de vocabulario fijo, sin contenido del DOM ni de la captura, también en una prueba aislada fuera de sesión; la causa del fallo real de transporte debe comprobarse con una captura nueva. El separador tipográfico entre título y descripción del plan no forma parte del trabajo literal. Un plan localmente aprobado con el mismo SHA256 permite apertura temporizada o reanudación de la pestaña existente, solo sin duplicados ni avisos previos y con nueva revisión visual. La primera aprobación de un plan o un plan cambiado sigue siendo manual. La ventana de revisión de captura usa el tema CAT QUEST. No se modifica la protección de pérdida de líneas.
+
+
+## Recuperación de proyecto (.19)
+
+La identidad de proyecto es el identificador exacto de la URL canónica /g/ de ChatGPT. Los chats independientes no comparten recuperación. El registro local dedicado a ClassProject permite consultar y apartar el siguiente generador registrado de otro chat del mismo proyecto, con SHA256 actual, último intento global, protecciones de Build y renombrado sin sobrescritura. No se trasladan ciclos, permisos ni instalaciones, ni se leen archivos arbitrarios. Las revisiones canceladas de un encargo pendiente que coincide literalmente con el plan aprobado pueden migrar al chat actual del mismo proyecto cuando el recibo anterior está resuelto y no existe aviso previo; se conserva el registro anterior y se requiere una captura y autorización nuevas. Las entregas históricas y las imágenes no se reenvían. No se modifica la política de publicación, merge ni actualización.

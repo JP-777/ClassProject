@@ -675,5 +675,69 @@ class Michi15Recovery(unittest.TestCase):
         self.assertTrue(kit.michi18_prior_dispatch('ia-ag1','K-E014'))
         self.assertFalse(kit.michi18_prior_dispatch('ia-ag1','K-E015'))
 
+    def test_project_recovery_scope(self):
+        self.assertTrue(kit.michi19_same_project(OLD,NEW))
+        self.assertTrue(kit.michi19_same_project(NEW,NEW))
+        self.assertFalse(kit.michi19_same_project(OLD.replace('project-test','other-project'),NEW))
+        self.assertFalse(kit.michi19_same_project('https://chatgpt.com/c/old-chat-1234','https://chatgpt.com/c/new-chat-1234'))
+        self.assertFalse(kit.michi19_same_project(OLD+'?x=1',NEW))
+
+    def test_project_failed_generator_recovery(self):
+        path=self.home/'Downloads'/self.name; path.write_bytes(b'test')
+        with contextlib.closing(host.db_open()) as d,d:
+            d.execute("INSERT INTO download_attempt VALUES (?,?,?,?,?,'failed')",(self.ident,OLD,self.name,'0'*64,0))
+            d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('historic',?,'private','submitted')",(OLD,))
+        evidence=kit.michi15_download_evidence(NEW)['integrity']
+        self.assertEqual(evidence[0]['actual'],self.sha); self.assertEqual(evidence[0]['id'],self.ident)
+        kit.michi15_recover('<<<KIT-RECOVER-DOWNLOAD '+self.ident+' '+self.sha+'>>>',NEW)
+        self.assertFalse(path.exists())
+        with contextlib.closing(host.db_open()) as d:
+            self.assertEqual(d.execute('SELECT target,state FROM download_attempt').fetchone(),(OLD,'quarantined'))
+            self.assertEqual(d.execute("SELECT target,state FROM jobs WHERE id='historic'").fetchone(),(OLD,'submitted'))
+            self.assertEqual(d.execute("SELECT target FROM jobs WHERE id=?",('download-recovered-'+self.ident,)).fetchone(),(NEW,))
+
+    def test_project_recovery_other_project_rejected(self):
+        path=self.home/'Downloads'/self.name; path.write_bytes(b'test')
+        other=OLD.replace('project-test','other-project')
+        with contextlib.closing(host.db_open()) as d,d: d.execute("INSERT INTO download_attempt VALUES (?,?,?,?,?,'failed')",(self.ident,other,self.name,'0'*64,0))
+        self.assertEqual(kit.michi15_download_evidence(NEW)['integrity'],[])
+        with self.assertRaises(kit.KitError): kit.michi15_recover('<<<KIT-RECOVER-DOWNLOAD '+self.ident+' '+self.sha+'>>>',NEW)
+        self.assertEqual(path.read_bytes(),b'test')
+
+    def test_project_recovery_newer_attempt_blocks(self):
+        path=self.home/'Downloads'/self.name; path.write_bytes(b'test')
+        with contextlib.closing(host.db_open()) as d,d:
+            d.execute("INSERT INTO download_attempt VALUES (?,?,?,?,?,'failed')",(self.ident,OLD,self.name,'0'*64,0))
+            d.execute("INSERT INTO download_attempt VALUES (?,?,?,?,?,'pending')",('op-'+str(uuid.uuid4()),NEW,self.name,self.sha,0))
+        with self.assertRaises(kit.KitError): kit.michi15_recover('<<<KIT-RECOVER-DOWNLOAD '+self.ident+' '+self.sha+'>>>',NEW)
+        self.assertTrue(path.exists())
+
+    def test_project_resume_cancelled_review(self):
+        path='docs/comunicaciones/privado/sesiones/2026-12-02-simulacion.md'; text='approved'
+        (self.data/'approved-plan.json').write_text(json.dumps({'path':path,'digest':hashlib.sha256(text.encode()).hexdigest(),'base':COMMIT}))
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('review-K-E014',?,'Retained','submitted')",(OLD,))
+            d.execute("INSERT INTO dispatch_review VALUES (?,?,?,?,?,?,'cancelled',?,?,?)",('K-E014','ia-ag1','nuevo',COMMIT,'old',OLD,'eyes-'+'4'*32,1.0,'old'))
+        with patch.object(kit,'blob',return_value=text),patch.object(kit,'board',return_value=(False,[])),patch.object(kit,'next_task',return_value=('K-E014','nuevo')),patch.object(kit,'approved_dispatch',return_value=True),patch.object(kit,'refresh_agents',return_value=('repo',COMMIT)),patch.object(kit,'open_tabs',return_value={'ia-ag1'}),patch.object(kit,'dispatch_pending') as send:
+            self.assertEqual(kit.michi18_resume_reviews('repo',COMMIT,{'ia-ag1':'nuevo'},path,NEW),['K-E014']); send.assert_not_called()
+        with contextlib.closing(kit.delivery_db()) as d:
+            self.assertEqual(d.execute('SELECT target,state,capture,captured,identity FROM dispatch_review').fetchone(),(NEW,'pending',None,None,None))
+            self.assertEqual(d.execute('SELECT target,state FROM jobs WHERE id=?',('review-K-E014',)).fetchone(),(OLD,'submitted'))
+            self.assertEqual(d.execute('SELECT target,scope FROM project_review_history').fetchone(),(OLD,'old'))
+            fresh=d.execute('SELECT receipt FROM project_review_receipt').fetchone()[0]
+            self.assertEqual(d.execute('SELECT target,state FROM jobs WHERE id=?',(fresh,)).fetchone(),(NEW,'pending'))
+            self.assertIsNone(host.capture_review(d,NEW))
+            d.execute("UPDATE jobs SET state='submitted' WHERE id=?",(fresh,))
+            # A confirmed notice alone cannot authorize a new capture.
+            self.assertIsNone(host.capture_review(d,NEW))
+            scope=d.execute("SELECT value FROM settings WHERE key='doctor_session'").fetchone()[0]
+            pid=host.os.getpid()
+            lease=uuid.uuid4().hex
+            meta={'scope':scope,'lease':lease,'boot':host.boot_id(),'expires':host.time.time()+60,'pid':pid,'start':pathlib.Path('/proc/'+str(pid)+'/stat').read_text().rsplit(')',1)[1].split()[19]}
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('eyes_auto_lease',?)",(lease,))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('eyes_auto_meta',?)",(json.dumps(meta),))
+            self.assertEqual(host.capture_review(d,NEW),'K-E014')
+        kit.doctor_session_end()
+
 
 if __name__=='__main__': unittest.main(verbosity=2)
