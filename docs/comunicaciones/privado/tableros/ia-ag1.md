@@ -2,11 +2,11 @@
 
 ## En curso
 
-(nada)
+- [K-E014](../encargos/activos/K-E014-simulacion-s15.md) · S15 · Diagnóstico controlado · normal
 
 ## Pendientes
 
-- [K-E014](../encargos/activos/K-E014-simulacion-s15.md) · S15 · Diagnóstico controlado · normal
+(nada)
 
 ## Bloqueados
 

@@ -3,7 +3,7 @@ id: K-E014
 titulo: S15 · Diagnóstico controlado
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: normal
 contexto: nuevo
 creado: 2026-12-02
