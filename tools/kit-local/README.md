@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.27
+# Kit Local 0.3.0-pre2.36.28
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.27.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.28.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.27 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.28 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -154,3 +154,8 @@ Pruebas focalizadas incluidas en test_update.py: falta validar transporte, captu
 El distintivo muestra WD mientras coincidan la autorización nativa y la sesión local del navegador, WD… durante espera y WD! en incidencias; el tooltip conserva el estado operativo. No se restaura una autorización perdida al recargar Firefox. El cierre de sesión revoca en la misma transacción los avisos Watchdog pendientes y sus permisos de imagen, conserva bytes e historial, y no resuelve envíos inciertos o en tránsito. `<<<KIT-DIAG-WATCHDOG>>>` consulta el estado y los permisos de imagen del chat vinculado sin revelar identificadores ni contenido. Puede circular por el carril de diagnóstico si la cola ordinaria está pausada.
 
 Las pruebas focalizadas usan SQLite temporal y el mismo transporte nativo del menú de recuperación, verifican aislamiento de otros chats, revocación, y las funciones de distintivo y menú con Node. No simulan consentimiento ni certifican el clic real de Firefox, la apariencia real del distintivo o la revisión independiente.
+
+
+## .28: diagnóstico y recuperación de PR
+
+Michi PR/Exec conserva los preflight completos, la revisión, la identidad de rama y base, los bloqueos, el token de un solo uso y el registro previo al POST. Los preflight de lectura esperan una entrega reclamada hasta el límite existente y pueden repetir **una sola vez** el snapshot completo ante fallo transitorio de lectura reconocido o entrega reclamada; comprueban otra vez el vínculo, agentes y estado. Los cambios de identidad y demás bloqueos no se reintentan. Nunca se reintenta automáticamente el POST, merge ni instalación. El diagnóstico identifica etapa, categoría fija, código HTTP o de retorno acotado y estado local de intento, sin texto bruto, credenciales ni contenido de chats. Un token incierto no se reutiliza. Las pruebas son simuladas, no certifican la causa exacta de los fallos .27 ni la creación real de una PR con .28 hasta el próximo Build.
