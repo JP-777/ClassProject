@@ -1013,4 +1013,30 @@ class Michi23(unittest.TestCase):
         with patch.object(kit,'eyes_identity',side_effect=[identity,identity,('org.kde.konsole',':1.3','/Sessions/1','/Windows/1')]),patch.object(kit.shutil,'which',return_value='/qdbus'),patch.object(kit,'tile_konsole',return_value=True),patch.object(kit,'run',return_value=types.SimpleNamespace(returncode=0,stdout='4')) as run,patch.object(kit,'log'):
             self.assertFalse(kit.select_agent_tab('ia-ag1',tile=True)); run.assert_called_once()
 
+
+
+    def test_michi24_pr_wait_budget(self):
+        with patch.object(kit,'michi13_wait_delivery',return_value=None) as wait:
+            kit.michi24_pr_idle(NEW)
+            wait.assert_called_once_with(NEW,seconds=60)
+
+    def test_michi24_pr_guard_fails_closed(self):
+        for reason in ('delivery_claimed','binding_changed','doctor_active','eyes_active','dispatch_active','PRIVATE'):
+            with patch.object(kit,'michi13_wait_delivery',return_value=reason):
+                with self.assertRaises(kit.KitError) as error:
+                    kit.michi24_pr_idle(NEW)
+                self.assertIn(reason if reason!='PRIVATE' else 'unknown',str(error.exception))
+                self.assertNotIn('PRIVATE',str(error.exception))
+
+    def test_michi24_pr_waits_for_claim_release(self):
+        with patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'delivery_db'),patch.object(kit,'michi13_guard',side_effect=['delivery_claimed','delivery_claimed',None]),patch.object(kit.time,'sleep') as sleep,patch.object(kit.time,'monotonic',side_effect=[0,9,12]):
+            kit.michi24_pr_idle(NEW)
+            self.assertEqual(sleep.call_count,2)
+
+    def test_michi24_pr_wait_never_overrides_other_guard(self):
+        with patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'delivery_db'),patch.object(kit,'michi13_guard',side_effect=['delivery_claimed','doctor_active']),patch.object(kit.time,'sleep') as sleep,patch.object(kit.time,'monotonic',side_effect=[0,9]):
+            with self.assertRaisesRegex(kit.KitError,'doctor_active'):
+                kit.michi24_pr_idle(NEW)
+            sleep.assert_called_once()
+
 if __name__=='__main__': unittest.main(verbosity=2)
