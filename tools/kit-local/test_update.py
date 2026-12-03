@@ -894,4 +894,70 @@ assert.equal(michi21Assessment([],'<<<KIT-UNKNOWN>>>'),'INVALID_COMMAND');
                 msg=d.execute('SELECT message FROM publication_receipt').fetchone()[0]
                 self.assertIn('manual_fallback',msg); self.assertIn('30 s',msg); self.assertIn('pausa: sí',msg)
 
+
+class Michi22(unittest.TestCase):
+    def test_michi22_session_dialog_policy(self):
+        with patch.object(kit,'timed_dialog',return_value=True) as d:
+            ok,_=kit.michi22_session_dialog('--textbox','plan','850','600',seconds=30)
+            self.assertTrue(ok); self.assertEqual(d.call_args.kwargs['seconds'],30)
+            self.assertTrue(d.call_args.kwargs['focus_required']); self.assertFalse(d.call_args.kwargs['manual'])
+            kit.michi22_session_dialog('--yesno','open',seconds=3)
+            self.assertEqual(d.call_args.kwargs['seconds'],3)
+            kit.michi22_session_dialog('--yesno','open',seconds=3,manual=True)
+            self.assertTrue(d.call_args.kwargs['manual'])
+
+    def test_michi22_opening_and_conflict(self):
+        sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan'; path=pathlib.Path('/fake')
+        with tempfile.TemporaryDirectory() as td,contextlib.ExitStack() as st:
+            mocks={n:st.enter_context(patch.object(kit,n,**kw)) for n,kw in {
+                'DATA':{'new':pathlib.Path(td)},'delivery_target':{'return_value':NEW},'michi22_session_guard':{},
+                'refresh_agents':{'return_value':(path,sha)},'plan_today':{'return_value':(plan,team)},
+                'open_tabs':{'return_value':set()},'michi18_plan_approved':{'return_value':False},'board':{'return_value':(False,[])},
+                'michi22_session_recheck':{'return_value':path},'michi22_session_dialog':{'return_value':(True,{'mode':'timer'})},
+                'checked_script':{'return_value':path},'run':{},'speak':{},'doctor_session_begin':{},'select_agent_tab':{'return_value':True},'queue_delivery':{},'log':{}
+            }.items()}
+            kit.start_session(True,target=NEW)
+            self.assertEqual([c.kwargs['seconds'] for c in mocks['michi22_session_dialog'].call_args_list],[30,3])
+            self.assertEqual(mocks['michi22_session_recheck'].call_count,2); mocks['run'].assert_called_once()
+            self.assertIn('aprobación timer',mocks['queue_delivery'].call_args.args[2]); self.assertTrue((pathlib.Path(td)/'approved-plan.json').is_file())
+            mocks['run'].reset_mock(); mocks['open_tabs'].return_value={'ia-ag1'}
+            with self.assertRaises(kit.OperationError) as e: kit.start_session(True,target=NEW)
+            self.assertEqual(e.exception.code,'SESSION_CONFLICT'); mocks['run'].assert_not_called()
+            mocks['open_tabs'].return_value=set(); mocks['michi22_session_dialog'].return_value=(False,{'mode':'cancelled'})
+            kit.start_session(True,target=NEW); mocks['run'].assert_not_called()
+            self.assertIn('cancelada',mocks['queue_delivery'].call_args.args[2])
+
+    def test_michi22_recheck_rejects_changed_main(self):
+        with patch.object(kit,'michi22_session_guard'),patch.object(kit,'refresh_agents',return_value=(None,'b'*40)),patch.object(kit,'open_tabs') as tabs:
+            with self.assertRaises(kit.OperationError) as e: kit.michi22_session_recheck('a'*40,{'ia-ag1':'nuevo'},'plan','text',False,set(),NEW)
+            self.assertEqual(e.exception.code,'SESSION_CHANGED'); tabs.assert_not_called()
+
+    def test_michi22_portal_read_only_report(self):
+        with patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'michi22_portal_capability',return_value={'version':4,'window':True,'restore_protocol':True,'identity_guaranteed':False}),patch.object(kit,'queue_delivery') as q:
+            kit.michi22_portal_report(NEW)
+            msg=q.call_args.args[2]; self.assertIn('"identity_guaranteed": false',msg); self.assertIn('No se solicitó una captura',msg)
+        with patch.object(kit,'delivery_target',return_value=OLD),patch.object(kit,'michi22_portal_capability') as probe:
+            with self.assertRaises(kit.KitError): kit.michi22_portal_report(NEW)
+            probe.assert_not_called()
+
+    def test_michi22_session_diagnostic_is_bounded(self):
+        self.assertIn('SESSION_CONFLICT',kit.michi22_session_failure(kit.OperationError('SESSION_CONFLICT','PRIVATE TEXT')))
+        self.assertNotIn('PRIVATE TEXT',kit.michi22_session_failure(kit.KitError('PRIVATE TEXT')))
+        self.assertIn('SESSION_NO_PLAN',kit.michi22_session_failure(kit.KitError('No hay plan para hoy. Pide a Cat que lo prepare.')))
+
+    def test_michi22_native_session_failure_outside_doctor(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)),patch.object(host,'DATA',pathlib.Path(td)),patch.object(kit,'log'),patch.object(kit,'_notice_event') as notice:
+            op='op-'+str(uuid.uuid4())
+            with contextlib.closing(host.db_open()) as d,d:
+                host.handle(d,{'op':'bind','url':NEW})
+                host.handle(d,{'op':'submitBlock','url':NEW,'id':op,'payload':kit.START_SIM})
+            with contextlib.closing(kit.history()) as d,patch.object(kit,'handle',side_effect=kit.OperationError('SESSION_CONFLICT','PRIVATE TEXT')) as handle:
+                kit.process_outgoing(d); kit.process_outgoing(d); handle.assert_called_once()
+            with contextlib.closing(kit.delivery_db()) as d:
+                self.assertFalse(kit.doctor_active(d))
+                self.assertEqual(d.execute('SELECT state,payload FROM outgoing WHERE id=?',(op,)).fetchone(),('failed',''))
+                target,message,state=d.execute('SELECT target,message,state FROM jobs WHERE id=?',('session-error-'+op,)).fetchone()
+                self.assertEqual((target,state),(NEW,'pending')); self.assertIn('SESSION_CONFLICT',message); self.assertNotIn('PRIVATE TEXT',message)
+            notice.assert_called_once()
+
 if __name__=='__main__': unittest.main(verbosity=2)
