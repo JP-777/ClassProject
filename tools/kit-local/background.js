@@ -8,7 +8,23 @@ function canonical(value) {
   try { const u = new URL(value); if (u.origin === 'https://chatgpt.com' && /^\/(?:g\/[A-Za-z0-9_-]+\/)?c\/[A-Za-z0-9_-]{8,128}\/?$/.test(u.pathname)) return u.origin + u.pathname.replace(/\/$/, ''); } catch (_) {}
   return null;
 }
+// .27: show authoritative host lease only when the browser still owns it.
+function michi27Sync(status) {
+  if (!michi26Session) return false;
+  if (!status?.ok || status.target!==michi26Session.url || status.watchdogLease!==michi26Session.lease) {michi26Session=null;return true;}
+  return false;
+}
+function michi27Badge(text,title) {
+  if (!michi26Session) return {text,title};
+  return {text:text==='!'?'WD!':text==='...'?'WD…':'WD',title:'Michi Watchdog activo · '+title+' ['+text+']'};
+}
+async function michi27QueueRequest(status,url) {
+  if(!status?.ok||status.target!==url||!status.queueReviewAllowed||status.guiBusy) return {ok:false,error:'Informe: hay una entrega o diálogo en curso'};
+  return native({op:'submitBlock',url,id:'op-'+crypto.randomUUID(),payload:'<<<KIT-DELIVERY-STATUS>>>'});
+}
+
 async function badge(text, title, color='#375A86') {
+  ({text,title}=michi27Badge(text,title));
   await browser.browserAction.setBadgeText({text});
   await browser.browserAction.setBadgeBackgroundColor({color});
   await browser.browserAction.setTitle({title});
@@ -17,10 +33,10 @@ browser.browserAction.onClicked.addListener(async tab => {
   try {
     const url = canonical(tab.url);
     if (!url) { await badge('!', 'Abre el chat de Kit antes de vincular', '#A33'); return; }
-    const old = await native({op:'peek'});
-    if (old.target === url) { await native({op:'unbind'}); await badge('OFF','Kit Local desvinculado'); return; }
+    const old = await native({op:'peek'}); michi27Sync(old);
+    if (old.target === url) { await native({op:'unbind'}); michi26Session=null; await badge('OFF','Kit Local desvinculado'); return; }
     const result = await native({op:'bind',url});
-    if (!result.ok) throw Error('Vinculación rechazada');
+    if (!result.ok) throw Error('Vinculación rechazada'); michi26Session=null;
     await badge('ON','Chat de Kit vinculado. Pulsa de nuevo en este chat para desvincular.');
   } catch (_) { await badge('!', 'No se pudo vincular: comprueba el host de Kit Local', '#A33'); }
 });
@@ -35,17 +51,16 @@ const wdMenus=[['michi26-start30','Iniciar sesión desarrollo/diagnóstico (30 s
 browser.menus.removeAll().then(()=>{for(const [id,title] of wdMenus) browser.menus.create({id,title,contexts:['browser_action']});}).catch(()=>{});
 browser.menus.onClicked.addListener(async(info,tab)=>{
   try {
-    const url=canonical(tab?.url),status=await native({op:'peek'});
+    const url=canonical(tab?.url),status=await native({op:'peek'});michi27Sync(status);
     if(!url||url!==status.target||!tab.active||!(await browser.windows.get(tab.windowId)).focused) return;
     const same=(await browser.tabs.query({url:'https://chatgpt.com/*'})).filter(t=>canonical(t.url)===url);
     if(same.length!==1||same[0].id!==tab.id) return;
     if(info.menuItemId==='michi26-queue') {
-      if(!status.queueReviewAllowed||status.guiBusy) {await badge('!','Informe: hay una entrega o diálogo en curso','#A33');return;}
-      const r=await native({op:'submitBlock',url,id:'op-'+crypto.randomUUID(),payload:'<<<KIT-DELIVERY-STATUS>>>'});
+      const r=await michi27QueueRequest(status,url);
       await badge(r.ok?'CP':'!',r.ok?'Informe de cola solicitado por JP':'Informe no aceptado');return;
     }
     if(info.menuItemId==='michi26-stop') {
-      await native({op:'watchdogStop',url});michi26Session=null;await badge('RDY','Michi Watchdog: sesión finalizada');return;
+      const r=await native({op:'watchdogStop',url});if(r.ok){michi26Session=null;await badge('RDY','Michi Watchdog: sesión finalizada');}else await badge('!','Cierre Watchdog no confirmado','#A33');return;
     }
     if(!['michi26-start30','michi26-start60'].includes(info.menuItemId)) return;
     const lease=crypto.randomUUID(),seconds=info.menuItemId==='michi26-start60'?60:30,startTime=Date.now();
@@ -89,7 +104,7 @@ async function tick() {
   if (running) return; running = true;
   let job = null;
   try {
-    let status = await native({op:'peek'});
+    let status = await native({op:'peek'}); if(michi27Sync(status)) await badge(status.target?'RDY':'OFF','Michi Watchdog: autorización local terminada');
     if (!status.ok || !status.target) return;
     const tabs = (await browser.tabs.query({url:'https://chatgpt.com/*'})).filter(t => canonical(t.url) === status.target);
     if (tabs.length !== 1) { if (!status.id) return; await badge('...', 'Entrega pendiente: abre una sola pestaña del chat vinculado'); return; }
@@ -167,7 +182,7 @@ async function tick() {
         const evidence=await browser.tabs.sendMessage(tab.id,{op:'reconcile',target:status.target,review:status.review});
         const ids=(evidence?.ids||[]).filter(id=>status.review.some(j=>j.id===id));
         const imageIds=(evidence?.imageIds||[]).filter(id=>status.review.some(j=>j.id===id && j.image));
-        if (ids.length || imageIds.length) {await native({op:'confirmSeen',url:status.target,ids,imageIds}); status=await native({op:'peek'}); if (!status.ok || status.target!==canonical(tab.url) || status.guiBusy) return;}
+        if (ids.length || imageIds.length) {await native({op:'confirmSeen',url:status.target,ids,imageIds}); status=await native({op:'peek'}); if(michi27Sync(status)) await badge(status.target?'RDY':'OFF','Michi Watchdog: autorización local terminada'); if (!status.ok || status.target!==canonical(tab.url) || status.guiBusy) return;}
       } catch (_) { /* Unproven deliveries stay unresolved. */ }
     }
     if (status.paused) {
@@ -175,7 +190,7 @@ async function tick() {
       try {
         const scan=await browser.tabs.sendMessage(tab.id,{op:'autoScan',target:status.target,allowCopy:true,nativeQueue:true});
         const raw=scan?.outgoing?.payload;
-        if (typeof raw==='string' && (raw==='<<<KIT-DELIVERY-STATUS>>>' || /^<<<KIT-DELIVERY-RESOLVE queue-report-[a-f0-9]{32} [A-Za-z0-9_-]{1,180} (submitted|cancelled|retry)>>>$/.test(raw))) {
+        if (typeof raw==='string' && (raw==='<<<KIT-DELIVERY-STATUS>>>' || raw==='<<<KIT-DIAG-WATCHDOG>>>' || /^<<<KIT-DELIVERY-RESOLVE queue-report-[a-f0-9]{32} [A-Za-z0-9_-]{1,180} (submitted|cancelled|retry)>>>$/.test(raw))) {
           const result=await native({op:'submitBlock',url:status.target,...scan.outgoing});
           if (result.ok) await browser.tabs.sendMessage(tab.id,{op:'autoAck',target:status.target,id:scan.outgoing.id});
           return;

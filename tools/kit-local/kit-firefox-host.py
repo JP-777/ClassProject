@@ -7,12 +7,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 DATA = Path.home() / '.local/share/kit-local'
 EXT = 'kit-local@classproject.local'
-REMOTE_COMMANDS = frozenset(['<<<KIT-DIAG-PORTAL>>>', '<<<KIT-TEST>>>', '<<<KIT-AUTOCOPY-TEST>>>', '<<<KIT-AUTOCOPY-TEST-2>>>', '<<<KIT-AUTOCOPY-TEST-3>>>', '<<<KIT-SESSION>>>', '<<<KIT-SESSION-SIMULATION>>>', '<<<KIT-SESSION-SIMULATION-2>>>', '<<<KIT-SEND-TEST>>>', '<<<KIT-ROUNDTRIP-TEST>>>', '<<<KIT-DELIVERY-STATUS>>>', '<<<KIT-COPY-RESULT>>>', '<<<KIT-RESUME-PENDING>>>', '<<<KIT-HISTORY>>>', '<<<KIT-SOUND-TEST>>>', '<<<KIT-SOUND-SETTINGS>>>', '<<<KIT-EYES-CAPTURE>>>', '<<<KIT-EYES-CAPTURE-TEST>>>', '<<<KIT-DIAGNOSTIC-CAPTURE>>>', '<<<KIT-CHECK-AGENT>>>', '<<<KIT-EYES-AUTONOMOUS>>>', '<<<KIT-EYES-AUTONOMOUS-TEST>>>', '<<<KIT-EYES-AUTONOMOUS-STOP>>>', '<<<KIT-SESSION-END>>>', '<<<KIT-OP-STATUS>>>', '<<<KIT-DIAG-MERGE>>>', '<<<KIT-DIAG-FLOW>>>', '<<<KIT-DIAG-DOWNLOAD>>>', '<<<KIT-DIAG-UPDATE>>>', '<<<KIT-DIAG-TEST>>>', '<<<KIT-DOWNLOAD-CYCLE-START>>>', '<<<KIT-DOWNLOAD-CYCLE-STOP>>>', '<<<KIT-DIAG-RELOAD>>>'])
+REMOTE_COMMANDS = frozenset(['<<<KIT-DIAG-PORTAL>>>', '<<<KIT-TEST>>>', '<<<KIT-AUTOCOPY-TEST>>>', '<<<KIT-AUTOCOPY-TEST-2>>>', '<<<KIT-AUTOCOPY-TEST-3>>>', '<<<KIT-SESSION>>>', '<<<KIT-SESSION-SIMULATION>>>', '<<<KIT-SESSION-SIMULATION-2>>>', '<<<KIT-SEND-TEST>>>', '<<<KIT-ROUNDTRIP-TEST>>>', '<<<KIT-DELIVERY-STATUS>>>', '<<<KIT-COPY-RESULT>>>', '<<<KIT-RESUME-PENDING>>>', '<<<KIT-HISTORY>>>', '<<<KIT-SOUND-TEST>>>', '<<<KIT-SOUND-SETTINGS>>>', '<<<KIT-EYES-CAPTURE>>>', '<<<KIT-EYES-CAPTURE-TEST>>>', '<<<KIT-DIAGNOSTIC-CAPTURE>>>', '<<<KIT-CHECK-AGENT>>>', '<<<KIT-EYES-AUTONOMOUS>>>', '<<<KIT-EYES-AUTONOMOUS-TEST>>>', '<<<KIT-EYES-AUTONOMOUS-STOP>>>', '<<<KIT-SESSION-END>>>', '<<<KIT-OP-STATUS>>>', '<<<KIT-DIAG-MERGE>>>', '<<<KIT-DIAG-FLOW>>>', '<<<KIT-DIAG-DOWNLOAD>>>', '<<<KIT-DIAG-UPDATE>>>', '<<<KIT-DIAG-TEST>>>', '<<<KIT-DOWNLOAD-CYCLE-START>>>', '<<<KIT-DOWNLOAD-CYCLE-STOP>>>', '<<<KIT-DIAG-RELOAD>>>', '<<<KIT-DIAG-WATCHDOG>>>'])
 DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9]{32}>>>')
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.27-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.28-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -172,7 +172,7 @@ def revoke_stale_eyes(db):
 
 def queue_lane(db,target):
     if db.execute("SELECT 1 FROM jobs WHERE state='claimed'").fetchone(): return None
-    return db.execute("SELECT id FROM jobs WHERE target=? AND state='pending' AND (((id GLOB 'queue-report-*' OR id GLOB 'queue-resolution-*') AND NOT EXISTS (SELECT 1 FROM images WHERE images.id=jobs.id)) OR id IN (SELECT job FROM michi26_watchdog_events WHERE target=jobs.target)) ORDER BY rowid LIMIT 1",(target,)).fetchone()
+    return db.execute("SELECT id FROM jobs WHERE target=? AND state='pending' AND (((id GLOB 'queue-report-*' OR id GLOB 'queue-resolution-*' OR id GLOB 'watchdog-status-*') AND NOT EXISTS (SELECT 1 FROM images WHERE images.id=jobs.id)) OR id IN (SELECT job FROM michi26_watchdog_events WHERE target=jobs.target)) ORDER BY rowid LIMIT 1",(target,)).fetchone()
 
 
 def next_job(db, target):
@@ -239,6 +239,8 @@ def michi26_cleanup(db,target):
     x=michi26_lease(db,target); lease=x['lease'] if x else ''
     db.execute("UPDATE jobs SET state='cancelled',note='Sesión Watchdog vencida o revocada; evidencia conservada' WHERE state='pending' AND id IN (SELECT job FROM michi26_watchdog_events WHERE target<>? OR lease<>?)",(target or '',lease))
     db.execute("UPDATE jobs SET state='cancelled',note='Permiso de captura Watchdog vencido; evidencia conservada' WHERE state='pending' AND id IN (SELECT job FROM michi26_watchdog_events) AND id IN (SELECT id FROM images) AND id NOT IN (SELECT id FROM image_approvals WHERE expires>?)",(time.time(),))
+    db.execute("DELETE FROM image_approvals WHERE id IN (SELECT job FROM michi26_watchdog_events WHERE target<>? OR lease<>?)",(target or '',lease))
+    db.execute("DELETE FROM image_approvals WHERE id IN (SELECT job FROM michi26_watchdog_events JOIN jobs ON jobs.id=michi26_watchdog_events.job WHERE jobs.state='cancelled')")
     if not x: db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe')")
     return x
 
@@ -390,14 +392,14 @@ def handle(db, m):
         if boot:
             db.execute("UPDATE jobs SET state='uncertain',note='Reinicio detectado durante entrega; no se reenvía automáticamente' WHERE state='claimed' AND id IN (SELECT id FROM claim_boot WHERE boot<>?)",(boot,))
         if not target: return {'ok': True, 'target': None}
-        michi26_cleanup(db,target)
+        wd=michi26_cleanup(db,target)
         download_poll(db,target)
         stopped = paused(db, target)
         lane = queue_lane(db,target) if stopped else None
         row = lane if stopped else next_job(db,target)
         review = [{'id':r[0],'message':r[1],'image':bool((r[0].startswith('eyes-') and re.fullmatch(r'eyes-stop-[a-f0-9]{32}',r[0]) is None) or db.execute('SELECT 1 FROM images WHERE id=?',(r[0],)).fetchone())} for r in db.execute("SELECT id,message FROM jobs WHERE target=? AND state='uncertain' ORDER BY CASE WHEN (id GLOB 'eyes-*' AND id NOT GLOB 'eyes-stop-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]') THEN 1 ELSE 0 END,rowid DESC LIMIT 12",(target,))]
         held = db.execute("SELECT count(*) FROM jobs WHERE target=? AND state IN ('uncertain','blocked')",(target,)).fetchone()[0]
-        return {'ok': True, 'target': target, 'paused':stopped, 'queueLane':bool(lane), 'queueReviewAllowed':not bool(db.execute("SELECT 1 FROM jobs WHERE state='claimed'").fetchone()), 'review':review, 'held':held, 'captureReview':capture_review(db,target), 'pendingDeliveries':db.execute("SELECT count(*) FROM jobs WHERE target=? AND state='pending'",(target,)).fetchone()[0], 'outgoing':db.execute("SELECT count(*) FROM outgoing WHERE target=? AND state IN ('pending','processing')",(target,)).fetchone()[0], 'id': row[0] if row else None, 'guiBusy': gui_busy(), 'autoMode':doctor_active(db) or bool(db.execute("SELECT value FROM settings WHERE key='eyes_auto_lease'").fetchone()), 'autoFocus': db.execute("SELECT value FROM settings WHERE key='auto_focus'").fetchone() != ('0',)}
+        return {'ok': True, 'target': target, 'paused':stopped, 'queueLane':bool(lane), 'watchdogLease':wd['lease'] if wd else None, 'queueReviewAllowed':not bool(db.execute("SELECT 1 FROM jobs WHERE state='claimed'").fetchone()), 'review':review, 'held':held, 'captureReview':capture_review(db,target), 'pendingDeliveries':db.execute("SELECT count(*) FROM jobs WHERE target=? AND state='pending'",(target,)).fetchone()[0], 'outgoing':db.execute("SELECT count(*) FROM outgoing WHERE target=? AND state IN ('pending','processing')",(target,)).fetchone()[0], 'id': row[0] if row else None, 'guiBusy': gui_busy(), 'autoMode':doctor_active(db) or bool(db.execute("SELECT value FROM settings WHERE key='eyes_auto_lease'").fetchone()), 'autoFocus': db.execute("SELECT value FROM settings WHERE key='auto_focus'").fetchone() != ('0',)}
     if op == 'confirmSeen':
         if canonical(m.get('url')) != target: raise ValueError('Chat distinto del vinculado')
         ids=m.get('ids')
