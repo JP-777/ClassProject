@@ -28,7 +28,11 @@ Verificar la publicación de un encargo literal del plan mediante temporizador d
 
 ## Lista de comprobación
 
-- [ ] Plan aprobado.
-- [ ] Publicación mediante temporizador de tres segundos.
-- [ ] Resultado verificado.
-- [ ] Sesión cerrada.
+- [x] Plan aprobado.
+- [x] Publicación mediante temporizador de tres segundos.
+- [x] Resultado verificado.
+- [x] Sesión cerrada.
+
+## Revisión adicional de .22
+
+S17 ya terminó. Esta reapertura solo comprueba la revisión del plan modificado (30 s) y la confirmación de apertura (3 s). No despachar encargos ni repetir S17. Cerrar la sesión al recibir el resultado. Pendiente de revisión de Cat.
