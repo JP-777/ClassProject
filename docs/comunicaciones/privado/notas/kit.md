@@ -1,5 +1,25 @@
 # Notas de contexto de Kit
 
+## Actualización vigente — 2026-12-03
+
+Esta sección prevalece sobre el estado técnico histórico de .20 y la planificación de .21 que se conservan debajo.
+
+- Kit Local 0.3.0-pre2.36.28 instalado; extensión 0.3.36.28 y servicio activo.
+- PR #28 fusionada: 112927ed304345f29993eba0c7af581532d796f2.
+- SHA256: 3a5e2b7e3af7d83cea5942e45a2c8426c1507986ebdfc38fa13f5cf61cdbee56.
+- Ida y vuelta: test-565b0a4faa134285abfdf46bb5776c09.
+- Indicador WD, aviso real con captura y menú independiente de recuperación probados.
+- JP solicita cierre automático de las sesiones de desarrollo, diagnóstico y trabajo al concluir las validaciones.
+- Usar el comando existente KIT-SESSION-END y verificar posteriormente la revocación. No exigir otro clic de cierre ni ampliar los permisos de inicio o captura.
+- Cierre real confirmado: session-end-f3c007ffc46a4dbe9354f9d7ef1381ef.
+- Revocación confirmada: watchdog-status-c9daa1ec5dff43f284b34c54d3b6f1af. Sesión inactiva, cero permisos de imagen y cero entregas abiertas de Watchdog.
+- Informe: docs/comunicaciones/privado/sesiones/2026-12-03-kit-local.md.
+- .28 incorpora recuperación acotada de lecturas y diagnósticos de PR/Exec. La PR #28 se creó automáticamente todavía bajo .27.
+- No se necesita .29 para el cierre automático. No generar versiones innecesarias.
+- Pendiente de revisión de Cat: política de cierre, PR #26–28 y evidencias de C-E003.
+- Completar publicación de K-012, bitácora y registro de decisiones sin perder historial.
+- No declarar C-E003 terminado sin aceptación de Cat. Retomar el benchmark oficial según autorización de JP.
+
 ## Identidad y reglas
 - Kit es la mano izquierda de Class Project; JP dirige y Cat supervisa.
 - Responder en español. Fuente de verdad: JP-777/ClassProject, rama main.
