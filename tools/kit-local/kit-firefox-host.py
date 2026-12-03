@@ -12,7 +12,7 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.26-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.27-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -128,6 +128,7 @@ def db_open():
     db.execute('CREATE TABLE IF NOT EXISTS project_review_receipt (task TEXT,scope TEXT,receipt TEXT UNIQUE,PRIMARY KEY(task,scope))')
     db.execute('CREATE TABLE IF NOT EXISTS claim_boot (id TEXT PRIMARY KEY, boot TEXT NOT NULL)')
     db.execute("CREATE TABLE IF NOT EXISTS download_attempt (id TEXT PRIMARY KEY,target TEXT,name TEXT,sha TEXT,deadline REAL,state TEXT)")
+    db.execute("CREATE TABLE IF NOT EXISTS michi26_watchdog_events (target TEXT,turn TEXT,lease TEXT,job TEXT UNIQUE,created REAL,PRIMARY KEY(target,turn))")
     db.commit()
     return db
 
@@ -154,7 +155,7 @@ def gui_busy():
 
 
 # Images and poll notices are independent of ordered project messages.
-AUX = "((id GLOB 'eyes-*' AND id NOT GLOB 'eyes-stop-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]') OR id GLOB 'poll-error-*' OR id GLOB 'poll-recovered-*' OR id GLOB 'diag-error-*' OR id GLOB 'check-agent-*')"
+AUX = "((id GLOB 'eyes-*' AND id NOT GLOB 'eyes-stop-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]') OR id GLOB 'poll-error-*' OR id GLOB 'poll-recovered-*' OR id GLOB 'diag-error-*' OR id GLOB 'check-agent-*' OR id GLOB 'watchdog-*')"
 
 def paused(db, target):
     return bool(db.execute("SELECT 1 FROM jobs WHERE state='claimed' OR (target=? AND state IN ('uncertain','blocked') AND NOT "+AUX+") LIMIT 1", (target,)).fetchone())
@@ -171,7 +172,7 @@ def revoke_stale_eyes(db):
 
 def queue_lane(db,target):
     if db.execute("SELECT 1 FROM jobs WHERE state='claimed'").fetchone(): return None
-    return db.execute("SELECT id FROM jobs WHERE target=? AND state='pending' AND (id GLOB 'queue-report-*' OR id GLOB 'queue-resolution-*') AND NOT EXISTS (SELECT 1 FROM images WHERE images.id=jobs.id) ORDER BY rowid LIMIT 1",(target,)).fetchone()
+    return db.execute("SELECT id FROM jobs WHERE target=? AND state='pending' AND (((id GLOB 'queue-report-*' OR id GLOB 'queue-resolution-*') AND NOT EXISTS (SELECT 1 FROM images WHERE images.id=jobs.id)) OR id IN (SELECT job FROM michi26_watchdog_events WHERE target=jobs.target)) ORDER BY rowid LIMIT 1",(target,)).fetchone()
 
 
 def next_job(db, target):
@@ -218,19 +219,121 @@ def image_failure_stage(note):
     return 'unknown'
 
 
+
+# .26: diagnostic session separate from Doctor's agent authorization.
+# Only a fixed browser-menu gesture can create this lease. Never shell or Git.
+WD_REASONS=('ambiguous','body_unknown','turn_not_seen_live','no_activity','no_command')
+
+def michi26_lease(db,target):
+    try:
+        row=db.execute("SELECT value FROM settings WHERE key='watchdog_session'").fetchone()
+        x=json.loads(row[0]); boot=boot_id()
+        if not boot or x['boot']!=boot or x['target']!=target or not time.time()<x['expires'] or x['seconds'] not in (30,60): return None
+        if x['mode']=='work':
+            if not doctor_active(db) or db.execute("SELECT value FROM settings WHERE key='doctor_session'").fetchone()!=(x['scope'],): return None
+        elif x['mode']!='development' or doctor_active(db): return None
+        return x
+    except (TypeError,ValueError,KeyError,IndexError): return None
+
+def michi26_cleanup(db,target):
+    x=michi26_lease(db,target); lease=x['lease'] if x else ''
+    db.execute("UPDATE jobs SET state='cancelled',note='Sesión Watchdog vencida o revocada; evidencia conservada' WHERE state='pending' AND id IN (SELECT job FROM michi26_watchdog_events WHERE target<>? OR lease<>?)",(target or '',lease))
+    db.execute("UPDATE jobs SET state='cancelled',note='Permiso de captura Watchdog vencido; evidencia conservada' WHERE state='pending' AND id IN (SELECT job FROM michi26_watchdog_events) AND id IN (SELECT id FROM images) AND id NOT IN (SELECT id FROM image_approvals WHERE expires>?)",(time.time(),))
+    if not x: db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe')")
+    return x
+
+def michi26_guard(db,target):
+    # Known project operations, not a claim about every process on the computer.
+    if gui_busy(): return 'busy'
+    if db.execute("SELECT 1 FROM jobs WHERE state='claimed'").fetchone(): return 'busy'
+    if db.execute("SELECT 1 FROM outgoing WHERE state IN ('pending','processing')").fetchone(): return 'busy'
+    if db.execute("SELECT 1 FROM dispatch_review WHERE state IN ('pending','capturing','captured')").fetchone(): return 'busy'
+    if db.execute("SELECT 1 FROM download_attempt WHERE state='pending'").fetchone(): return 'busy'
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='flow_launch'").fetchone() and db.execute("SELECT 1 FROM flow_launch WHERE state IN ('pending','launched','running')").fetchone(): return 'busy'
+    if not paused(db,target) and db.execute("SELECT 1 FROM jobs WHERE target=? AND state='pending'",(target,)).fetchone(): return 'busy'
+    # A paused queue is a fault, not an operation; diagnostic lane only.
+    try:
+        with (DATA/'auto-flow.lock').open('a') as f:
+            try: fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError: return 'busy'
+        row=db.execute("SELECT value FROM settings WHERE key='watchdog_board'").fetchone()
+        b=json.loads(row[0]); age=time.time()-b['at']
+        if b['target']!=target or not 0<=age<=25 or b['boot']!=boot_id(): return 'unknown'
+        if b['idle'] is not True: return 'busy'
+    except (OSError,TypeError,ValueError,KeyError,IndexError): return 'unknown'
+    return 'idle'
+
+def michi26_watchdog(db,target,m):
+    if not target or canonical(m.get('url'))!=target: return {'ok':False}
+    op=m['op']; x=michi26_cleanup(db,target)
+    if op=='watchdogStop':
+        db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe')")
+        michi26_cleanup(db,target);return {'ok':True}
+    if op=='watchdogStart':
+        lease=m.get('lease'); seconds=m.get('seconds')
+        if x or gui_busy() or not isinstance(lease,str) or not re.fullmatch(r'[a-f0-9-]{36}',lease) or seconds not in (30,60) or not boot_id(): return {'ok':False}
+        scope=db.execute("SELECT value FROM settings WHERE key='doctor_session'").fetchone() if doctor_active(db) else None
+        x={'target':target,'lease':lease,'seconds':seconds,'boot':boot_id(),'expires':time.time()+3600,'mode':'work' if scope else 'development','scope':scope[0] if scope else None}
+        db.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps(x),))
+        return {'ok':True,'mode':x['mode']}
+    turn=m.get('turn'); reason=m.get('reason')
+    if not x or m.get('lease')!=x['lease'] or not isinstance(turn,str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',turn) or reason not in WD_REASONS: return {'ok':False}
+    if db.execute('SELECT 1 FROM michi26_watchdog_events WHERE target=? AND turn=?',(target,turn)).fetchone(): return {'ok':True,'action':'already_reported'}
+    now=time.time(); guard=michi26_guard(db,target)
+    if guard=='busy':
+        db.execute("DELETE FROM settings WHERE key='watchdog_observe'")
+        return {'ok':True,'action':'busy'}
+    # Unknown board (e.g. a routine fetch) defers the alert, not a false idle claim.
+    try: obs=json.loads(db.execute("SELECT value FROM settings WHERE key='watchdog_observe'").fetchone()[0])
+    except (TypeError,ValueError,IndexError): obs={}
+    if obs.get('turn')!=turn or obs.get('lease')!=x['lease'] or obs.get('reason')!=reason or not 0<=now-obs.get('since',now)<=7200:
+        obs={'turn':turn,'lease':x['lease'],'reason':reason,'since':now}
+        db.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_observe',?)",(json.dumps(obs),))
+    ready=guard=='idle' and now-obs['since']>=x['seconds']
+    if op=='watchdogObserve': return {'ok':True,'action':'emit' if ready else 'wait'}
+    if op!='watchdogEmit' or not ready: return {'ok':False}
+    raw=m.get('image'); image=None
+    if reason not in ('ambiguous','body_unknown') and isinstance(raw,str) and len(raw)<=819200:
+        try:
+            b=base64.b64decode(raw,validate=True)
+            if 4<=len(b)<=600*1024 and b[:2]==b'\xff\xd8' and b[-2:]==b'\xff\xd9': image=b
+        except (ValueError,TypeError): pass
+    digest=hashlib.sha256((target+'\0'+turn).encode()).hexdigest()
+    job=('eyes-' if image else 'watchdog-')+digest[:32]
+    stopped=paused(db,target)
+    message=('Michi Watchdog: inactividad observada después de la última respuesta de Kit. '
+             f'Umbral: {x["seconds"]} s. Sesión: {x["mode"]}. '
+             'No se detectaron operaciones activas registradas; tablero libre según última consulta. '
+             'Cola ordinaria: '+('en pausa; consultar informe de cola. ' if stopped else 'sin entregas pendientes. ')+
+             'Diagnóstico DOM: '+reason+'. '+('Captura de la pestaña vinculada autorizada. ' if image else 'Captura no disponible o no verificable; solo texto. ')+
+             'Aviso único por turno. No confirma que el comando anterior no se ejecutó; verifica el estado antes de repetir. No autoriza operaciones.')
+    db.execute('INSERT INTO michi26_watchdog_events VALUES (?,?,?,?,?)',(target,turn,x['lease'],job,now))
+    db.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'pending')",(job,target,message))
+    if image:
+        db.execute('INSERT INTO images VALUES (?,?)',(job,image))
+        db.execute('INSERT INTO image_approvals VALUES (?,?)',(job,int(min(x['expires'],now+120))))
+    return {'ok':True,'emitted':True}
+
 def handle(db, m):
     op = m.get('op')
+    if op in ('watchdogStart','watchdogStop','watchdogObserve','watchdogEmit') and not db.in_transaction:
+        db.execute('BEGIN IMMEDIATE')
     if op in ('claim','finish','confirmSeen','bind','unbind','focusRequest','submitBlock','validatorError','captureReady','downloadClaim','reloadPoll','reloadClaim','reloadConfirm') and not db.in_transaction:
         db.execute('BEGIN IMMEDIATE')
     target = db.execute("SELECT value FROM settings WHERE key='target'").fetchone()
     target = target[0] if target else None
+    if op in ('watchdogStart','watchdogStop','watchdogObserve','watchdogEmit'): return michi26_watchdog(db,target,m)
     if op == 'bind':
         db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Vinculación cambiada' WHERE state='pending'")
         url = canonical(m.get('url'))
+        db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe','watchdog_board')")
+        michi26_cleanup(db,target)
         db.execute("DELETE FROM settings WHERE key IN ('focus_request','download_arm','download_cycle','reload_pending')")
         db.execute("INSERT OR REPLACE INTO settings VALUES ('target',?)", (url,))
         return {'ok': True, 'target': url}
     if op == 'unbind':
+        db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe','watchdog_board')")
+        michi26_cleanup(db,target)
         db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Chat desvinculado' WHERE state='pending'")
         db.execute("DELETE FROM settings WHERE key IN ('target','focus_request','download_arm','download_cycle','reload_pending')")
         return {'ok': True}
@@ -287,6 +390,7 @@ def handle(db, m):
         if boot:
             db.execute("UPDATE jobs SET state='uncertain',note='Reinicio detectado durante entrega; no se reenvía automáticamente' WHERE state='claimed' AND id IN (SELECT id FROM claim_boot WHERE boot<>?)",(boot,))
         if not target: return {'ok': True, 'target': None}
+        michi26_cleanup(db,target)
         download_poll(db,target)
         stopped = paused(db, target)
         lane = queue_lane(db,target) if stopped else None
@@ -313,6 +417,7 @@ def handle(db, m):
         url = canonical(m.get('url'))
         if url != target: raise ValueError('Chat distinto del vinculado')
         id_ = m.get('id')
+        michi26_cleanup(db,url)
         stopped=paused(db,url)
         if gui_busy(): return {'ok':False,'error':'Hay un diálogo de Kit Local abierto'}
         first=queue_lane(db,url) if stopped else next_job(db,url)
@@ -345,7 +450,7 @@ def handle(db, m):
         if n and state=='submitted': db.execute('DELETE FROM images WHERE id=?',(m.get('id'),))
         # Report image delivery failure independently; never treat a manual draft as a failed send.
         id_=m.get('id'); note=str(m.get('note',''))
-        if n and state in ('blocked','uncertain') and isinstance(id_,str) and re.fullmatch(r'eyes-[a-f0-9]{32}',id_):
+        if n and state in ('blocked','uncertain') and isinstance(id_,str) and re.fullmatch(r'eyes-[a-f0-9]{32}',id_) and not db.execute('SELECT 1 FROM michi26_watchdog_events WHERE job=?',(id_,)).fetchone():
             if not note.startswith('Borrador manual o autorización caducada'):
                 row=db.execute('SELECT target FROM jobs WHERE id=?',(id_,)).fetchone()
                 if row and row[0]==target:

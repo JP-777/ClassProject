@@ -206,7 +206,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.26-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.27-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -377,6 +377,53 @@ function semanticSnapshot() {
   const emptyResponse=!state.querySelector(semanticAssistantSelector+', [data-response-body], '+assistantActions);
   return {valid:true,key,keys,turn,root,complete,status,emptyResponse,body,responseId,codes};
 }
+
+// .26: observe live transitions locally, not just every background tick.
+// On mount/navigation the current turn is a baseline, never authorization.
+let michi26Track=null;
+function michi26Observe() {
+  const url=canonical(), s=semanticSnapshot();
+  if (!michi26Track || michi26Track.url!==url) {
+    michi26Track={url,key:s?.valid?s.key:null,known:new Set(s?.valid?s.keys:[]),fresh:null,freshAt:0,live:null};
+    return;
+  }
+  const t=michi26Track;
+  if (!s?.valid) return;
+  if (s.key!==t.key) {
+    const forward=t.key!==null && s.keys.indexOf(t.key)>=0 && s.keys.indexOf(t.key)<s.keys.length-1;
+    const fresh=forward && !t.known.has(s.key);
+    t.key=s.key;t.fresh=fresh?s.key:null;t.freshAt=fresh?Date.now():0;t.live=null;
+  }
+  for(const k of s.keys) t.known.add(k);
+  if(t.fresh===s.key && (s.status==='in_progress'||s.status==='streaming') && busy()) t.live=s.key;
+}
+function michi26Live(s) {
+  return michi26Track?.url===canonical() && michi26Track.live===s.key && michi26Track.fresh===s.key;
+}
+function michi26Probe(m) {
+  if (canonical()!==m.target || delivering || busy() || !focusedPage()) return null;
+  const t=michi26Track,s=semanticSnapshot();
+  if (!t || t.url!==m.target || !t.fresh || !readyState(m.target).ok) return null;
+  if (!s?.valid) return {turn:t.fresh,reason:'ambiguous',image:false,observedAt:t.freshAt};
+  if (s.key!==t.fresh || !s.complete) return null;
+  const users=[...s.turn.querySelectorAll(semanticUserSelector)].filter(visible);
+  if(users.length!==1) return null;
+  const u=norm(users[0].innerText||users[0].textContent||'');
+  // The watchdog's own response is terminal for this alert chain.
+  if (/^KITLOCAL-ID:\s*watchdog-/.test(u) || /(?:^|\n)Michi Watchdog:/.test(users[0].innerText||'') || /Michi Watchdog: inactividad/.test(u)) return null;
+  if (!s.body) return {turn:s.key,reason:'body_unknown',image:false,observedAt:t.freshAt};
+  const candidates=s.codes.map(codeText).filter(isAutoBlock);
+  // Do not alert on passive receipts answered without a new operation.
+  if (/^KITLOCAL-ID:/.test(u) && !candidates.length && !michi21Assessment(s.codes.map(codeText),s.body.innerText)) return null;
+  return {turn:s.key,reason:michi26Live(s)?(candidates.length?'no_activity':'no_command'):'turn_not_seen_live',image:true,observedAt:t.freshAt};
+}
+// Observe without issuing operations, retaining a live proof only in this document.
+const michi26Observer=new MutationObserver(records=>{
+  if(records.some(r=>r.type==='childList'||r.attributeName==='data-talvt-turn-state'||r.attributeName==='data-turn-key'||r.attributeName==='aria-label'||r.attributeName==='data-testid')) michi26Observe();
+});
+michi26Observe();
+michi26Observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['data-talvt-turn-state','data-turn-key','aria-label','data-testid']});
+
 let semanticAuto=null;
 async function semanticScan(m,s) {
   if (!semanticAuto || semanticAuto.target!==m.target) {
@@ -394,12 +441,12 @@ async function semanticScan(m,s) {
     // Require a genuinely live turn, not just a newly mounted complete turn.
     // Observed real UI: complete/no response/Stop -> in_progress/Stop -> complete/body.
     // The first phase is provisional, never sufficient to arm or submit a block.
-    a.armed=false; a.liveCandidate=forward && fresh && (inProgress || starting);
+    a.armed=false; a.liveCandidate=forward && fresh && (inProgress || starting || michi26Live(s));
     a.waitReason=!forward?'sin continuidad del turno anterior':!fresh?'turno ya observado':!a.liveCandidate?'turno no observado durante inicio o generación':'';
     a.key=s.key; a.candidate=null; a.at=0; a.submission=null;
   }
   for (const k of s.keys) a.known.add(k);
-  if (a.liveCandidate && inProgress && generating) a.armed=true;
+  if (a.liveCandidate && ((inProgress && generating) || michi26Live(s))) a.armed=true;
   if (s.complete && !starting) a.liveCandidate=false;
   if (!a.armed) return a.liveCandidate ? {status:'...',note:'Autocopiado: turno nuevo provisional; esperando generación confirmada'} : {status:'RDY',note:'Autocopiado semántico: espera un turno nuevo observado en curso'+(a.waitReason?' ('+a.waitReason+')':'')};
   const readiness=readyState(m.target,false);
@@ -471,7 +518,8 @@ async function autoScan(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.25'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.26'});
+  if (m.op === 'watchdogProbe') return Promise.resolve(michi26Probe(m));
   if (m.op === 'autoScan') return autoScan(m);
   if (m.op === 'downloadClick') return Promise.resolve(downloadClick(m));
   if (m.op === 'autoAck') { if (semanticAuto?.target===m.target && semanticAuto.submission?.id===m.id) {semanticAuto.armed=false;semanticAuto.candidate=null;semanticAuto.submission=null;} if (autoState?.target===m.target && autoState.opId===m.id) { if (autoState.candidate?.startsWith('<<<COMMIT kit: ')) autoState.seen.add(autoState.candidate); autoState.armed=false; autoState.candidate=null; autoState.opId=null; } return Promise.resolve({ok:true}); }
