@@ -3,7 +3,7 @@ id: K-E015
 titulo: S16 · Corrección controlada
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: normal
 contexto: continuar
 creado: 2026-12-02
