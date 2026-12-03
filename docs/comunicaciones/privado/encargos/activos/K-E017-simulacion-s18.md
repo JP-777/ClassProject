@@ -3,7 +3,7 @@ id: K-E017
 titulo: S18 · Validación integral .25
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: normal
 contexto: nuevo
 creado: 2026-12-03
