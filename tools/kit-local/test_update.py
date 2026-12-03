@@ -1144,4 +1144,44 @@ class Michi27Recovery(unittest.TestCase):
         script="""const assert=require('node:assert/strict');let michi26Session={url:'chat',lease:'lease'};const calls=[];const native=async m=>{calls.push(m);return {ok:true};};\n"""+js+"""\n(async()=>{assert.equal(michi27Badge('...','espera').text,'WD…');assert.equal(michi27Badge('!','error').text,'WD!');michi27Sync({ok:true,target:'chat',watchdogLease:'lease'});assert.equal(michi27Badge('RDY','listo').text,'WD');michi27Sync({ok:true,target:'chat',watchdogLease:null});assert.equal(michi27Badge('RDY','listo').text,'RDY');assert.equal((await michi27QueueRequest({ok:true,target:'chat',queueReviewAllowed:false},'chat')).ok,false);assert.equal((await michi27QueueRequest({ok:true,target:'other',queueReviewAllowed:true},'chat')).ok,false);assert.equal((await michi27QueueRequest({ok:true,target:'chat',paused:true,queueReviewAllowed:true,guiBusy:false},'chat')).ok,true);assert.equal(calls.length,1);assert.equal(calls[0].payload,'<<<KIT-DELIVERY-STATUS>>>');assert.equal(calls[0].op,'submitBlock');})().catch(e=>{console.error(e);process.exitCode=1;});"""
         subprocess.run(['node','-e',script],check=True,timeout=15)
 
+
+class Michi28PR(unittest.TestCase):
+    def test_michi28_read_retry_once(self):
+        report={'action':'create'};err=kit.GitTimeout();err.michi28_stage='refresh_main'
+        with patch.object(kit,'michi24_pr_idle'),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit.time,'sleep'),patch.object(kit,'michi21_exec_snapshot',side_effect=[err,report]) as snap:
+            self.assertEqual(kit.michi28_snapshot(NEW,'a'*40),report);self.assertEqual(snap.call_count,2)
+        with patch.object(kit,'michi24_pr_idle'),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit.time,'sleep'),patch.object(kit,'michi21_exec_snapshot',side_effect=err) as snap:
+            with self.assertRaises(kit.GitTimeout):kit.michi28_snapshot(NEW,'a'*40)
+            self.assertEqual(snap.call_count,2)
+    def test_michi28_no_retry_changed_identity(self):
+        with patch.object(kit,'michi24_pr_idle'),patch.object(kit,'michi21_exec_snapshot',side_effect=kit.KitError('main cambió; no recuperar sin revisión nueva.')) as snap:
+            with self.assertRaises(kit.KitError):kit.michi28_snapshot(NEW,'a'*40)
+            snap.assert_called_once()
+    def test_michi28_guard_wait_and_no_other_guard_retry(self):
+        with patch.object(kit,'michi24_pr_idle',side_effect=[kit.KitError('Michi PR bloqueado: delivery_claimed'),None]),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit.time,'sleep'),patch.object(kit,'michi21_exec_snapshot',return_value={'action':'create'}) as snap:
+            self.assertEqual(kit.michi28_snapshot(NEW,'a'*40),{'action':'create'});snap.assert_called_once()
+        with patch.object(kit,'michi24_pr_idle',side_effect=kit.KitError('Michi PR bloqueado: doctor_active')),patch.object(kit,'michi21_exec_snapshot') as snap:
+            with self.assertRaises(kit.KitError):kit.michi28_snapshot(NEW,'a'*40)
+            snap.assert_not_called()
+    def test_michi28_diagnostic_private(self):
+        error=kit.KitError('PRIVATE https://secret.invalid/path');error.michi28_stage='pr_lookup'
+        self.assertEqual(kit.michi28_diagnostic(error),{'stage':'pr_lookup','reason':'unknown','kind':'KitError'})
+        error=kit.MichiGhError(1,b'HTTP 503 secret');error.michi28_stage='pr_post'
+        self.assertEqual(kit.michi28_diagnostic(error),{'stage':'pr_post','reason':'github_transient','kind':'MichiGhError','returncode':1,'http_status':503})
+    def test_michi28_post_once_uncertain_and_success(self):
+        head='a'*40;base='b'*40;digest='c'*64;branch='kit-local/pre2.36.'+str(kit.update_version_number(kit.UPDATE_VERSION)+1)
+        report={'head':head,'base':base,'branch':branch,'digest':digest,'state':'published','pr':None,'action':'create'}
+        for fail in (True,False):
+            with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'michi28_snapshot',return_value=report),patch.object(kit,'michi24_pr_idle'),patch.object(kit,'queue_delivery'),patch.object(kit,'michi_pr_view'),patch.object(kit,'michi_pr_validate'),patch.object(kit,'michi_gh') as gh:
+                with contextlib.closing(kit.delivery_db()) as d,d:d.execute("INSERT OR REPLACE INTO settings VALUES ('target',?)",(NEW,))
+                if fail:
+                    gh.side_effect=kit.MichiGhError(1,b'HTTP 503 private')
+                    with self.assertRaises(kit.MichiGhError) as e:kit.michi_pr_create(NEW,branch,head,base,digest,approved_report=report)
+                    self.assertEqual(kit.michi28_diagnostic(e.exception)['stage'],'pr_post')
+                else:
+                    gh.return_value='{"number":28}'
+                    self.assertEqual(kit.michi_pr_create(NEW,branch,head,base,digest,approved_report=report),28)
+                gh.assert_called_once();self.assertIn('POST',gh.call_args.args)
+                with contextlib.closing(kit.delivery_db()) as d:self.assertEqual(d.execute('SELECT state FROM michi21_build WHERE head=?',(head,)).fetchone(),('creating' if fail else 'registered',))
+
 if __name__=='__main__': unittest.main(verbosity=2)
