@@ -12,8 +12,8 @@
 ## Estado
 
 - Fase 0 (validación): solo trabaja `ia-ag1`, sin llamadas a APIs de IA de pago ni ejecución del benchmark todavía.
-- Simulaciones previas (`2026-11-29` y `2026-11-30`): completadas `S1`–`S5`, `S7`–`S8` y `S13`–`S14` (`K-E005`–`K-E013`).
-- Simulación menor `2026-12-02` (`2026-12-02-simulacion.md`): completados `S15`/`K-E014` (`Estado actual: ERROR` controlado) y `S16`/`K-E015` (`contexto: continuar`, corregido a `Estado actual: OK` único en línea 3 de `docs/comunicaciones/privado/pruebas/simulacion-2026-12-02.md` conservando el registro histórico de S15). Tablero libre.
+- Simulaciones previas (`2026-11-29`, `2026-11-30`, `2026-12-02`): completadas `S1`–`S5`, `S7`–`S8` y `S13`–`S16` (`K-E005`–`K-E015`).
+- Simulación `2026-12-03` (`2026-12-03-simulacion.md`): completado `S17`/`K-E016` (creado y verificado `docs/comunicaciones/privado/pruebas/simulacion-2026-12-03.md` con `# Validación final` y `Estado actual: OK`). Tablero libre.
 - PRs abiertas pendientes de revisión por Cat y JP (no fusionar):
   - PR #1 (`K-E003`, rama `ia-ag1/k-e003-benchmark-en-repo`): `https://github.com/JP-777/ClassProject/pull/1`
   - PR #2 (`K-E004`, rama `ia-ag1/k-e004-temas-benchmark`): `https://github.com/JP-777/ClassProject/pull/2`
@@ -36,10 +36,9 @@
 - `docs/comunicaciones/privado/tableros/ia-ag1.md`
 - `docs/comunicaciones/privado/notas/ia-ag1.md`
 - `docs/comunicaciones/publico/avisos.md`
-- `docs/comunicaciones/privado/pruebas/simulacion-2026-12-02.md`
-- `docs/comunicaciones/privado/sesiones/2026-12-02-simulacion.md`
+- `docs/comunicaciones/privado/pruebas/simulacion-2026-12-03.md`
 - `tools/benchmark/` (PR #1) · `content/benchmark/` (PR #2)
 
 ## Siguiente paso
 
-- Esperar el cierre de la sesión `2026-12-02` por Kit y el próximo encargo (benchmark de fase 0 sujeto a revisión de PR #1/#2 y autorización de Dirección).
+- Esperar el cierre de la sesión `2026-12-03` por Kit y el próximo encargo (benchmark de fase 0 sujeto a revisión de PR #1/#2 y autorización de Dirección).
