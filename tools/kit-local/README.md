@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.22
+# Kit Local 0.3.0-pre2.36.23
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.22.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.23.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.22 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.23 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -119,3 +119,10 @@ Un plan nuevo usa revisión de 30 s y confirmación de apertura de 3 s; un plan 
 `<<<KIT-DIAG-PORTAL>>>` consulta únicamente propiedades públicas ScreenCast: versión, soporte de ventanas y disponibilidad del protocolo de restauración. No solicita permisos, no guarda tokens, no abre una sesión de captura ni toma imágenes. El protocolo de restauración no certifica por sí solo la identidad de una ventana nueva; la selección inicial de ia-ag1 sigue siendo manual y la captura autorizada se reutiliza dentro de la sesión como antes. No se automatizan clics en KDE ni se retienen autorizaciones entre sesiones.
 
 Para probar la recuperación real de PR de la .22 con la .21 instalada, cancelar la ventana Michi PR después de que Build publique la rama y registre su identidad; solicitar EXEC-STATUS y luego el preflight de recuperación de ese head. No fusionar ni instalar durante la comprobación. La candidata no modifica la política de PR ni el registro de la .21.
+
+
+## Michi Exec y selección de sesión (.23)
+
+Exec conserva la autorización de un solo uso y los controles anteriores. Tras consumirla, registra completed únicamente al verificar la PR y emitir un recibo independiente del token; uncertain indica que no se confirmó el resultado y prohíbe repetir a ciegas. Los registros consumed históricos no se reinterpretan. Los diagnósticos muestran categorías fijas de solicitudes, nunca su carga, y legacy cuando no existe registro. La selección de pestaña usa propietario D-Bus único, activa la ventana antes de pedir el cambio y comprueba la identidad antes y después; no repite el setter tras un fallo. Se mantiene la selección inicial manual del portal y no se instala una extensión permanente.
+
+Prueba real de recuperación de rama sin PR pendiente: cancelar el diálogo de Michi PR de la próxima construcción y comprobar el preflight create antes de ejecutar. No fusionar durante la prueba.

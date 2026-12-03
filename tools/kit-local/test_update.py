@@ -875,7 +875,7 @@ assert.equal(michi21Assessment([],'<<<KIT-UNKNOWN>>>'),'INVALID_COMMAND');
 
     def test_michi21_exec_plan_consumed_once(self):
         head='a'*40; report={'head':head,'base':'b'*40,'branch':'kit-local/pre2.36.22','digest':'c'*64,'paths':['tools/kit-local/kit-local.py'],'state':'published','pr':None,'action':'create'}
-        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'michi21_exec_snapshot',return_value=report) as snap,patch.object(kit,'queue_delivery'),patch.object(kit,'timed_dialog',return_value=True),patch.object(kit,'michi13_wait_delivery',return_value=None),patch.object(kit,'michi_pr_create') as create:
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'michi21_exec_snapshot',return_value=report) as snap,patch.object(kit,'queue_delivery'),patch.object(kit,'timed_dialog',return_value=True),patch.object(kit,'michi13_wait_delivery',return_value=None),patch.object(kit,'michi_pr_create',return_value=22) as create:
             with contextlib.closing(kit.delivery_db()) as d,d: d.execute("INSERT OR REPLACE INTO settings VALUES ('target',?)",(NEW,))
             kit.michi21_exec_plan(NEW,head)
             with contextlib.closing(kit.delivery_db()) as d: token=d.execute('SELECT token FROM michi21_exec').fetchone()[0]
@@ -914,7 +914,7 @@ class Michi22(unittest.TestCase):
                 'refresh_agents':{'return_value':(path,sha)},'plan_today':{'return_value':(plan,team)},
                 'open_tabs':{'return_value':set()},'michi18_plan_approved':{'return_value':False},'board':{'return_value':(False,[])},
                 'michi22_session_recheck':{'return_value':path},'michi22_session_dialog':{'return_value':(True,{'mode':'timer'})},
-                'checked_script':{'return_value':path},'run':{},'speak':{},'doctor_session_begin':{},'select_agent_tab':{'return_value':True},'queue_delivery':{},'log':{}
+                'checked_script':{'return_value':path},'run':{},'speak':{},'doctor_session_begin':{},'michi23_select_session_tab':{'return_value':True},'queue_delivery':{},'log':{}
             }.items()}
             kit.start_session(True,target=NEW)
             self.assertEqual([c.kwargs['seconds'] for c in mocks['michi22_session_dialog'].call_args_list],[30,3])
@@ -959,5 +959,58 @@ class Michi22(unittest.TestCase):
                 target,message,state=d.execute('SELECT target,message,state FROM jobs WHERE id=?',('session-error-'+op,)).fetchone()
                 self.assertEqual((target,state),(NEW,'pending')); self.assertIn('SESSION_CONFLICT',message); self.assertNotIn('PRIVATE TEXT',message)
             notice.assert_called_once()
+
+
+
+class Michi23(unittest.TestCase):
+    def test_michi23_exec_result_atomic_and_private(self):
+        token='c'*64; head='a'*40; report={'head':head,'action':'register'}
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)):
+            with contextlib.closing(kit.delivery_db()) as d,d:
+                kit.michi21_tables(d)
+                d.execute("INSERT INTO michi21_exec VALUES (?,?,?,?,?,'consumed')",(token,NEW,head,json.dumps(report),0))
+            kit.michi23_exec_result(NEW,token,'completed',head,'register',22)
+            with contextlib.closing(kit.delivery_db()) as d:
+                self.assertEqual(d.execute('SELECT state FROM michi21_exec').fetchone(),('completed',))
+                target,msg,state=d.execute('SELECT target,message,state FROM jobs WHERE id=?',('exec-result-'+token,)).fetchone()
+                self.assertEqual((target,state),(NEW,'pending')); self.assertIn('PR existente',msg); self.assertIn('#22',msg)
+            with self.assertRaises(kit.KitError): kit.michi23_exec_result(NEW,token,'completed',head,'register',22)
+            with contextlib.closing(kit.delivery_db()) as d: self.assertEqual(d.execute('SELECT count(*) FROM jobs').fetchone(),(1,))
+
+    def test_michi23_exec_uncertain(self):
+        head='a'*40; report={'head':head,'base':'b'*40,'branch':'kit-local/pre2.36.24','digest':'c'*64,'paths':['tools/kit-local/kit-local.py'],'state':'published','pr':None,'action':'create'}
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'michi21_exec_snapshot',return_value=report),patch.object(kit,'queue_delivery'),patch.object(kit,'timed_dialog',return_value=True),patch.object(kit,'michi13_wait_delivery',return_value=None),patch.object(kit,'michi_pr_create',side_effect=kit.KitError('PRIVATE')) as create:
+            with contextlib.closing(kit.delivery_db()) as d,d: d.execute("INSERT OR REPLACE INTO settings VALUES ('target',?)",(NEW,))
+            kit.michi21_exec_plan(NEW,head)
+            with contextlib.closing(kit.delivery_db()) as d: token=d.execute('SELECT token FROM michi21_exec').fetchone()[0]
+            with self.assertRaises(kit.KitError): kit.michi21_exec_apply(NEW,token)
+            with contextlib.closing(kit.delivery_db()) as d:
+                self.assertEqual(d.execute('SELECT state FROM michi21_exec').fetchone(),('uncertain',))
+                msg=d.execute('SELECT message FROM jobs WHERE id=?',('exec-result-'+token,)).fetchone()[0]
+                self.assertIn('incierto',msg); self.assertNotIn('PRIVATE',msg)
+            with self.assertRaises(kit.KitError): kit.michi21_exec_apply(NEW,token)
+            create.assert_called_once()
+
+    def test_michi23_operation_kind(self):
+        self.assertEqual(kit.michi23_operation_kind('<<<KIT-EXEC-APPLY '+'a'*64+'>>>'),'exec-apply')
+        self.assertEqual(kit.michi23_operation_kind(kit.START_SIM),'session-start')
+        self.assertEqual(kit.michi23_operation_kind('PRIVATE SECRET'),'other')
+
+    def test_michi23_selection_activates_then_verifies(self):
+        identity=('org.kde.konsole',':1.2','/Sessions/1','/Windows/1'); calls=[]; current=iter(['4','4','1','1'])
+        def invoke(args,**kw):
+            calls.append(args[-2:])
+            return types.SimpleNamespace(returncode=0,stdout=next(current) if args[-1].endswith('currentSession') else '')
+        def activate(*args,**kw):
+            calls.append(['activate' if kw.get('activate_only') else 'tile']); return True
+        with patch.object(kit,'eyes_identity',return_value=identity),patch.object(kit,'eyes_verify_tab',return_value=True),patch.object(kit.shutil,'which',return_value='/qdbus'),patch.object(kit,'tile_konsole',side_effect=activate),patch.object(kit,'run',side_effect=invoke),patch.object(kit.time,'sleep'),patch.object(kit,'log'):
+            self.assertTrue(kit.select_agent_tab('ia-ag1',tile=True))
+        self.assertLess(calls.index(['activate']),calls.index(['org.kde.konsole.Window.setCurrentSession','1']))
+        self.assertEqual(calls[-1],['tile'])
+
+    def test_michi23_selection_no_setter_after_identity_change(self):
+        identity=('org.kde.konsole',':1.2','/Sessions/1','/Windows/1')
+        with patch.object(kit,'eyes_identity',side_effect=[identity,identity,('org.kde.konsole',':1.3','/Sessions/1','/Windows/1')]),patch.object(kit.shutil,'which',return_value='/qdbus'),patch.object(kit,'tile_konsole',return_value=True),patch.object(kit,'run',return_value=types.SimpleNamespace(returncode=0,stdout='4')) as run,patch.object(kit,'log'):
+            self.assertFalse(kit.select_agent_tab('ia-ag1',tile=True)); run.assert_called_once()
 
 if __name__=='__main__': unittest.main(verbosity=2)
