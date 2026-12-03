@@ -13,7 +13,7 @@
 
 - Fase 0 (validación): solo trabaja `ia-ag1`, sin llamadas a APIs de IA de pago ni ejecución del benchmark todavía.
 - Simulaciones previas (`2026-11-29` y `2026-11-30`): completadas `S1`–`S5`, `S7`–`S8` y `S13`–`S14` (`K-E005`–`K-E013`).
-- Simulación menor `2026-12-02` (`2026-12-02-simulacion.md`): completado `S15`/`K-E014` (`2026-12-02 22:35:02 -0500`). Creado `docs/comunicaciones/privado/pruebas/simulacion-2026-12-02.md` con `# Simulación menor` y `Estado actual: ERROR` (línea 3), confirmado sin línea exacta `Estado actual: OK` y conservado en `ERROR` para revisión de Kit. Tablero sin pendientes.
+- Simulación menor `2026-12-02` (`2026-12-02-simulacion.md`): completados `S15`/`K-E014` (`Estado actual: ERROR` controlado) y `S16`/`K-E015` (`contexto: continuar`, corregido a `Estado actual: OK` único en línea 3 de `docs/comunicaciones/privado/pruebas/simulacion-2026-12-02.md` conservando el registro histórico de S15). Tablero libre.
 - PRs abiertas pendientes de revisión por Cat y JP (no fusionar):
   - PR #1 (`K-E003`, rama `ia-ag1/k-e003-benchmark-en-repo`): `https://github.com/JP-777/ClassProject/pull/1`
   - PR #2 (`K-E004`, rama `ia-ag1/k-e004-temas-benchmark`): `https://github.com/JP-777/ClassProject/pull/2`
@@ -21,7 +21,6 @@
 ## Decisiones y trampas
 
 - Para esperas largas en Antigravity usar la herramienta `schedule` (no `sleep` en shell) y hacer `git pull` antes de tocar el tablero al finalizar para no pisar pendientes agregados mientras se ejecuta el encargo.
-- En `simulacion-2026-12-02.md` se evitó escribir la cadena literal `Estado actual: OK` en el registro de S15 para que la búsqueda exacta no tenga falsos positivos; en S16 conservar el registro histórico del fallo S15 al cambiar la línea 3 a `Estado actual: OK`.
 - `tools/benchmark/precios.json` (PR #1, `2026-11-28`): `gemini-4-hydrogen` `1.50/7.50`, `gemini-4-carbon` `4.00/20.00`, `gemini-3.8-flash` `0.75/3.75` (intro hasta `2026-12-31`, luego `1.50/7.50`), `gemini-3.5-flash-lite` `0.30/2.50` USD/1M tokens.
 - `tools/benchmark/medir_clases.py` (PR #1): `--temas` (`dest="archivo_temas"`) lee UTF-8 con/sin BOM, ignora líneas vacías y `#`; `costo_usd` queda vacío (`""`) si falta tarifa o tokens.
 - `content/benchmark/` (PR #2): 20 temas (8 primaria + 8 secundaria + 4 universitarios), correspondencia 1 a 1; en CNEB Primaria Ciencias Sociales corresponde a **Personal Social**.
@@ -43,4 +42,4 @@
 
 ## Siguiente paso
 
-- Esperar la revisión visual de Kit sobre S15 y la publicación de `S16 · Corrección controlada` (`contexto: continuar` en esta misma conversación).
+- Esperar el cierre de la sesión `2026-12-02` por Kit y el próximo encargo (benchmark de fase 0 sujeto a revisión de PR #1/#2 y autorización de Dirección).
