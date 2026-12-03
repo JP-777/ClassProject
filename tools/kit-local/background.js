@@ -125,6 +125,12 @@ async function tick() {
     // Observe only the unique, focused, explicitly linked chat. Never copy while a delivery is queued.
     if (!status.paused) try {
       const scan = await browser.tabs.sendMessage(tab.id,{op:'autoScan',target:status.target,allowCopy:true,nativeQueue:true});
+      if (scan?.validatorError) {
+        const r=await native({op:'validatorError',url:status.target,...scan.validatorError});
+        if(r.ok) await browser.tabs.sendMessage(tab.id,{op:'autoAck',target:status.target,id:scan.validatorError.id});
+        await badge('!','Michi Validator: instrucción bloqueada','#A33');
+        return;
+      }
       if (scan?.downloadCandidate) {
         const candidate=scan.downloadCandidate;
         const fresh=await native({op:'peek'});

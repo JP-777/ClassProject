@@ -206,7 +206,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.21-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.22-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -230,7 +230,38 @@ function downloadClick(m) {
   button.click(); return {ok:true}; // click requested, never proof of a saved file
 }
 
+function michi21Assessment(codes, bodyText='') {
+  const raw=codes;
+  const reserved=x=>/^<<<(?:KIT-|COMMIT(?:\s|$)|BASE(?:\s|$)|ARCHIVO(?:\s|$)|MOVER(?:\s|$)|EDIT(?:\s|$))/.test(x);
+  const suspicious=raw.filter(x=>reserved(x.trim()));
+  const valid=raw.filter(isAutoBlock);
+  if(valid.length>1 || (valid.length===1 && suspicious.some(x=>!isAutoBlock(x)))) return 'AMBIGUOUS_BLOCK';
+  if(valid.length===1) return null;
+  const marker=suspicious[0] || (String(bodyText).split('\n').find(x=>reserved(x.trim()))||'').trim();
+  if(!marker) return null;
+  if(marker.trimStart().startsWith('<<<COMMIT')) {
+    if(!/^<<<BASE [a-f0-9]{40}$/m.test(marker)) return 'INVALID_BASE';
+    if(!/^>>>FIN\s*$/m.test(marker)) return 'MISSING_FIN';
+    return 'BLOCK_FRAGMENTED';
+  }
+  if(marker.startsWith('<<<KIT-READ')) return 'INVALID_PARAMETERS';
+  return 'INVALID_COMMAND';
+}
+function michi21Alert(a,m,s,code) {
+  if(!code) return null;
+  const signature=s.responseId+'\u0000validator\u0000'+code;
+  if(a.submission && a.submission.signature!==signature) {a.armed=false;return {status:'!',note:'Validator: solicitud previa ambigua; no se ejecuta'};}
+  if(a.candidate!==signature) {a.candidate=signature;a.at=Date.now();return {waiting:true,status:'...',note:'Validator: verificando anomalía'};}
+  if(Date.now()-a.at<2200) return {waiting:true};
+  if(m.probeOnly||!focusedPage()) return {needsFocus:true,status:'...',note:'Validator: anomalía pendiente de comunicar'};
+  const again=semanticSnapshot();
+  if(!m.nativeQueue||!again?.valid||!again.complete||again.key!==s.key||again.responseId!==s.responseId||!again.body||!readyState(m.target).ok||michi21Assessment(again.codes.map(codeText),again.body.innerText)!==code) return {};
+  if(!a.submission) a.submission={signature,id:'op-'+crypto.randomUUID()};
+  return {validatorError:{id:a.submission.id,responseId:s.responseId,code},waiting:true};
+}
+
 function isAutoBlock(s) {
+  if (s==='<<<KIT-EXEC-STATUS>>>' || /^<<<KIT-EXEC-PLAN PR-RECOVER [a-f0-9]{40}>>>$/.test(s) || /^<<<KIT-EXEC-APPLY [a-f0-9]{64}>>>$/.test(s)) return true;
   if (/^<<<KIT-RECOVER-DOWNLOAD op-[a-f0-9-]{36} [a-f0-9]{64}>>>$/.test(s)) return true;
   if (/^<<<KIT-MERGE [1-9][0-9]{0,8} [a-f0-9]{40} [a-f0-9]{40} [a-f0-9]{64}>>>$/.test(s)) return true;
   if (s==='<<<KIT-DOWNLOAD-ARM>>>') return true;
@@ -247,7 +278,10 @@ function isAutoBlock(s) {
   }
   if (!/^<<<COMMIT kit: \S.*$/.test(lines[0]) || !/^<<<BASE [0-9a-f]{40}$/.test(lines[1] || '')) return false;
   let inFile=false, count=0;
+  let editHeader=true;
   for (const line of lines.slice(2)) {
+    if(editHeader && /^<<<EDIT docs\/[A-Za-z0-9_./-]+\.md [0-9]{1,6} [0-9]{1,6} [a-f0-9]{64} [a-f0-9]{64}>>>$/.test(line)) continue;
+    editHeader=false;
     if (inFile) {
       if (line.trimEnd()==='>>>FIN') { inFile=false; count++; }
       else if (/^<<<(?:COMMIT|BASE|ARCHIVO|MOVER) /.test(line)) return false;
@@ -372,6 +406,8 @@ async function semanticScan(m,s) {
   if (!s.complete || !s.body || !m.allowCopy || delivering || generating || !readiness.ok) {
     a.candidate=null; a.at=0; return {status:'...',note:'Autocopiado: '+(!s.complete?'generación en curso':!s.body?'respuesta final sin cuerpo inequívoco':!m.allowCopy?'copia no autorizada':!readiness.ok?readiness.reason:'esperando chat libre')};
   }
+  const code=michi21Assessment(s.codes.map(codeText),s.body.innerText);
+  if(code) return michi21Alert(a,m,s,code);
   const candidates=s.codes.map(codeText).filter(isAutoBlock);
   if (candidates.length!==1) {a.candidate=null;a.at=0;return {status:'...',note:'Autocopiado: '+(candidates.length?'varios bloques válidos; no se copiará':'sin bloque válido en la última respuesta')};}
   const value=candidates[0], signature=s.responseId+'\u0000'+value;
@@ -413,7 +449,9 @@ async function autoScan(m) {
   if (!m.allowCopy || delivering || busy() || !readyState(m.target,false).ok) {
     a.candidate=null; a.at=0; return {status:'...',note:'Autocopiado: esperando chat libre y editor vacío'};
   }
-  const candidates=latestAssistantCodes(user).map(codeText).filter(isAutoBlock);
+  const latest=latestAssistantCodes(user).map(codeText);
+  if(michi21Assessment(latest)) {a.armed=false;return {status:'!',note:'Validator: bloque inválido; transcript semántico necesario para diagnóstico automático'};}
+  const candidates=latest.filter(isAutoBlock);
   if (candidates.length!==1 || (candidates[0]?.startsWith('<<<COMMIT kit: ') && a.seen.has(candidates[0]))) {
     a.candidate=null; a.at=0;
     return {status:'...',note:candidates.length===0?'Autocopiado: sin bloque válido; códigos visibles '+allCodes().length+', de última respuesta '+latestAssistantCodes(user).length:candidates.length>1?'Autocopiado: varios bloques válidos; no se copiará':'Autocopiado: bloque ya visto; no se repetirá'};
@@ -433,7 +471,7 @@ async function autoScan(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.20'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.21'});
   if (m.op === 'autoScan') return autoScan(m);
   if (m.op === 'downloadClick') return Promise.resolve(downloadClick(m));
   if (m.op === 'autoAck') { if (semanticAuto?.target===m.target && semanticAuto.submission?.id===m.id) {semanticAuto.armed=false;semanticAuto.candidate=null;semanticAuto.submission=null;} if (autoState?.target===m.target && autoState.opId===m.id) { if (autoState.candidate?.startsWith('<<<COMMIT kit: ')) autoState.seen.add(autoState.candidate); autoState.armed=false; autoState.candidate=null; autoState.opId=null; } return Promise.resolve({ok:true}); }
