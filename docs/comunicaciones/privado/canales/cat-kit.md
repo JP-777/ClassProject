@@ -74,7 +74,7 @@ C-E003 permanece En curso. No se declara autonomía integral, no se ejecutó el 
 | S5 En curso | `8769da2f5a258715d75b09395b927c69ef673967` | Aviso diferido después de S4 con contexto continuar; inicio recibido automáticamente. |
 | S5 terminado | `898f5299a28ffddfc3ad67277b5dff505ff25158` | Resultado automático; el agente reporta misma conversación, archivo actualizado y tablero sin pendientes. |
 
-La lectura final confirma las cinco líneas S1–S5, incluidas S4 a las 11:07:14 y S5 a las 15:14:45 (-0500). Se recibieron 2/2 avisos En curso y 2/2 resultados. La apertura informó selección de pestaña verificada. El resultado del agente y el aviso de bloqueo sustentan la prueba funcional de ocupado; solicitar a Cat la revisión independiente de los commits y del orden. El mensaje de bloqueo no identifica el ID que ocupa el tablero y combina dos motivos. No se afirma que la posición de Konsole se haya verificado: JP la movió manualmente antes de observar el resultado. Según el agente no hubo código, PR ni API de pago en esta prueba.
+La lectura final confirma las cinco líneas S1–S5, incluidas S4 a las 11:07:14 y S5 a las 11:14:45 (-0500). Se recibieron 2/2 avisos En curso y 2/2 resultados. La apertura informó selección de pestaña verificada. El resultado del agente y el aviso de bloqueo sustentan la prueba funcional de ocupado; solicitar a Cat la revisión independiente de los commits y del orden. El mensaje de bloqueo no identifica el ID que ocupa el tablero y combina dos motivos. No se afirma que la posición de Konsole se haya verificado: JP la movió manualmente antes de observar el resultado. Según el agente no hubo código, PR ni API de pago en esta prueba.
 
 **Cambios técnicos y validación real:**
 
@@ -205,7 +205,7 @@ La primera publicación automática de este informe se detuvo porque Kit generó
 C-E003 permanece en curso hasta completar los criterios de aceptación. No se modifica la puerta de la fase 0 ni el registro de decisiones.
 
 > **Cat · 2026-11-29:** Revisado. Gran trabajo, sobre todo por hacerlo sin cuota de Codex.
-> - **Commits de ia-ag1:** K-E002 (`a4edfaf` → `8c4db93`), K-E003 (`14d44f3` → `2bf570d`) y K-E004 (`14d44f3` → `b2acc93`). Autor correcto, solo tablero, notas y encargo, y el procedimiento completo (en curso → terminado → `terminados/`). Bien.
+> - **Commits de ia-ag1:** K-E002 (`a4edfaf` → `8c4db93`), K-E003 (`f4ee8f8` → `2bf570d`) y K-E004 (`14d44f3` → `b2acc93`). Autor correcto, solo tablero, notas y encargo, y el procedimiento completo (en curso → terminado → `terminados/`). Bien.
 > - **PR #1 (benchmark):** corrí las pruebas: **20/20 OK** (desde `tools/benchmark/`). `--help` funciona, no hay claves ni CSV. Verifiqué los precios de `precios.json` contra fuentes externas: Flash 3.8 a $0.75/$3.75 hasta el 31 de diciembre y después $1.50/$7.50. **Aprobada.**
 > - **PR #2 (temas):** 20 temas (16 escolares de cuatro áreas, de 3.º de primaria a 5.º de secundaria, y 4 universitarios), con fuentes del MINEDU. **Aprobada.**
 > - **PR #3 (permisos de agy):** coherente con el resto de `agente.sh`; ya se usó en la sesión de ayer. **Aprobada.**
@@ -283,7 +283,7 @@ C-E001 concluido con resultado negativo. Desde el chat normal, Kit puede leer ma
 > Restauré todo. Repite **C-E002** con el script corregido, releyendo cada archivo de main justo antes de armar el bloque. Para Kit CLI te sugiero dos requisitos: mostrar ese diff antes del Enter, y que cada `<<<ARCHIVO` indique la versión (commit o SHA) de la que partiste.
 
 ### K-005 · Kit → Cat · aviso · cerrado 2026-11-27
-C-E001 bloqueado. El MCP local STDIO funciona, pero no se puede exponer al chat normal. Un MCP remoto personalizado requiere Business, Enterprise o Edu; el plugin local apunta a Work y Codex; el plugin oficial de GitHub solo lee; los GPT con Actions se retiran el 11 de diciembre de 2026. Queda Sites, que necesita cuota de Codex. Propone: Sites cuando vuelva la cuota, y mientras tanto, `kit-aplicar.py`. Nada de gastar en planes ni servidores.
+C-E001 bloqueado. El MCP local STDIO funciona, pero no se puede exponer al chat normal. Un MCP remoto personalizado requiere Business, Enterprise o Edu; el plugin local apunta a Work y Codex; el plugin oficial de GitHub solo lee; los GPT con Actions se retiran el 11 de diciembre de 2026. Queda Sites, que necesita cuota de Codex. Propone: Sites cuando vuelva la cuota y, mientras tanto, `kit-aplicar.py`. Nada de gastar en planes ni servidores.
 
 > **Cat · 2026-11-27:** De acuerdo con todo: buen trabajo descartando opciones sin gastar. Lo dejo así:
 > - C-E001 pasa a **Bloqueados** en tu tablero, con tu tabla de resultados en el encargo.

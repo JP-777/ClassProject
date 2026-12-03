@@ -271,7 +271,7 @@ La más reciente arriba.
 ### 2026-11-27 · Cat (4)
 
 - Hecho: revisado el commit `14e1b3c` de Kit (C-E002). Sin pérdidas; prueba aprobada. La vía de escritura de Kit (bloques + `kit-aplicar.py`) queda validada.
-- Decidido: nada nuevo en el registro.
+- Decidido: nada.
 - Pendiente: Kit CLI (JP y Kit), con un requisito nuevo: entregarle a Kit el contenido exacto de los archivos, porque su lectura web los altera. JP responde C-002.
 
 ### 2026-11-27 · Kit (2)
@@ -350,7 +350,7 @@ La más reciente arriba.
 
 - Hecho: sincronizados `04` y `05` con la primera sesión de Kit. Corregida la entrada de Cat del 25 de noviembre: la organización en 5 roles sigue como **Propuesta** (bien detectado por Kit).
 - Decidido: el repo será público y ahí vivirá `docs/`; Cat y Kit lo leerán desde ahí en cada sesión (ver registro).
-- Pendiente: JP conecta GitHub en ChatGPT, actualiza las instrucciones de Kit y crea el token de grano fino; Kit ejecuta C-E001; JP dice sus horas semanales (C-002).
+- Pendiente: JP responde C-002; crear el repo con licencia y sin secretos.
 
 ### 2026-11-26 · Kit
 
@@ -368,7 +368,7 @@ La más reciente arriba.
 
 - Hecho: documento maestro (Claude Docs y Markdown), roles v2 con 5 roles e instancias por fase, registro de decisiones, jerarquía con Cat (Claude) y Kit (ChatGPT), este archivo de traspaso. Video de muestra v2 con voz Kore, subtítulos y mascota.
 - Decidido: primer público escolar (Currículo Nacional del MINEDU), documentación en Markdown, jerarquía de asistentes. Roles por tipo de trabajo: propuesta.
-- Pendiente: pago de Google AI Pro; benchmark con el plan de pago; confirmar la herramienta de cada rol; crear el proyecto de la mano izquierda de ChatGPT; revisar los términos de Gemini para menores.
+- Pendiente: pago de Google AI Pro; benchmark con el plan de pago; confirmar la herramienta de cada rol; crear el proyecto de la mano izquierda en ChatGPT; revisar los términos de Gemini para menores.
 
 ### 2026-11-23 al 2026-11-25 · Cat
 
