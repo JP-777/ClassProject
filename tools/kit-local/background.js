@@ -24,6 +24,67 @@ browser.browserAction.onClicked.addListener(async tab => {
     await badge('ON','Chat de Kit vinculado. Pulsa de nuevo en este chat para desvincular.');
   } catch (_) { await badge('!', 'No se pudo vincular: comprueba el host de Kit Local', '#A33'); }
 });
+
+// .26: explicit browser gesture, one exact bound tab, no all_urls permission.
+let michi26Session=null;
+let michi26CaptureEpoch=0;
+browser.tabs.onActivated.addListener(()=>{michi26CaptureEpoch++;});
+browser.windows.onFocusChanged.addListener(()=>{michi26CaptureEpoch++;});
+browser.tabs.onUpdated.addListener((id,change)=>{if(change.url||change.status==='loading') michi26CaptureEpoch++;});
+const wdMenus=[['michi26-start30','Iniciar sesión desarrollo/diagnóstico (30 s, captura del chat, 60 min)'],['michi26-start60','Iniciar sesión desarrollo/diagnóstico (60 s, captura del chat, 60 min)'],['michi26-stop','Finalizar sesión desarrollo/diagnóstico'],['michi26-queue','Solicitar informe de cola (vía independiente)']];
+browser.menus.removeAll().then(()=>{for(const [id,title] of wdMenus) browser.menus.create({id,title,contexts:['browser_action']});}).catch(()=>{});
+browser.menus.onClicked.addListener(async(info,tab)=>{
+  try {
+    const url=canonical(tab?.url),status=await native({op:'peek'});
+    if(!url||url!==status.target||!tab.active||!(await browser.windows.get(tab.windowId)).focused) return;
+    const same=(await browser.tabs.query({url:'https://chatgpt.com/*'})).filter(t=>canonical(t.url)===url);
+    if(same.length!==1||same[0].id!==tab.id) return;
+    if(info.menuItemId==='michi26-queue') {
+      if(!status.queueReviewAllowed||status.guiBusy) {await badge('!','Informe: hay una entrega o diálogo en curso','#A33');return;}
+      const r=await native({op:'submitBlock',url,id:'op-'+crypto.randomUUID(),payload:'<<<KIT-DELIVERY-STATUS>>>'});
+      await badge(r.ok?'CP':'!',r.ok?'Informe de cola solicitado por JP':'Informe no aceptado');return;
+    }
+    if(info.menuItemId==='michi26-stop') {
+      await native({op:'watchdogStop',url});michi26Session=null;await badge('RDY','Michi Watchdog: sesión finalizada');return;
+    }
+    if(!['michi26-start30','michi26-start60'].includes(info.menuItemId)) return;
+    const lease=crypto.randomUUID(),seconds=info.menuItemId==='michi26-start60'?60:30,startTime=Date.now();
+    const r=await native({op:'watchdogStart',url,lease,seconds});
+    if(r.ok) {michi26Session={lease,url,tab:tab.id,startTime};await badge('WD','Michi Watchdog: sesión autorizada ('+seconds+' s)');}
+    else await badge('!','Michi Watchdog: sesión no iniciada; comprueba si ya hay una activa','#A33');
+  } catch (_) {await badge('!','Michi Watchdog: operación local no confirmada','#A33');}
+});
+async function michi26Watchdog(status,tab) {
+  const session=michi26Session;
+  if(!session||session.url!==status.target||session.tab!==tab.id||status.guiBusy) return false;
+  try {
+    const probe=await browser.tabs.sendMessage(tab.id,{op:'watchdogProbe',target:status.target});
+    if(!probe||!Number.isFinite(probe.observedAt)||probe.observedAt<session.startTime) return false;
+    const base={url:status.target,lease:session.lease,turn:probe.turn,reason:probe.reason};
+    const r=await native({op:'watchdogObserve',...base});
+    if(r?.action!=='emit') return false;
+    let image=null;
+    // activeTab is granted by the local menu click, never requested from the chat.
+    const before=await browser.tabs.get(tab.id);
+    const unique=(await browser.tabs.query({url:'https://chatgpt.com/*'})).filter(t=>canonical(t.url)===status.target);
+    if(unique.length!==1||unique[0].id!==tab.id||canonical(before.url)!==status.target||!before.active||!(await browser.windows.get(tab.windowId)).focused) return false;
+    const captureEpoch=michi26CaptureEpoch;
+    if(probe.image) {
+      try {
+        const data=await browser.tabs.captureVisibleTab(tab.windowId,{format:'jpeg',quality:55});
+        if(typeof data==='string'&&data.startsWith('data:image/jpeg;base64,')&&data.length<819200) image=data.slice('data:image/jpeg;base64,'.length);
+      } catch (_) { /* A revoked gesture or unavailable API gives text only. */ }
+    }
+    const after=await browser.tabs.get(tab.id), again=await browser.tabs.sendMessage(tab.id,{op:'watchdogProbe',target:status.target});
+    const fresh=await native({op:'peek'});
+    if(canonical(after.url)!==status.target||!after.active||!(await browser.windows.get(tab.windowId)).focused||!again||again.turn!==probe.turn||again.reason!==probe.reason||fresh.target!==status.target||fresh.guiBusy||michi26Session!==session) return false;
+    if(!again.image||michi26CaptureEpoch!==captureEpoch) image=null;
+    const done=await native({op:'watchdogEmit',...base,image});
+    if(done.ok&&done.emitted) {await badge('WD','Michi Watchdog: aviso único registrado');return true;}
+  } catch (_) { /* Never retry an ambiguous send. Host deduplicates by turn. */ }
+  return false;
+}
+
 async function tick() {
   if (running) return; running = true;
   let job = null;
@@ -120,7 +181,7 @@ async function tick() {
           return;
         }
       } catch (_) {}
-      if (!status.queueLane || !status.id) {await badge('!', 'Cola en pausa; solo informe o resolución de Kit','#A33');return;}
+      if (!status.queueLane || !status.id) {if(await michi26Watchdog(status,tab)) return; await badge('!', 'Cola en pausa; solo informe o resolución de Kit','#A33');return;}
     }
     // Observe only the unique, focused, explicitly linked chat. Never copy while a delivery is queued.
     if (!status.paused) try {
@@ -160,7 +221,7 @@ async function tick() {
       }
       return;
     }
-    if (!status.id || status.guiBusy) return;
+    if (!status.id || status.guiBusy) {await michi26Watchdog(status,tab);return;}
     const ready = await browser.tabs.sendMessage(tab.id,{op:'ready',target:status.target});
     if (!ready || !ready.ok) { await badge('...', 'Entrega pendiente ('+(status.pendingDeliveries??'?')+'): ' + (ready?.reason || 'Sin respuesta del editor')); return; }
     const claimed = await native({op:'claim',url:status.target,id:status.id,imageDraft:true});

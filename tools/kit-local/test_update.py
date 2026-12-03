@@ -1061,4 +1061,46 @@ class Michi23(unittest.TestCase):
         for args in (('reused',None,False),('initial','lease',True),('PRIVATE','lease',False)):
             with self.assertRaises(kit.KitError): kit.michi25_capture_note(*args)
 
+
+class Michi26Watchdog(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        p=patch.object(host,'DATA',pathlib.Path(self.tmp.name));p.start();self.addCleanup(p.stop)
+        p=patch.object(host,'gui_busy',return_value=False);p.start();self.addCleanup(p.stop)
+        self.clock=1700000000.0
+        p=patch.object(host.time,'time',side_effect=lambda:self.clock);p.start();self.addCleanup(p.stop)
+        self.lease=str(uuid.uuid4()); self.turn='turn-abcdefgh1234';self.call('bind',url=NEW)
+    def call(self,op,**kw):
+        with contextlib.closing(host.db_open()) as d,d:return host.handle(d,dict(op=op,**kw))
+    def write(self,q,args=()):
+        with contextlib.closing(host.db_open()) as d,d:d.execute(q,args)
+    def rows(self,q,args=()):
+        with contextlib.closing(host.db_open()) as d:return d.execute(q,args).fetchall()
+    def start(self,seconds=30):
+        self.assertTrue(self.call('watchdogStart',url=NEW,lease=self.lease,seconds=seconds)['ok'])
+        self.board()
+    def board(self,idle=True):
+        self.write("INSERT OR REPLACE INTO settings VALUES ('watchdog_board',?)",(json.dumps({'target':NEW,'boot':host.boot_id(),'at':self.clock,'idle':idle}),))
+    def obs(self,op='watchdogObserve',**kw):
+        m=dict(url=NEW,lease=self.lease,turn=self.turn,reason='no_activity');m.update(kw);return self.call(op,**m)
+    def due(self):
+        self.assertEqual(self.obs()['action'],'wait');self.clock+=31;self.board();self.assertEqual(self.obs()['action'],'emit')
+    def test_no_session_or_wrong_target(self):
+        self.assertFalse(self.obs()['ok']);self.start();self.assertFalse(self.obs(url=OLD)['ok']);self.assertFalse(self.obs(lease='wrong')['ok'])
+    def test_idle_one_alert_per_turn(self):
+        self.start();self.due();self.assertTrue(self.obs('watchdogEmit')['emitted']);self.assertEqual(self.obs()['action'],'already_reported');self.assertEqual(len(self.rows('SELECT id FROM jobs')),1)
+    def test_busy_resets_and_unknown_defers(self):
+        self.start();self.obs();self.clock+=31;self.board(False);self.assertEqual(self.obs()['action'],'busy');self.board();self.assertEqual(self.obs()['action'],'wait');self.clock+=31;self.assertEqual(self.obs()['action'],'wait');self.board();self.assertEqual(self.obs()['action'],'emit')
+    def test_claimed_no_alert(self):
+        self.start();self.write("INSERT INTO jobs (id,target,message,state) VALUES ('claimed-x',?,'x','claimed')",(NEW,));self.assertEqual(self.obs()['action'],'busy')
+    def test_paused_lane_only_and_no_ordinary_change(self):
+        self.start();self.write("INSERT INTO jobs (id,target,message,state) VALUES ('download-cycle-test',?,'receipt','uncertain')",(NEW,));self.due();self.assertTrue(self.obs('watchdogEmit')['emitted']);p=self.call('peek');self.assertTrue(p['paused']);self.assertTrue(p['queueLane']);self.assertTrue(p['id'].startswith('watchdog-'));self.assertEqual(self.rows("SELECT state FROM jobs WHERE id='download-cycle-test'"),[('uncertain',)])
+    def test_image_and_stop_preserves_evidence(self):
+        import base64
+        self.start();self.due();self.assertTrue(self.obs('watchdogEmit',image=base64.b64encode(b'\xff\xd8abc\xff\xd9').decode())['emitted']);self.assertEqual(len(self.rows('SELECT id FROM images')),1);self.call('watchdogStop',url=NEW);self.assertEqual(self.rows('SELECT state FROM jobs'),[('cancelled',)]);self.assertEqual(len(self.rows('SELECT id FROM images')),1)
+    def test_rebind_revokes_and_no_renewal(self):
+        self.start();self.assertFalse(self.call('watchdogStart',url=NEW,lease=str(uuid.uuid4()),seconds=60)['ok']);self.call('bind',url=OLD);self.assertFalse(self.obs()['ok']);self.assertFalse(self.obs(url=OLD)['ok'])
+    def test_expired_not_emitted(self):
+        self.start();self.due();self.clock+=3601;self.board();self.assertFalse(self.obs('watchdogEmit')['ok'])
+
 if __name__=='__main__': unittest.main(verbosity=2)

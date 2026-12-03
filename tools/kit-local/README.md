@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.25
+# Kit Local 0.3.0-pre2.36.26
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.25.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.26.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.25 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.26 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -136,3 +136,14 @@ La fase PR de Build admite hasta 60 s de espera por una entrega en tránsito ant
 ## Michi Eyes (.25)
 
 Las capturas autónomas identifican selección inicial revisada o reutilización de la misma sesión y nodo PipeWire, sin publicar identificadores privados. Una sesión retenida incompleta o cambiada se rechaza antes de entregar imágenes; se revoca el permiso según el flujo existente. No certifica el título de la ventana desde el portal, ni guarda permisos entre sesiones ni automatiza la selección inicial. La validación real de los recibos queda pendiente.
+
+
+## Michi Watchdog y sesión de desarrollo/diagnóstico (.26)
+
+Candidata pendiente de validación real y revisión de Cat. En el menú contextual de la extensión, en el único chat vinculado y enfocado, JP puede iniciar una sesión de desarrollo/diagnóstico de hasta 60 min con umbral de 30 o 60 s, y autorizar la captura de esa pestaña. Si Doctor tiene sesión de trabajo activa, se vincula a esa sesión exacta. No abre agentes, no cambia el plan, no concede permiso de publicación, instalación, merge ni ejecución. Finalizar mediante el menú o el fin de sesión ordinario; cambio de vínculo y reinicio del monitor revocan. El reinicio de Firefox pierde la autorización en memoria; si queda la sesión anterior, finalizarla y autorizar una nueva desde el menú. Nunca restaurar automáticamente. La revocación impide nuevas capturas y entregas pendientes; una entrega ya reclamada puede estar en tránsito y no debe repetirse.
+
+MutationObserver registra la evidencia de generación del turno nuevo en el documento, sin ejecutar nada ni aceptar historial. Se mantiene el preflight semántico, el foco, el editor vacío, la identidad del cuerpo y la comprobación de estabilidad. Si no se observó generación inequívoca, no se ejecuta el bloque. No afirmar que todos los cambios de DOM estén cubiertos.
+
+Watchdog comprueba estado registrado de solicitudes, descargas, asistentes, revisiones, entregas, diálogo local y tablero de fase 0 leído recientemente. Una operación activa reinicia el contador; un estado desconocido aplaza el aviso. Una cola pausada sin actividad puede recibir el aviso por la vía aislada, sin desbloquearla. El aviso no certifica ausencia de todos los procesos del sistema ni que el comando anterior no se ejecutó. Persiste un único aviso por turno y chat, no responde a sus propios diagnósticos. No reintenta imágenes ni modifica entregas inciertas. Solo captura JPEG de la pestaña exacta (activeTab mediante gesto de JP; Firefox compatible) con comprobaciones antes/después; si no puede verificar la captura, envía texto. Sin permiso de todas las URLs. Si la entrega de imagen falla, conservar evidencia y revisar manualmente. No hay captura automática de pantalla completa. No se captura un borrador ni otro chat. El menú “Solicitar informe de cola” es la vía local independiente del autocopiado, incluso fuera de sesión, sin resolver estados automáticamente.
+
+Pruebas focalizadas incluidas en test_update.py: falta validar transporte, captura real, detección de respuestas rápidas y arranque/cierre de sesión en Firefox/KDE. La simulación y las pruebas previas no se sustituyen por esta candidata.
