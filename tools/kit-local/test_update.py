@@ -1103,4 +1103,45 @@ class Michi26Watchdog(unittest.TestCase):
     def test_expired_not_emitted(self):
         self.start();self.due();self.clock+=3601;self.board();self.assertFalse(self.obs('watchdogEmit')['ok'])
 
+
+class Michi27Recovery(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        for obj,name,value in ((kit,'DATA',pathlib.Path(self.tmp.name)),(host,'DATA',pathlib.Path(self.tmp.name)),(host,'gui_busy',lambda:False),(kit,'log',lambda *a:None),(kit,'timed_dialog',lambda *a,**kw:True)):
+            p=patch.object(obj,name,value);p.start();self.addCleanup(p.stop)
+        self.call('bind',url=NEW)
+    def call(self,op,**kw):
+        with contextlib.closing(host.db_open()) as d,d:return host.handle(d,dict(op=op,**kw))
+    def write(self,q,args=()):
+        with contextlib.closing(host.db_open()) as d,d:d.execute(q,args)
+    def rows(self,q,args=()):
+        with contextlib.closing(host.db_open()) as d:return d.execute(q,args).fetchall()
+    def process(self,cmd):
+        ident='op-'+str(uuid.uuid4());self.assertTrue(self.call('submitBlock',url=NEW,id=ident,payload=cmd)['ok'])
+        with contextlib.closing(kit.history()) as d:kit.process_outgoing(d)
+        self.assertEqual(self.rows('SELECT state FROM outgoing WHERE id=?',(ident,)),[('processed',)])
+    def test_recovery_paused_native_menu_route(self):
+        for ident,target,state in [('download-cycle-fixture',NEW,'uncertain'),('ordinary-fixture',NEW,'pending'),('other-fixture',OLD,'uncertain')]:
+            self.write('INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,?)',(ident,target,'fixture',state))
+        self.process('<<<KIT-DELIVERY-STATUS>>>');p=self.call('peek');self.assertTrue(p['paused']);self.assertTrue(p['queueLane']);self.assertTrue(p['id'].startswith('queue-report-'))
+        self.assertTrue(self.call('claim',url=NEW,id=p['id'])['ok']);self.call('finish',id=p['id'],state='submitted',note='fixture')
+        self.assertTrue(self.call('peek')['paused']);self.assertEqual(self.rows("SELECT id,state FROM jobs WHERE id IN ('download-cycle-fixture','ordinary-fixture','other-fixture') ORDER BY id"),[('download-cycle-fixture','uncertain'),('ordinary-fixture','pending'),('other-fixture','uncertain')])
+    def test_status_only_and_paused_lane(self):
+        self.write("INSERT INTO jobs (id,target,message,state) VALUES ('ordinary-fixture',?,'fixture','blocked')",(NEW,))
+        self.process('<<<KIT-DIAG-WATCHDOG>>>');p=self.call('peek');self.assertTrue(p['paused']);self.assertTrue(p['id'].startswith('watchdog-status-'));self.assertIn('"active": false',self.rows('SELECT message FROM jobs WHERE id=?',(p['id'],))[0][0]);self.assertEqual(self.rows("SELECT state FROM jobs WHERE id='ordinary-fixture'"),[('blocked',)])
+    def test_session_end_revokes_before_peek(self):
+        lease=str(uuid.uuid4());self.assertTrue(self.call('watchdogStart',url=NEW,lease=lease,seconds=30)['ok']);self.assertEqual(self.call('peek')['watchdogLease'],lease)
+        for ident,state in [('eyes-'+'a'*32,'pending'),('eyes-'+'b'*32,'uncertain'),('eyes-'+'c'*32,'claimed')]:
+            self.write('INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,?)',(ident,NEW,'fixture',state));self.write('INSERT INTO michi26_watchdog_events VALUES (?,?,?,?,?)',(NEW,ident,lease,ident,1));self.write('INSERT INTO images VALUES (?,?)',(ident,b'fixture'));self.write('INSERT INTO image_approvals VALUES (?,?)',(ident,9999999999))
+        kit.doctor_session_end();s=kit.michi27_watchdog_status(NEW);self.assertFalse(s['active']);self.assertFalse(s['session_present']);self.assertEqual(s['pending'],0);self.assertEqual(s['claimed'],1);self.assertEqual(s['uncertain_or_blocked'],1);self.assertEqual(s['retained_images'],3)
+        self.assertEqual(self.rows('SELECT state FROM jobs ORDER BY id'),[('cancelled',),('uncertain',),('claimed',)]);self.assertEqual(self.rows('SELECT id FROM image_approvals ORDER BY id'),[]);self.assertEqual(s['image_approvals'],0);self.assertIsNone(self.call('peek')['watchdogLease'])
+    def test_wrong_chat_status_denied(self):
+        with self.assertRaises(kit.KitError):kit.michi27_watchdog_status(OLD)
+    def test_browser_helpers(self):
+        import shutil
+        if not shutil.which('node'):self.skipTest('Node no disponible')
+        js=kit.FIREFOX_FILES['background.js'];js=js[js.index('// .27: show authoritative'):js.index('async function badge(')]
+        script="""const assert=require('node:assert/strict');let michi26Session={url:'chat',lease:'lease'};const calls=[];const native=async m=>{calls.push(m);return {ok:true};};\n"""+js+"""\n(async()=>{assert.equal(michi27Badge('...','espera').text,'WD…');assert.equal(michi27Badge('!','error').text,'WD!');michi27Sync({ok:true,target:'chat',watchdogLease:'lease'});assert.equal(michi27Badge('RDY','listo').text,'WD');michi27Sync({ok:true,target:'chat',watchdogLease:null});assert.equal(michi27Badge('RDY','listo').text,'RDY');assert.equal((await michi27QueueRequest({ok:true,target:'chat',queueReviewAllowed:false},'chat')).ok,false);assert.equal((await michi27QueueRequest({ok:true,target:'other',queueReviewAllowed:true},'chat')).ok,false);assert.equal((await michi27QueueRequest({ok:true,target:'chat',paused:true,queueReviewAllowed:true,guiBusy:false},'chat')).ok,true);assert.equal(calls.length,1);assert.equal(calls[0].payload,'<<<KIT-DELIVERY-STATUS>>>');assert.equal(calls[0].op,'submitBlock');})().catch(e=>{console.error(e);process.exitCode=1;});"""
+        subprocess.run(['node','-e',script],check=True,timeout=15)
+
 if __name__=='__main__': unittest.main(verbosity=2)

@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.26
+# Kit Local 0.3.0-pre2.36.27
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.26.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.27.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.26 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.27 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -147,3 +147,10 @@ MutationObserver registra la evidencia de generación del turno nuevo en el docu
 Watchdog comprueba estado registrado de solicitudes, descargas, asistentes, revisiones, entregas, diálogo local y tablero de fase 0 leído recientemente. Una operación activa reinicia el contador; un estado desconocido aplaza el aviso. Una cola pausada sin actividad puede recibir el aviso por la vía aislada, sin desbloquearla. El aviso no certifica ausencia de todos los procesos del sistema ni que el comando anterior no se ejecutó. Persiste un único aviso por turno y chat, no responde a sus propios diagnósticos. No reintenta imágenes ni modifica entregas inciertas. Solo captura JPEG de la pestaña exacta (activeTab mediante gesto de JP; Firefox compatible) con comprobaciones antes/después; si no puede verificar la captura, envía texto. Sin permiso de todas las URLs. Si la entrega de imagen falla, conservar evidencia y revisar manualmente. No hay captura automática de pantalla completa. No se captura un borrador ni otro chat. El menú “Solicitar informe de cola” es la vía local independiente del autocopiado, incluso fuera de sesión, sin resolver estados automáticamente.
 
 Pruebas focalizadas incluidas en test_update.py: falta validar transporte, captura real, detección de respuestas rápidas y arranque/cierre de sesión en Firefox/KDE. La simulación y las pruebas previas no se sustituyen por esta candidata.
+
+
+## .27: estado Watchdog y recuperación
+
+El distintivo muestra WD mientras coincidan la autorización nativa y la sesión local del navegador, WD… durante espera y WD! en incidencias; el tooltip conserva el estado operativo. No se restaura una autorización perdida al recargar Firefox. El cierre de sesión revoca en la misma transacción los avisos Watchdog pendientes y sus permisos de imagen, conserva bytes e historial, y no resuelve envíos inciertos o en tránsito. `<<<KIT-DIAG-WATCHDOG>>>` consulta el estado y los permisos de imagen del chat vinculado sin revelar identificadores ni contenido. Puede circular por el carril de diagnóstico si la cola ordinaria está pausada.
+
+Las pruebas focalizadas usan SQLite temporal y el mismo transporte nativo del menú de recuperación, verifican aislamiento de otros chats, revocación, y las funciones de distintivo y menú con Node. No simulan consentimiento ni certifican el clic real de Firefox, la apariencia real del distintivo o la revisión independiente.
