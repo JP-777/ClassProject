@@ -1039,4 +1039,26 @@ class Michi23(unittest.TestCase):
                 kit.michi24_pr_idle(NEW)
             sleep.assert_called_once()
 
+
+
+    def test_michi25_portal_evidence_initial_and_reused(self):
+        bus=object(); portal={'bus':bus,'session':'/org/freedesktop/portal/desktop/session/test/kit','node':17}
+        self.assertEqual(kit.michi25_portal_evidence(portal),'initial')
+        previous=kit.michi25_portal_identity(portal)
+        self.assertEqual(kit.michi25_portal_evidence(dict(portal),previous),'reused')
+
+    def test_michi25_portal_evidence_missing_or_changed(self):
+        portal={'bus':object(),'session':'/org/freedesktop/portal/desktop/session/test/kit','node':17}
+        previous=kit.michi25_portal_identity(portal)
+        for bad in ({},dict(portal,bus=None),dict(portal,session='private'),dict(portal,node=True),dict(portal,node=0),dict(portal,bus=object()),dict(portal,node=18),dict(portal,session=portal['session']+'2')):
+            with self.assertRaises(kit.KitError): kit.michi25_portal_evidence(bad,previous)
+
+    def test_michi25_capture_note_scope(self):
+        self.assertEqual(kit.michi25_capture_note(None,None,False),'')
+        self.assertIn('selección inicial',kit.michi25_capture_note('initial','private',False))
+        self.assertIn('reutilizados',kit.michi25_capture_note('reused','private',False))
+        self.assertNotIn('private',kit.michi25_capture_note('reused','private',False))
+        for args in (('reused',None,False),('initial','lease',True),('PRIVATE','lease',False)):
+            with self.assertRaises(kit.KitError): kit.michi25_capture_note(*args)
+
 if __name__=='__main__': unittest.main(verbosity=2)
