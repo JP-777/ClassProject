@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E016](../encargos/activos/K-E016-simulacion-s17.md) · S17 · Validación final · normal
 
 ## Bloqueados
 
