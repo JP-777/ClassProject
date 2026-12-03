@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Native messaging host: only a private SQLite delivery queue, no shell/network."""
-import json, os, re, sqlite3, struct, sys, fcntl, base64, time
+import json, os, re, sqlite3, struct, sys, fcntl, base64, time, hashlib
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
@@ -12,7 +12,7 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.21-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.22-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -220,7 +220,7 @@ def image_failure_stage(note):
 
 def handle(db, m):
     op = m.get('op')
-    if op in ('claim','finish','confirmSeen','bind','unbind','focusRequest','submitBlock','captureReady','downloadClaim','reloadPoll','reloadClaim','reloadConfirm') and not db.in_transaction:
+    if op in ('claim','finish','confirmSeen','bind','unbind','focusRequest','submitBlock','validatorError','captureReady','downloadClaim','reloadPoll','reloadClaim','reloadConfirm') and not db.in_transaction:
         db.execute('BEGIN IMMEDIATE')
     target = db.execute("SELECT value FROM settings WHERE key='target'").fetchone()
     target = target[0] if target else None
@@ -238,11 +238,25 @@ def handle(db, m):
         return reload_handshake(db,target,m)
     if op == 'downloadClaim':
         return download_claim(db,target,m)
+    if op == 'validatorError':
+        if not target or canonical(m.get('url'))!=target: raise ValueError('Chat distinto')
+        ident,turn,code=m.get('id'),m.get('responseId'),m.get('code')
+        if not isinstance(ident,str) or not re.fullmatch(r'op-[a-f0-9-]{36}',ident) or not isinstance(turn,str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',turn) or code not in ('AMBIGUOUS_BLOCK','INVALID_BASE','MISSING_FIN','BLOCK_FRAGMENTED','INVALID_PARAMETERS','INVALID_COMMAND'): raise ValueError('Diagnóstico inválido')
+        db.execute('CREATE TABLE IF NOT EXISTS validator_alerts (id TEXT PRIMARY KEY,target TEXT NOT NULL,state TEXT NOT NULL)')
+        key='validator-error-'+hashlib.sha256((target+'\0'+turn).encode()).hexdigest()
+        message='Michi Validator: instrucción bloqueada. Código: '+code+'. No se ejecutó la instrucción. Regenera un único bloque completo; verifica parámetros y delimitadores. No autoriza operaciones.'
+        # Stable per completed response, even if the browser is reloaded.
+        old=db.execute('SELECT target FROM validator_alerts WHERE id=?',(key,)).fetchone()
+        if old and old!=(target,): raise ValueError('Destino distinto')
+        if not old:
+            db.execute('INSERT INTO validator_alerts VALUES (?,?,\'pending\')',(key,target))
+            db.execute('INSERT OR IGNORE INTO jobs (id,target,message,state) VALUES (?,?,?,\'pending\')',(key,target,message))
+        return {'ok':True}
     if op == 'submitBlock':
         if not target or canonical(m.get('url'))!=target: raise ValueError('Chat distinto')
         id_,raw=m.get('id'),m.get('payload')
         if not isinstance(id_,str) or not re.fullmatch(r'op-[a-f0-9-]{36}',id_) or not isinstance(raw,str) or not 0<len(raw.encode())<=2*1024*1024 or '\x00' in raw: raise ValueError('Solicitud inválida')
-        if not (raw in REMOTE_COMMANDS or raw == "<<<KIT-DOWNLOAD-ARM>>>" or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or MICHI_MERGE_RE.fullmatch(raw) or MICHI_RECOVER_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
+        if not (raw in REMOTE_COMMANDS or raw=='<<<KIT-EXEC-STATUS>>>' or re.fullmatch(r'<<<KIT-EXEC-PLAN PR-RECOVER [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-APPLY [a-f0-9]{64}>>>',raw) or raw == "<<<KIT-DOWNLOAD-ARM>>>" or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or MICHI_MERGE_RE.fullmatch(raw) or MICHI_RECOVER_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
         old=db.execute('SELECT target,payload,state FROM outgoing WHERE id=?',(id_,)).fetchone()
         if old:
             if old[0]!=target or (old[1] and old[1]!=raw): raise ValueError('ID reutilizado')

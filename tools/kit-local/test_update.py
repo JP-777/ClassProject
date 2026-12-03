@@ -779,4 +779,119 @@ outer.id='thread-bottom'; assert.deepStrictEqual(imageScopes(p),[field]);
         subprocess.run(['node','-e',mock+helper+checks],check=True,timeout=15)
 
 
+
+class Michi21(unittest.TestCase):
+    def test_michi21_intent_exact_and_undeclared_change(self):
+        path='docs/comunicaciones/privado/notas/kit.md'; old='first\nsecond\nthird\n'; new='first\nchanged\nthird\n'; sha='a'*40
+        raw=f'<<<COMMIT kit: test\n<<<BASE {sha}\n<<<ARCHIVO {path}\n{new}>>>FIN'
+        with patch.object(kit,'blob',return_value=old):
+            with self.assertRaises(kit.Michi21ValidationError) as e: kit.michi21_validate_documents(None,sha,kit.michi21_parse(raw))
+            self.assertEqual(e.exception.validator_code,'CONTENT_LOSS')
+            h=kit.michi21_hunks(old,new)[0]
+            edit=f'<<<EDIT {path} {h[0]} {h[1]} {h[2]} {h[3]}>>>'
+            valid=kit.michi21_parse(raw.replace('<<<ARCHIVO',edit+'\n<<<ARCHIVO',1))
+            self.assertEqual(kit.michi21_validate_documents(None,sha,valid),{'explicit':True,'history':False})
+            self.assertNotIn('<<<EDIT',valid[4]); self.assertIn('changed',valid[2][path])
+            with self.assertRaises(kit.Michi21ValidationError): kit.michi21_validate_documents(None,'b'*40,valid)
+
+    def test_michi21_history_regression_six_changes(self):
+        p='docs/comunicaciones/privado/canales/cat-kit.md'; sha='a'*40
+        original='## Abiertos\n\n### K-010 · original\n\nS5 11:14:45\n\nSHA f4ee8f8\n\ncuota y, mientras tanto,\n'
+        broken=original.replace('11:14:45','15:14:45').replace('f4ee8f8','14d44f3').replace('cuota y, mientras','cuota, y mientras')
+        def block(path,text): return kit.michi21_parse(f'<<<COMMIT kit: test\n<<<BASE {sha}\n<<<ARCHIVO {path}\n{text}>>>FIN')
+        with patch.object(kit,'blob',return_value=original):
+            with self.assertRaises(kit.Michi21ValidationError): kit.michi21_validate_documents(None,sha,block(p,broken))
+            new=original.replace('### K-010','### K-011 · nuevo\n\nInforme.\n\n### K-010',1)
+            self.assertFalse(kit.michi21_validate_documents(None,sha,block(p,new))['history'])
+        p='docs/04-bitacora-y-traspaso.md'; original='## Bitácora\n\n### 2026-11-30 · Cat\n\n- Decidido: nada.\n\n- Pendiente: JP responde C-002; crear el repo con licencia y sin secretos.\n\nmano izquierda en ChatGPT\n'
+        broken=original.replace('nada.','nada nuevo.').replace('licencia y sin secretos','otro trabajo').replace('izquierda en','izquierda de')
+        with patch.object(kit,'blob',return_value=original):
+            with self.assertRaises(kit.Michi21ValidationError): kit.michi21_validate_documents(None,sha,block(p,broken))
+
+    def test_michi21_historical_intent_detected(self):
+        p='docs/04-bitacora-y-traspaso.md'; sha='a'*40; old='original\n'; new='correction\n'
+        a,b,oh,nh,*_=kit.michi21_hunks(old,new)[0]
+        parsed=kit.michi21_parse(f'<<<COMMIT kit: correction\n<<<BASE {sha}\n<<<EDIT {p} {a} {b} {oh} {nh}>>>\n<<<ARCHIVO {p}\n{new}>>>FIN')
+        with patch.object(kit,'blob',return_value=old): self.assertTrue(kit.michi21_validate_documents(None,sha,parsed)['history'])
+
+    def test_michi21_bad_base_and_incomplete(self):
+        for raw in ('<<<COMMIT kit: test','<<<COMMIT kit: test\n<<<BASE '+'a'*40+'\n<<<ARCHIVO docs/a.md\ntext'):
+            with self.assertRaises(kit.Michi21ValidationError): kit.michi21_parse(raw)
+
+    def test_michi21_browser_classifier(self):
+        import shutil
+        if not shutil.which('node'): self.skipTest('node no disponible')
+        js=kit.FIREFOX_FILES['content.js']; a=js.index('function michi21Assessment'); b=js.index('function michi21Alert',a)
+        body=js[a:b]
+        script=r"const assert=require('assert'); const isAutoBlock=x=>x==='<<<KIT-OP-STATUS>>>';"+body+r"""
+assert.equal(michi21Assessment(['<<<KIT-OP-STATUS>>>']),null);
+assert.equal(michi21Assessment(['normal example'],'ordinary prose'),null);
+assert.equal(michi21Assessment(['<<<KIT-OP-STATUS>>>','<<<KIT-BAD>>>']),'AMBIGUOUS_BLOCK');
+assert.equal(michi21Assessment(['<<<COMMIT kit: test\n<<<BASE '+'a'.repeat(40)+'\n<<<ARCHIVO docs/a.md']),'MISSING_FIN');
+assert.equal(michi21Assessment(['<<<KIT-READ>>>\nfoo']),'INVALID_PARAMETERS');
+assert.equal(michi21Assessment([],'<<<KIT-UNKNOWN>>>'),'INVALID_COMMAND');
+"""
+        subprocess.run(['node','-e',script],check=True,timeout=15)
+
+    def test_michi21_host_alert_once(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(host,'DATA',pathlib.Path(td)):
+            with contextlib.closing(host.db_open()) as d,d:
+                host.handle(d,{'op':'bind','url':NEW})
+                msg={'op':'validatorError','url':NEW,'id':'op-'+str(uuid.uuid4()),'responseId':'response-1234','code':'MISSING_FIN'}
+                self.assertTrue(host.handle(d,msg)['ok']); self.assertTrue(host.handle(d,msg)['ok'])
+                self.assertEqual(d.execute('SELECT count(*) FROM validator_alerts').fetchone(),(1,))
+                self.assertEqual(d.execute("SELECT count(*) FROM jobs WHERE id LIKE 'validator-error-%'").fetchone(),(1,))
+                with self.assertRaises(ValueError): host.handle(d,dict(msg,url=OLD))
+                with self.assertRaises(ValueError): host.handle(d,dict(msg,code='private content'))
+
+    def test_michi21_recovery_requires_record(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'refresh_agents') as refresh:
+            with contextlib.closing(kit.delivery_db()) as d,d: kit.michi21_tables(d)
+            with self.assertRaises(kit.KitError): kit.michi21_exec_snapshot(NEW,'a'*40)
+            refresh.assert_not_called()
+
+    def test_michi21_preflight_scope_and_uncertain(self):
+        import hashlib
+        head='a'*40; base='b'*40; source='candidate'; digest=hashlib.sha256(source.encode()).hexdigest(); branch='kit-local/pre2.36.'+str(kit.update_version_number(kit.UPDATE_VERSION)+1)
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)),patch.object(kit,'delivery_target',return_value=NEW):
+            kit.michi21_register_build(NEW,branch,head,base,digest)
+            def git(repo,*args,**kw):
+                values={'ls-remote':head+'\trefs/heads/'+branch,'fetch':'','show':base,'diff':'M\ttools/kit-local/kit-local.py'}
+                return types.SimpleNamespace(stdout=values[args[0]],returncode=0)
+            with contextlib.ExitStack() as stack:
+                mocks={n:stack.enter_context(patch.object(kit,n,**kw)) for n,kw in {
+                    'refresh_agents':{'return_value':(pathlib.Path(td),base)},'phase0':{'return_value':{'ia-ag1'}},'board':{'return_value':(False,[])},'michi21_process_snapshot':{'return_value':{'ia-ag1':True}},'git':{'side_effect':git},'blob':{'return_value':source},'update_inspect':{},'michi_gh':{'return_value':'[]'},'michi_pr_view':{},'michi_pr_validate':{}
+                }.items()}
+                r=kit.michi21_exec_snapshot(NEW,head); self.assertEqual(r['action'],'create'); self.assertEqual(r['paths'],['tools/kit-local/kit-local.py'])
+                mocks['board'].return_value=(True,[])
+                with self.assertRaises(kit.KitError): kit.michi21_exec_snapshot(NEW,head)
+                mocks['board'].return_value=(False,[])
+                with contextlib.closing(kit.delivery_db()) as d,d: d.execute("UPDATE michi21_build SET state='creating' WHERE head=?",(head,))
+                with self.assertRaises(kit.KitError): kit.michi21_exec_snapshot(NEW,head)
+                mocks['michi_gh'].return_value='[{"number":22}]'
+                self.assertEqual(kit.michi21_exec_snapshot(NEW,head)['action'],'register')
+                mocks['refresh_agents'].return_value=(pathlib.Path(td),'c'*40)
+                with self.assertRaises(kit.KitError): kit.michi21_exec_snapshot(NEW,head)
+
+    def test_michi21_exec_plan_consumed_once(self):
+        head='a'*40; report={'head':head,'base':'b'*40,'branch':'kit-local/pre2.36.22','digest':'c'*64,'paths':['tools/kit-local/kit-local.py'],'state':'published','pr':None,'action':'create'}
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'michi21_exec_snapshot',return_value=report) as snap,patch.object(kit,'queue_delivery'),patch.object(kit,'timed_dialog',return_value=True),patch.object(kit,'michi13_wait_delivery',return_value=None),patch.object(kit,'michi_pr_create') as create:
+            with contextlib.closing(kit.delivery_db()) as d,d: d.execute("INSERT OR REPLACE INTO settings VALUES ('target',?)",(NEW,))
+            kit.michi21_exec_plan(NEW,head)
+            with contextlib.closing(kit.delivery_db()) as d: token=d.execute('SELECT token FROM michi21_exec').fetchone()[0]
+            snap.return_value=dict(report,base='d'*40)
+            with self.assertRaises(kit.KitError): kit.michi21_exec_apply(NEW,token)
+            create.assert_not_called()
+            snap.return_value=report; kit.michi21_exec_apply(NEW,token)
+            create.assert_called_once_with(NEW,report['branch'],head,report['base'],report['digest'],approved_report=report)
+            with self.assertRaises(kit.KitError): kit.michi21_exec_apply(NEW,token)
+            self.assertEqual(create.call_count,1)
+
+    def test_michi21_receipt_truthful(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)):
+            with contextlib.closing(kit.history()) as d,d:
+                kit.remember_publication_receipt(d,'a'*40,NEW,30,'test',{'mode':'manual_fallback','paused':True,'resumed':False})
+                msg=d.execute('SELECT message FROM publication_receipt').fetchone()[0]
+                self.assertIn('manual_fallback',msg); self.assertIn('30 s',msg); self.assertIn('pausa: sí',msg)
+
 if __name__=='__main__': unittest.main(verbosity=2)
