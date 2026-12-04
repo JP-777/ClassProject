@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.33
+# Kit Local 0.3.0-pre2.36.34
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.33.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.34.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.33 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.34 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -305,3 +305,8 @@ Corrige la omisión de la propiedad escribible `workspace.activeWindow` cuando K
 ## .33 — Michi Exec Lab (candidata)
 
 `KIT-EXEC-LAB COMMIT NONCE ARGUMENTOS_BASE64URL`: argv JSON (1–24 argumentos, sin NUL, hasta 3072 bytes decodificados), SHA exacto de main y nonce de 32 caracteres hexadecimales. Exclusivo del transporte nativo y chat vinculado; registra el nonce antes del diálogo local cancelable de 15 s, sin repetirlo después de fallo, reinicio o cambio de chat. Refresca únicamente ClassProject main con el mecanismo existente, exige el commit exacto y prepara un archivo tar acotado sin enlaces ni rutas ascendentes. Ejecuta el argv dentro de bubblewrap, sin red, HOME real, sesión gráfica, credenciales Git ni bind de escritura al host. Copia temporal de proyecto y /tmp en tmpfs acotados; límites de tiempo, CPU, memoria virtual y tamaño de archivo, más un servicio de usuario transitorio con límites agregados de memoria, tareas y CPU. No hay ejecución alternativa si systemd o bubblewrap rechazan la operación. Devuelve código de salida y hasta 8192 bytes, marcados como datos, nunca comandos para ejecutar. No modifica main ni el árbol de trabajo real: aplicar reparaciones persistentes sigue requiriendo Build/PR/Update. Si falta aislamiento, no se ejecuta fuera de él. No es una shell remota del host, ni ofrece acceso a dependencias no instaladas, red o comandos de administración. `KIT-DIAG-LOCAL` aporta estado del servicio, Wayland/D-Bus, dependencias, cola y registros de laboratorio del chat actual, sin rutas, entorno bruto ni credenciales. Ambos usan la cola ordinaria. Pendiente prueba real de los límites y ejecución en KDE; las pruebas unitarias no prueban que bubblewrap funcione en la laptop.
+
+
+## .34 — Michi Exec Local (candidata)
+
+`KIT-DIAG-LOCAL` añade integridad y permisos de los cuatro componentes instalados del puente, y estado de PipeWire, PipeWire Pulse y WirePlumber. Solo devuelve categorías; no lee contenido de archivos ajenos ni expone logs brutos. `KIT-LOCAL-FIX-MODE COMPONENTE NONCE` admite únicamente native-host, manifest, content o background. Verifica vínculo y exclusiones de operaciones, reserva el nonce una sola vez, compara los bytes con los incorporados al instalador y solo corrige el modo fijo de instalación si es incorrecto, tras diálogo cancelable de 15 s. Abre directorios y archivo con O_NOFOLLOW y verifica propietario, tipo y enlace único. No restaura contenido alterado, no crea componentes faltantes, no ejecuta shell del host, no reinicia servicios, no cambia entregas ni Git. Un archivo sano produce no_change sin escritura. Las solicitudes interrumpidas no se repiten. Las reparaciones persistentes de código siguen el flujo Build/PR/Update. Pendiente validación real de los nuevos diagnósticos y de los límites del laboratorio; no se provocará corrupción de producción para probar la reparación.
