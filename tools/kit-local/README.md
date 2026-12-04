@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.31
+# Kit Local 0.3.0-pre2.36.32
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.31.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.32.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.31 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.32 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -295,3 +295,8 @@ Revision de foco de .31: el retorno pasivo verifica editor vacio y trabajo exact
 ### .31: revisión controlada de una candidata publicada
 
 Michi Revision automatiza el caso de una PR ya abierta de la siguiente versión registrada por Michi Build. Con un ciclo de descarga vigente, `KIT-REVISION-PREPARE NUM HEAD BASE SHA256_INSTALADOR SHA256_GENERADOR` valida PR, registro, base, HEAD y alcance, solicita revisión local cancelable de 15 s y aparta únicamente el generador anterior verificado y finalizado sin sobrescribirlo. El comando no modifica Git. Luego `KIT-DOWNLOAD` usa el nombre habitual y SHA256 exacto del generador aprobado; la descarga consume un intento del mismo ciclo. El generador recibe como `--source` y `--bundle` la candidata revisada (misma versión siguiente), no main. Mantiene el contrato `--out`, los ocho archivos existentes, el aislamiento bubblewrap y la revisión de diff; pruebas completas y paquete aislado de tres archivos, sintaxis Node. Se publica solo un commit de avance directo, nunca force-push sobre una rama existente. Verifica bytes del commit, HEAD, base, alcance, ciclo, chat y registro antes de publicar. Guarda intención antes del único push; registra el nuevo HEAD en la PR local tras verificar GitHub y conserva el registro anterior como superseded. Requiere otro KIT-MERGE con el nuevo HEAD y SHA256. `KIT-REVISION-STATUS` consulta hasta ocho intentos del chat; `KIT-REVISION-RECONCILE SHA256_GENERADOR` registra únicamente una escritura ya confirmada del HEAD exacto con intención previa, nunca repite un push. Un plan vencido, cancelado, revocado o con base cambiada no autoriza escritura. La cadena se limita a 20 commits lineales, cada uno dentro del alcance. No habilita scripts arbitrarios, shell remoto, credenciales en sandbox, lectura de HOME, red ni acceso a la sesión gráfica. El siguiente Build entrega además conteos de pruebas informados por las suites y verifica bytes después de probar. La ejecución real de la nueva revisión queda pendiente de prueba tras instalar .31.
+
+
+## .32 — Michi Focus (candidata)
+
+Corrige la omisión de la propiedad escribible `workspace.activeWindow` cuando KWin no ofrece `activateWindow` como método. Conserva los controles de identidad única, mismo escritorio y actividad, ventana normal, ausencia de pantalla completa, autorización, editor e inactividad; no cambia de escritorio. El resultado D-Bus incluye una categoría acotada de activación, diferenciando foco observado, solicitud no confirmada, rechazo del guard y error. `KIT-DIAG-FOCUS` consulta configuración, conteos de cola del chat vinculado y último resultado de activación (no historial de ventanas, credenciales ni comandos). El diagnóstico usa la cola ordinaria: no soluciona por sí solo una cola pausada. La ausencia de registro no demuestra que no haya habido comunicaciones. Conserva los tiempos y permisos de .31; no habilita ejecución general ni restaura autorizaciones. Requiere pruebas reales de KWin y validación de Michi Revision; las pruebas simuladas no demuestran que el foco haya cambiado en la laptop.

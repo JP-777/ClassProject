@@ -7,12 +7,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 DATA = Path.home() / '.local/share/kit-local'
 EXT = 'kit-local@classproject.local'
-REMOTE_COMMANDS = frozenset(['<<<KIT-DIAG-PORTAL>>>', '<<<KIT-TEST>>>', '<<<KIT-AUTOCOPY-TEST>>>', '<<<KIT-AUTOCOPY-TEST-2>>>', '<<<KIT-AUTOCOPY-TEST-3>>>', '<<<KIT-SESSION>>>', '<<<KIT-SESSION-SIMULATION>>>', '<<<KIT-SESSION-SIMULATION-2>>>', '<<<KIT-SEND-TEST>>>', '<<<KIT-ROUNDTRIP-TEST>>>', '<<<KIT-DELIVERY-STATUS>>>', '<<<KIT-COPY-RESULT>>>', '<<<KIT-RESUME-PENDING>>>', '<<<KIT-HISTORY>>>', '<<<KIT-SOUND-TEST>>>', '<<<KIT-SOUND-SETTINGS>>>', '<<<KIT-EYES-CAPTURE>>>', '<<<KIT-EYES-CAPTURE-TEST>>>', '<<<KIT-DIAGNOSTIC-CAPTURE>>>', '<<<KIT-CHECK-AGENT>>>', '<<<KIT-EYES-AUTONOMOUS>>>', '<<<KIT-EYES-AUTONOMOUS-TEST>>>', '<<<KIT-EYES-AUTONOMOUS-STOP>>>', '<<<KIT-SESSION-END>>>', '<<<KIT-OP-STATUS>>>', '<<<KIT-DIAG-MERGE>>>', '<<<KIT-DIAG-FLOW>>>', '<<<KIT-DIAG-DOWNLOAD>>>', '<<<KIT-DIAG-UPDATE>>>', '<<<KIT-DIAG-TEST>>>', '<<<KIT-DOWNLOAD-CYCLE-START>>>', '<<<KIT-DOWNLOAD-CYCLE-STOP>>>', '<<<KIT-DIAG-RELOAD>>>', '<<<KIT-DIAG-WATCHDOG>>>'])
+REMOTE_COMMANDS = frozenset(['<<<KIT-DIAG-PORTAL>>>', '<<<KIT-TEST>>>', '<<<KIT-AUTOCOPY-TEST>>>', '<<<KIT-AUTOCOPY-TEST-2>>>', '<<<KIT-AUTOCOPY-TEST-3>>>', '<<<KIT-SESSION>>>', '<<<KIT-SESSION-SIMULATION>>>', '<<<KIT-SESSION-SIMULATION-2>>>', '<<<KIT-SEND-TEST>>>', '<<<KIT-ROUNDTRIP-TEST>>>', '<<<KIT-DELIVERY-STATUS>>>', '<<<KIT-COPY-RESULT>>>', '<<<KIT-RESUME-PENDING>>>', '<<<KIT-HISTORY>>>', '<<<KIT-SOUND-TEST>>>', '<<<KIT-SOUND-SETTINGS>>>', '<<<KIT-EYES-CAPTURE>>>', '<<<KIT-EYES-CAPTURE-TEST>>>', '<<<KIT-DIAGNOSTIC-CAPTURE>>>', '<<<KIT-CHECK-AGENT>>>', '<<<KIT-EYES-AUTONOMOUS>>>', '<<<KIT-EYES-AUTONOMOUS-TEST>>>', '<<<KIT-EYES-AUTONOMOUS-STOP>>>', '<<<KIT-SESSION-END>>>', '<<<KIT-OP-STATUS>>>', '<<<KIT-DIAG-MERGE>>>', '<<<KIT-DIAG-FLOW>>>', '<<<KIT-DIAG-DOWNLOAD>>>', '<<<KIT-DIAG-UPDATE>>>', '<<<KIT-DIAG-FOCUS>>>', '<<<KIT-DIAG-TEST>>>', '<<<KIT-DOWNLOAD-CYCLE-START>>>', '<<<KIT-DOWNLOAD-CYCLE-STOP>>>', '<<<KIT-DIAG-RELOAD>>>', '<<<KIT-DIAG-WATCHDOG>>>'])
 DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9]{32}>>>')
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.32-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.33-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')

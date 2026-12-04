@@ -1554,28 +1554,28 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.31')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.32')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.31')
+        self.assertEqual(manifest['version'],'0.3.36.32')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.32-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.31-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.33-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.32-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.31',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.32',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.32'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.33'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.31','contentVersion':'0.3.36.31'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.32','contentVersion':'0.3.36.32'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps({'target':NEW,'lease':str(uuid.uuid4()),'seconds':30,'boot':'b','expires':9999999999,'mode':'development','scope':None}),))
-            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':31,'expires':9999999999,'remaining':2,'boot':'b'}),))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':32,'expires':9999999999,'remaining':2,'boot':'b'}),))
             d.execute("INSERT OR REPLACE INTO dispatch_review VALUES ('K-E018','ia-ag1','nuevo','0','old',?,'pending',NULL,NULL,NULL)",(NEW,))
         kit.AUTO_EYES.update({'portal':{'restore_token':'secret-token'},'lease':'old-lease'})
         with contextlib.ExitStack() as st:
@@ -2655,6 +2655,16 @@ workspace.stackingOrder=[w];workspace.currentDesktop=null;assert.deepEqual(probe
 workspace.currentDesktop={id:'one'};w.onAllDesktops=true;workspace.activeWindow=null;assert.deepEqual(probe(),['same',0]);
 workspace.activeWindow=w;w.fullScreen=true;assert.deepEqual(probe(),['same',0]);
 w.fullScreen=false;workspace.activeWindow={...w,resourceClass:'konsole'};assert.deepEqual(probe(),['same',1]);
+// Plasma 6 property-only API. Verify actual property assignment and all guards.
+delete workspace.activateWindow;
+let active={...w,resourceClass:'brave'}, assignments=0;
+Object.defineProperty(workspace,'activeWindow',{get(){return active},set(x){active=x;assignments++}});
+assert.deepEqual(probe(),['same',0]);assert.equal(active,w);assert.equal(assignments,1);
+active={...w,resourceClass:'brave',fullScreen:true};probe();assert.equal(assignments,1);
+active={...w,resourceClass:'brave',onAllDesktops:false,desktops:[{id:'two'}]};probe();assert.equal(assignments,1);
+active={...w,resourceClass:'brave',activities:['other']};probe();assert.equal(assignments,1);
+active={...w,resourceClass:'brave'};workspace.stackingOrder=[w,{...w}];probe();assert.equal(assignments,1);
+workspace.stackingOrder=[w];
 """
         subprocess.run(['node','-e',pre.replace('SCRIPT',json.dumps(script))],check=True,timeout=10,capture_output=True)
         bg=kit.FIREFOX_FILES['background.js']
