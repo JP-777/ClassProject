@@ -3107,4 +3107,18 @@ class Michi39Diagnostics(unittest.TestCase):
         with patch.object(kit,'run',return_value=types.SimpleNamespace(returncode=1,stdout='private')):self.assertEqual(kit.michi39_package('kwin'),{'status':'unconfirmed'})
 
 
+    def test_michi39_unit_requires_valid_core_properties(self):
+        for stdout in ('', 'LoadState=loaded\n', 'ActiveState=active\n', 'LoadState=secret\nActiveState=active\n', 'LoadState=loaded\nActiveState=secret\n'):
+            with self.subTest(stdout=stdout),patch.object(kit,'run',return_value=types.SimpleNamespace(returncode=0,stdout=stdout)):
+                self.assertEqual(kit.michi39_unit('kit-local'),{'status':'unconfirmed'})
+    def test_michi39_unit_rejects_duplicate_properties(self):
+        for duplicate in ('ActiveState=inactive\n','ActiveState=active\n','NRestarts=2\nNRestarts=2\n'):
+            with self.subTest(duplicate=duplicate),patch.object(kit,'run',return_value=types.SimpleNamespace(returncode=0,stdout='LoadState=loaded\nActiveState=active\n'+duplicate)):
+                self.assertEqual(kit.michi39_unit('kit-local'),{'status':'unconfirmed'})
+    def test_michi39_unit_accepts_core_with_optional_missing(self):
+        with patch.object(kit,'run',return_value=types.SimpleNamespace(returncode=0,stdout='LoadState=not-found\nActiveState=inactive\n')):
+            result=kit.michi39_unit('xdg-desktop-portal-kde')
+        self.assertEqual(result['status'],'ok');self.assertEqual(result['properties']['LoadState'],'not-found');self.assertEqual(result['properties']['ActiveState'],'inactive');self.assertEqual(result['properties']['NRestarts'],'unknown')
+
+
 if __name__=='__main__': unittest.main(verbosity=2)
