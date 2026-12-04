@@ -1,5 +1,13 @@
 # Notas de contexto de Kit
 
+## Actualización de continuidad — 2026-12-04
+- Kit Local .36 instalado; extensión 0.3.36.36 confirmada. PR #36 merge c528a845ed69de6c60e55d42113c76e9aaab3cf6. SHA256 2d20142743018053a971a280b535283d28ebf618fa18a3914060ebdd3e9f7c88.
+- Auditoría real sana: michi-query-fda81c65a0c247e1a4c33d7e17f01b69. 400 ejecuciones de prueba aprobadas.
+- Voz entre escritorios, foco en el mismo escritorio, Exec Lab aislado, auditoría local y no_change, y continuidad Watchdog validados. Watchdog conserva vencimiento 19:11:08, sin captura.
+- Leer kit-bitacora.md (publicada en 3d3746b2785ac6b58856d8000ae5a3d286546ed4) para evidencias y pendientes; actualizar durante la sesión y antes de agotar contexto.
+- Siguiente: validar carril independiente sin alterar entregas reales; recuperación de audio, Exec local controlado, Michi Revision y recuperación entre chats. No declarar autonomía integral.
+- El estado .30 y su orden de trabajo que siguen son históricos; prevalece esta actualización. No cambiar fase, decisiones ni encargos. K-012 pendiente de revisión de Cat.
+
 ## Estado vigente — 2026-12-04
 - Kit Local 0.3.0-pre2.36.30 instalado; extensión 0.3.36.30, servicio y recarga automática confirmados.
 - PR #30: merge 356b8a17a9018256523729866dee2c73f04461f4; head 2ba5ae5b6587ebd61e4a26001cc577850c3c51a0.
