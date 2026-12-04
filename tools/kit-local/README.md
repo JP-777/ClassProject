@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.38
+# Kit Local 0.3.0-pre2.36.39
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.38.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.39.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.38 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.39 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -330,3 +330,8 @@ KIT-DIAG-LOCAL añade conectividad del núcleo PipeWire y servidor Pulse mediant
 ## .38 — Reintento acotado del flujo PipeWire de Eyes (candidata)
 
 Si una captura de ventana retenida no inicia GStreamer o no entrega una muestra, se permite un único reintento con nuevo descriptor remoto y pipeline en la misma sesión y nodo del portal. Solo si es el objeto de la autorización Eyes vigente, coinciden identidad de Konsole y pestaña verificada y se vuelve a comprobar antes y después. No se reintentan errores D-Bus, primeras capturas, captura de pantalla ni restauraciones entre sesiones. No se abre selector ni se reinicia servicio por el reintento. Si falla, se conserva la ruta previa de restauración verificable o selección manual, sin entregar imagen tras revocación. El recibo de captura distingue reintento exitoso. Las pruebas simuladas no certifican recuperación en KDE real.
+
+
+## .39 — Michi Exec Diagnostics (candidata)
+
+KIT-EXEC-DIAG admite hasta cuatro claves distintas separadas por comas, exclusivamente mediante transporte nativo vinculado. Catálogo: unit:kit-local, unit:pipewire, unit:pipewire-pulse, unit:wireplumber, unit:xdg-desktop-portal, unit:xdg-desktop-portal-kde, unit:plasma-kwin_wayland; pkg:firefox, pkg:kwin, pkg:plasma-workspace, pkg:pipewire, pkg:pipewire-pulse, pkg:wireplumber, pkg:xdg-desktop-portal, pkg:xdg-desktop-portal-kde, pkg:gst-plugin-pipewire, pkg:python, pkg:python-dbus, pkg:python-gobject, pkg:gstreamer, pkg:bubblewrap, pkg:systemd, pkg:git, pkg:github-cli, pkg:nodejs, pkg:konsole; disk:kit. Las consultas son de solo lectura: propiedades systemd acotadas, versión de paquete con formato estricto o statvfs del directorio Kit. Comandos y argumentos fijos, rutas de ejecutables fijas de Arch, timeout por comando 4 s, sin shell, journal, rutas elegidas por Kit ni salida libre. Verifica vínculo antes de cada consulta y del recibo; devuelve categorías y valores estructurados, no stderr. No cambia servicios, Git, entregas ni permisos. No es ejecución general de comandos del host.
