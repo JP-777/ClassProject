@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.29
+# Kit Local 0.3.0-pre2.36.30
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.29.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.30.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.29 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.30 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -204,3 +204,82 @@ Los rechazos detienen la preparación antes de iniciar `push` y devuelven un có
 - `INSERT_FORMAT_UNSUPPORTED` / `CONTENT_LIMIT`: revisar saltos de línea finales (sin líneas vacías sobrantes al insertar al final del archivo) o el límite de tamaño/líneas.
 
 Las pruebas automatizadas de `.29` en `test_update.py` validan documentos extensos, anclas ambiguas, rutas prohibidas, duplicados, reconstrucción e integración offline con repositorios Git temporales, `kit-aplicar.py` y Node; no certifican la interacción DOM real en Firefox/KDE hasta la revisión y prueba real posterior al merge.
+
+
+## .30: cierre de autonomía y compatibilidad directa desde .28
+
+Candidata instalable directamente desde `.28` (`0.3.0-pre2.36.30`, extensión `0.3.36.30`, siguiente generador `.31`). Conserva íntegramente las inserciones documentales verificables de `.29` y todas las barreras y pruebas de `.28` y `.29`.
+
+### Compatibilidad del paquete aislado (.28 → .30)
+
+- El actualizador `.28` extrae únicamente tres archivos (`kit-local.py`, `test_stability.py`, `test_update.py`) en un directorio temporal aislado con `bubblewrap` sin red, sin `HOME` ni repositorio anfitrión. En `.29`, las 9 pruebas de `Michi29Inserts` fallaban en ese paquete por leer `../kit-aplicar.py` y los archivos Firefox sueltos del árbol del repo.
+- En `.30`, `Michi29Inserts` utiliza el motor real `tools/kit-aplicar.py` y verifica sincronía byte a byte de los 4 archivos Firefox cuando corre en el repositorio completo; cuando corre en el paquete aislado de 3 archivos, materializa una réplica exacta del contrato de `kit-aplicar.py` en el directorio temporal y verifica `FIREFOX_FILES` embebido mediante `update_inspect`, `compile` y `node --check`, sin omitir pruebas ni reducir cobertura.
+- `reload_handshake` en `kit-firefox-host.py` admite saltos estrictamente posteriores (p. ej. `0.3.36.28 → 0.3.36.30`) manteniendo la garantía de un solo uso y rechazando reinstalaciones o retrocesos. La recarga automática de la extensión tras instalar desde `.28` debe verificarse en Firefox real (si la extensión no se recarga automáticamente, recargar manualmente en `about:debugging`).
+
+### Reutilización segura de agente libre (`ia-ag1`)
+
+- En sesiones ordinarias (`<<<KIT-SESSION>>>`), cuando `ia-ag1` ya está abierta y libre y existe un plan de hoy nuevo o ampliado, Kit Local permite reutilizar la instancia existente sin cerrar Konsole ni abrir duplicados.
+- Verificaciones obligatorias antes y durante la aprobación: fase 0 inequívoca, equipo exacto (`{'ia-ag1'}`), tablero sin encargos `En curso`, contexto válido (`nuevo`/`continuar`), identidad D-Bus única (`eyes_identity()`) y propietario perteneciente al proceso `konsole`.
+- Flujo de confirmación: revisión del plan (30 s cancelables, foco obligatorio) → re-verificación de `main`, plan, tablero e identidad → confirmación de reutilización (3 s cancelables, foco obligatorio) → re-verificación final.
+- **Revocación previa obligatoria:** al activar el nuevo plan se revocan atómicamente todas las autorizaciones del plan anterior (`AUTO_EYES` y token de restauración en memoria, `eyes_auto_lease`/`eyes_auto_meta`, Watchdog, `dispatch_review` previos, `download_cycle`/`download_arm`). Conflictos de equipo, tableros ocupados, identidades inválidas o cambios concurrentes detienen con `SESSION_CONFLICT`, `SESSION_BUSY` o `SESSION_CHANGED`. Simulación 1 y 2 conservan sus restricciones anteriores.
+
+### Michi Eyes: reutilización de sesión y retorno seguro al selector
+
+- Para sesiones de captura de ventana (`source_type=2`) en portales `org.freedesktop.portal.ScreenCast` v4+, `SelectSources` utiliza `persist_mode=1` (ámbito de aplicación, nunca persistencia permanente `2`, nunca escritorio completo `1`).
+- **Reutilización autorizada:** mientras la misma sesión D-Bus y el mismo nodo PipeWire sigan vivos (`michi25_portal_evidence == 'reused'`), Michi Eyes continúa reutilizándolos sin reabrir el selector ni repetir `eyes_preview`, comprobando `eyes_identity()` y `eyes_verify_tab()`.
+- **Preservación temporal del token y límite de identidad entre sesiones:** si la sesión PipeWire retenida falla (`CAPTURE_PORTAL`), `eyes_portal_capture` cierra el handle dañado y conserva temporalmente en memoria únicamente la evidencia del portal (`restore_token`, `stream_id`, `portal_version`, `source_type=2`, `identity_guaranteed`) mientras exista autorización vigente (nunca en SQLite, disco, logs ni mensajes). Sin embargo, en `org.freedesktop.portal.ScreenCast`, `id` y `mapping_id` **no garantizan identidad persistente de ventana entre sesiones distintas** (pueden colisionar entre ventanas diferentes, `identity_guaranteed=false`), por lo que **no se aceptan como prueba suficiente** para entregar imágenes automáticamente tras una caída de sesión.
+- **Retorno obligatorio al selector (sin deadlock de diálogos):** ante cualquier restauración cuya identidad persistente no pueda demostrarse, Michi Eyes revoca atómicamente el token y leases (`eyes_auto_close`), libera `dialog.lock` antes de mostrar el diálogo manual (`timed_dialog(..., manual=True)` bajo `@gui_guard`) para evitar bloqueos mutuos, exige selección manual de `ia-ag1 — Konsole` y nueva revisión visual obligatoria (`eyes_preview`) antes de entregar imágenes. Si caducó la autorización, fue revocada o cambió la identidad de Konsole, revoca y detiene sin abrir el selector ni entregar imágenes. Nunca se simulan clics ni se amplían permisos.
+
+### PR de agentes: registro, revisión explícita y fusión controlada
+
+Comandos nativos exclusivos del chat vinculado (rechazados por portapapeles):
+
+- `<<<KIT-AGENT-PR-REVIEW NUM HEAD BASE>>>`: consulta GitHub y Git local de solo lectura; separa explícitamente tres referencias:
+  1. **`BASE` (`main` actual verificado):** debe coincidir con `refs/heads/main` remoto y local.
+  2. **`base.sha` informada por GitHub en `/pulls/{num}`:** puede permanecer en el commit de creación de la PR (p. ej. `61a600ee...`) mientras `main` ya avanzó administrativamente (p. ej. `bd45e784...`). Se comprueba criptográficamente que `merge-base <= base.sha <= BASE` y `merge-base <= HEAD`; cualquier `base.sha` ajena al historial permitido o anterior al ancestro común se rechaza con `base_outside_history`. El flujo estricto de Michi Build (`michi_pr_validate`) conserva intacta su exigencia `base.sha == base`.
+  3. **Ancestro común (`merge-base`):** calculado con `git merge-base BASE HEAD`.
+  - Si `main` recibió commits posteriores a `merge-base`, verifica que todos toquen exclusivamente rutas administrativas (`docs/comunicaciones/privado/` y `docs/04-bitacora-y-traspaso.md`) sin solapamiento con la PR, calcula el diff de la PR contra `merge-base` y comprueba conflictos y árbol resultante esperado en memoria (`git merge-tree --write-tree BASE HEAD`). Cualquier cambio relevante en `main` se rechaza con `main_non_admin_changes`, y cualquier conflicto con `merge_conflict`.
+  - Verifica rama de agente permitida en fase vigente (`ia-ag1/<slug>`), `head`, `ls-remote`, alcance estricto por rol (`services/motor/`, `tools/`, `content/` para `ia`; nunca `docs/`, `..`, `.git`, symlinks ni submódulos), integridad/sincronía de `FIREFOX_FILES` si toca `tools/kit-local/`, reglas de GitHub (`mergeable=true`, `mergeable_state=clean`) y check-runs/statuses (`checks_failed` / `checks_pending`).
+  - Calcula `Tree-SHA256` vinculando los blobs de la PR, `merge-base`, `BASE`, el resumen de cambios administrativos y el árbol esperado tras fusión; registra `state='reviewed'` en `michi30_agent_pr` **sin modificar ni fusionar ninguna rama** y devuelve la firma exacta para fusión.
+- `<<<KIT-AGENT-PR-MERGE NUM HEAD BASE TREE_SHA256>>>`: exige registro previo exacto en `state='reviewed'` (bloquea `pr_not_reviewed` y cualquier cambio posterior de `head`, `BASE`, `merge-base`, árbol esperado o `Tree-SHA256`), realiza doble verificación antes y después de confirmación cancelable de 15 s con foco obligatorio, marca `state='merging'` antes del único `PUT /pulls/{num}/merge`, verifica remotamente `merged`, ancestro de `main`, padres exactos `[BASE, HEAD]` (`parents_changed`) y árbol resultante `merged^{tree} == expected_tree` (`tree_mismatch`), y jamás repite una escritura cuyo resultado quedó incierto (`prior_uncertain`).
+- **Límite de atomicidad de la API de GitHub:** `PUT /pulls/{num}/merge` fija `sha=HEAD`, pero GitHub no ofrece fijación atómica de la punta de `main`. Las verificaciones previas reducen la ventana y la comprobación posterior de padres y árbol detecta anomalías, pero **una comprobación posterior no garantiza ausencia de carreras concurrentes**; ante cualquier discrepancia o resultado incierto, se detiene sin reintentar y exige revisión manual.
+- Estado de PR de agentes expuesto en solo lectura mediante `<<<KIT-OP-STATUS>>>` y `<<<KIT-DIAG-MERGE>>>`.
+
+### Michi Watchdog autónomo (solo metadatos)
+
+Comandos nativos exclusivos del chat vinculado (rechazados por portapapeles; admitidos incluso con la cola ordinaria en pausa):
+
+```text
+<<<KIT-WATCHDOG-START desarrollo 30>>>
+<<<KIT-WATCHDOG-START desarrollo 60>>>
+<<<KIT-WATCHDOG-START trabajo 30>>>
+<<<KIT-WATCHDOG-START trabajo 60>>>
+<<<KIT-WATCHDOG-STOP>>>
+```
+
+- **Modalidad `desarrollo` (`development`):** permite a Kit activar supervisión de metadatos con umbral de `30 s` o `60 s` (caducidad máxima de `60 min`, sin renovación automática mientras haya una sesión activa) **sin exigir Michi Doctor ni Michi Eyes activos**. Se rechaza si hay una sesión Doctor activa (`doctor_active`, en cuyo caso debe usarse `trabajo`).
+- **Modalidad `trabajo` (`work`):** exige una sesión Doctor activa (`doctor_required` si no existe) y queda vinculada a su `scope` exacto; se revoca automáticamente al finalizar la sesión o cambiar de plan.
+- **Sin permisos de captura visual:** la activación por Kit fija `source='kit'` y `capture_allowed=false`. Ni la extensión de Firefox llama a `captureVisibleTab` ni el host nativo admite imágenes en `watchdogEmit` bajo estas sesiones; cualquier captura visual sigue requiriendo consentimiento local independiente (Michi Eyes o menú contextual local de Firefox).
+- **Notificaciones automáticas y cancelación local:** toda activación, rechazo o desactivación informa por el carril independiente (`watchdog-status-*`) el estado, modalidad, caducidad y motivo exacto (`kit_start`, `kit_stop`, `local_cancel`, `expired`, `session_ended`, `doctor_started`, `plan_change`, `monitor_restart`). JP puede cancelar localmente en cualquier momento desde el menú contextual de la extensión (`Finalizar sesión desarrollo/diagnóstico`); cambio de vínculo, reinicio del monitor y fin de sesión revocan atómicamente conservando evidencia y sin alterar entregas inciertas o en tránsito.
+- `<<<KIT-DIAG-WATCHDOG>>>` conserva todos los campos previos y expone además `mode`, `seconds`, `source`, `capture_allowed`, `expires_at`, `remaining_seconds` y `last_event`.
+
+### Recuperación independiente de comunicaciones (supervisión de colas bloqueadas)
+
+- **Detección automática fuera de la cola ordinaria:** `michi30_queue_supervise()` supervisa periódicamente en el monitor local (sin depender de la cola ordinaria, sin exigir Doctor ni Eyes, sin permisos visuales y sin requerir red/GitHub) las entregas bloqueantes (`blocked` o `uncertain` no auxiliares, p. ej. un aviso `dispatch-*` bloqueado que retiene avisos `started-*`/finalización, o una entrega de texto recibida en ChatGPT que quedó `uncertain`).
+- **Canal independiente limitado al chat vinculado:** tras un margen inicial acotado (`20 s`, para permitir reconciliación ordinaria si Firefox tiene foco), encola un informe de cola acotado (`queue-report-*`, solo metadatos del chat vinculado: IDs, estados, tipo texto/imagen, conteo de entregas pendientes conservadas, estado sanitario de consulta remota si hubo interrupción/recuperación DNS, y conteo de otros chats sin URLs ni contenido) que circula por `queue_lane` mientras la cola ordinaria permanece pausada.
+- **Resoluciones mientras la cola está pausada:** la extensión admite la recepción y envío nativo de `<<<KIT-DELIVERY-RESOLVE <report_id> <job_id> <submitted|cancelled|retry> >>>`, `<<<KIT-DELIVERY-STATUS>>>`, `<<<KIT-DIAG-WATCHDOG>>>`, `<<<KIT-WATCHDOG-START ...>>>` y `<<<KIT-WATCHDOG-STOP>>>` aun con la cola pausada.
+- **Garantías de seguridad y anti-tormenta:** aparecer en el informe nunca marca una entrega como `submitted`; nunca se reenvían instrucciones a agentes automáticamente; las entregas pendientes (`started-*`, finalizaciones, `poll-recovered-*`) se conservan intactas; jamás se modifican otras conversaciones; los informes caducan a los 15 minutos y no se duplican mientras haya uno pendiente o vigente; ante caducidad en inactividad prolongada se aplica cooldown de 15 min y tope de 3 informes automáticos por misma firma de bloqueo; un fallo del propio `queue-report-*` nunca dispara bucles de recuperación.
+
+### Diagnóstico, supervisión fuera de sesión, espera acotada y recuperación de un solo uso
+
+- **Supervisión fuera de Doctor y Eyes:** `flow_tick()` supervisa flujos autorizados aunque Doctor y Eyes estén inactivos, sin conceder permisos de captura. Informa automáticamente una sola vez por evento: bloqueos sostenidos por barrera concreta (`flow-blocked-*` tras 15 s), expiraciones de flujos `pending` (> 900 s, `flow-expired-*`) y aperturas `launched` sin arranque confirmado (> 45 s, `flow-stalled-*`, `write_started=null`, no recuperable a ciegas).
+- **Barreras concretas:** los diagnósticos identifican la barrera exacta (`delivery_claimed`, `outgoing_active`, `doctor_active`, `eyes_active`, `dispatch_active`, `gui_busy`, `publication_uncertain`, `install_lock_busy`, `flow_lock_busy`, `package_missing`, `package_tampered`, `binding_changed`, `flow_expired`, `launch_stalled`, `checks_failed`, `checks_pending`, `pr_not_reviewed`, `role_scope_denied`, `agent_not_allowed`, `main_non_admin_changes`, `merge_conflict`, `prior_uncertain`, `restore_unverifiable`, etc.) en lugar de limitarse a `reason: unknown`.
+- **Espera acotada ante entregas en tránsito:** durante comprobaciones previas de lectura (`flow_execute`, `update_idle`, `michi30_agent_pr_review`, `michi30_agent_pr_merge`, `michi30_recover_flow`), si la única barrera es `delivery_claimed` (p. ej. un recibo de diagnóstico en tránsito), espera de manera acotada hasta 12 s y re-verifica todas las barreras y el chat vinculado; cualquier otra barrera detiene inmediatamente sin alterar entregas.
+- **Recuperación explícita de un solo uso:** `<<<KIT-RECOVER-FLOW <flow_id> <recovery_id_32hex> >>>` (solo transporte nativo vinculado). Solo se emite `recovery_id` cuando un intento se detuvo inequívocamente antes de pruebas y escrituras (`tests_started=false`, `write_started=false`, etapa en `preflight`/`package`/`test_approval`/`launch_blocked` y motivo concreto conocido). Consume el token atómicamente (`recovered=1`), reprograma una única apertura del asistente conservando todas las pruebas y confirmaciones locales, y rechaza reintentos duplicados (`recovery_already_used`) o intentos posteriores a pruebas/escrituras o de resultado incierto (`attempt_not_recoverable`).
+
+### Validación real pendiente tras revisión y fusión
+
+Las pruebas automatizadas (en repositorio completo y en paquete aislado de 3 archivos con `bubblewrap`) no sustituyen la validación real en escritorio KDE/Firefox:
+1. Revisar y fusionar la PR #30 (sin fusionar desde el agente).
+2. Instalar `.30` directamente desde `.28` mediante `update-install` / `update-install-gui` y comprobar `desktop-check`, versión `0.3.36.30` en Firefox y `<<<KIT-ROUNDTRIP-TEST>>>`.
+3. Verificar en KDE/Firefox real: reutilización de `ia-ag1` libre con un plan nuevo, recuperación real de `persist_mode=1` / `restore_token` ante cierre del stream PipeWire en portal KDE v6 (y retorno al selector si no es verificable), revisión y fusión real de una PR de agente con commits administrativos posteriores en `main`, activación/desactivación de Watchdog en modalidades `desarrollo`/`trabajo` sin captura visual y entrega/resolución real de un informe de cola automático en `queue_lane`.
