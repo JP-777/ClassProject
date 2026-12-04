@@ -1554,28 +1554,28 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.32')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.33')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.32')
+        self.assertEqual(manifest['version'],'0.3.36.33')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.33-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.32-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.34-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.33-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.32',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.33',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.33'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.34'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.32','contentVersion':'0.3.36.32'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.33','contentVersion':'0.3.36.33'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps({'target':NEW,'lease':str(uuid.uuid4()),'seconds':30,'boot':'b','expires':9999999999,'mode':'development','scope':None}),))
-            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':32,'expires':9999999999,'remaining':2,'boot':'b'}),))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':33,'expires':9999999999,'remaining':2,'boot':'b'}),))
             d.execute("INSERT OR REPLACE INTO dispatch_review VALUES ('K-E018','ia-ag1','nuevo','0','old',?,'pending',NULL,NULL,NULL)",(NEW,))
         kit.AUTO_EYES.update({'portal':{'restore_token':'secret-token'},'lease':'old-lease'})
         with contextlib.ExitStack() as st:
@@ -2774,5 +2774,57 @@ class Michi31Revision(unittest.TestCase):
             with self.assertRaises(kit.KitError): kit.michi31_revision_scope(self.data,b,a)
         with patch.object(kit,'git',return_value=result(a+' '+b+' '+c+'\n')):
             with self.assertRaises(kit.KitError): kit.michi31_revision_scope(self.data,b,a)
+
+
+class Michi33Lab(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.root=pathlib.Path(self.tmp.name)
+        for obj in (kit,host):
+            p=patch.object(obj,'DATA',self.root);p.start();self.addCleanup(p.stop)
+        with contextlib.closing(host.db_open()) as d,d: host.handle(d,{'op':'bind','url':NEW})
+    def encode(self,a):
+        import base64
+        return base64.urlsafe_b64encode(json.dumps(a).encode()).decode().rstrip('=')
+    def test_michi33_lab_exact_grammar_and_native_transport(self):
+        raw='<<<KIT-EXEC-LAB '+('a'*40)+' '+('b'*32)+' '+self.encode(['python3','-V'])+'>>>'
+        self.assertIsNotNone(kit.MICHI33_LAB_RE.fullmatch(raw))
+        self.assertFalse(kit.allowed_request(raw))
+        self.assertEqual(kit.michi33_lab_argv(self.encode(['python3','-V'])),['python3','-V'])
+        for bad in ('x',self.encode([]),self.encode(['x','\x00']),self.encode({'argv':['x']})):
+            with self.assertRaises(kit.KitError): kit.michi33_lab_argv(bad)
+        with contextlib.closing(host.db_open()) as d,d:
+            self.assertTrue(host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':raw})['ok'])
+            with self.assertRaises(ValueError): host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':raw+';id'})
+    def test_michi33_lab_reservation_never_replays(self):
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            self.assertTrue(kit.michi33_lab_reserve(d,NEW,'a'*40,'b'*32,'c'*64))
+            self.assertFalse(kit.michi33_lab_reserve(d,NEW,'a'*40,'b'*32,'c'*64))
+            self.assertFalse(kit.michi33_lab_reserve(d,OLD,'a'*40,'d'*32,'c'*64))
+    def test_michi33_lab_no_host_writable_bind(self):
+        with patch.object(kit.shutil,'which',return_value='/usr/bin/bwrap'):
+            args=kit.michi33_lab_command(self.root,self.root/'request.json')
+            service=kit.michi33_lab_service(self.root,self.root/'request.json')
+        self.assertNotIn('--bind',args);self.assertIn('--unshare-all',args);self.assertIn('--clearenv',args);self.assertIn('--die-with-parent',args)
+        self.assertIn('--size',args);self.assertIn('/snapshot',args);self.assertIn('/request.json',args)
+        self.assertEqual(args[-1],kit.MICHI33_LAB_WRAPPER)
+        self.assertIn('--property=TasksMax=48',service);self.assertIn('--property=MemoryMax=768M',service);self.assertIn('--property=RuntimeMaxSec=30s',service)
+    def test_michi33_lab_archive_rejects_traversal_and_links(self):
+        import tarfile,io
+        for i,(name,kind) in enumerate([('../escape',tarfile.REGTYPE),('link',tarfile.SYMTYPE),('ok',tarfile.REGTYPE)]):
+            a=self.root/('test'+str(i)+'.tar');dest=self.root/('d'+str(i));dest.mkdir()
+            with tarfile.open(a,'w') as t:
+                m=tarfile.TarInfo(name);m.type=kind
+                if kind==tarfile.REGTYPE: m.size=1;t.addfile(m,io.BytesIO(b'x'))
+                else: m.linkname='/etc/passwd';t.addfile(m)
+            if name=='ok': kit.michi33_lab_unpack(a,dest);self.assertEqual((dest/'ok').read_bytes(),b'x')
+            else:
+                with self.assertRaises(kit.KitError): kit.michi33_lab_unpack(a,dest)
+    def test_michi33_lab_cancel_and_duplicate_do_not_execute(self):
+        raw='<<<KIT-EXEC-LAB '+('a'*40)+' '+('b'*32)+' '+self.encode(['python3','-V'])+'>>>'
+        with patch.object(kit,'flow_gui_free',return_value=True),patch.object(kit,'michi13_guard',return_value=None),patch.object(kit,'timed_dialog',return_value=False),patch.object(kit,'michi33_lab_execute') as execute,patch.object(kit,'queue_delivery'):
+            kit.michi33_lab_request(raw,NEW);kit.michi33_lab_request(raw,NEW);execute.assert_not_called()
+        with contextlib.closing(kit.delivery_db()) as d: self.assertEqual(d.execute('SELECT state FROM michi33_lab').fetchone(),('cancelled',))
+
 
 if __name__=='__main__': unittest.main(verbosity=2)
