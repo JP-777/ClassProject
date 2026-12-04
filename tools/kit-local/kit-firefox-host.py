@@ -20,6 +20,7 @@ AGENT_PR_REVIEW_RE = re.compile(r'<<<KIT-AGENT-PR-REVIEW ([1-9][0-9]{0,8}) ([a-f
 AGENT_PR_MERGE_RE = re.compile(r'<<<KIT-AGENT-PR-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 RECOVER_FLOW_RE = re.compile(r'<<<KIT-RECOVER-FLOW (update-[a-f0-9]{64}|build-op-[a-f0-9-]{36}) ([a-f0-9]{32})>>>')
 QUEUE_RESOLVE_RE = re.compile(r'<<<KIT-DELIVERY-RESOLVE (queue-report-[a-f0-9]{32}) ([A-Za-z0-9_-]{1,180}) (submitted|cancelled|retry)>>>')
+WATCHDOG_START_RE = re.compile(r'<<<KIT-WATCHDOG-START (desarrollo|trabajo) (30|60)>>>')
 
 
 def download_file(name):
@@ -244,7 +245,18 @@ def michi26_cleanup(db,target):
     db.execute("UPDATE jobs SET state='cancelled',note='Permiso de captura Watchdog vencido; evidencia conservada' WHERE state='pending' AND id IN (SELECT job FROM michi26_watchdog_events) AND id IN (SELECT id FROM images) AND id NOT IN (SELECT id FROM image_approvals WHERE expires>?)",(time.time(),))
     db.execute("DELETE FROM image_approvals WHERE id IN (SELECT job FROM michi26_watchdog_events WHERE target<>? OR lease<>?)",(target or '',lease))
     db.execute("DELETE FROM image_approvals WHERE id IN (SELECT job FROM michi26_watchdog_events JOIN jobs ON jobs.id=michi26_watchdog_events.job WHERE jobs.state='cancelled')")
-    if not x: db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe')")
+    if not x:
+        old_row=db.execute("SELECT value FROM settings WHERE key='watchdog_session'").fetchone()
+        if old_row and target:
+            try:
+                old=json.loads(old_row[0])
+                if old.get('target')==target:
+                    now=time.time()
+                    reason='expired' if now>=old.get('expires',0) else ('session_ended' if old.get('mode')=='work' else 'doctor_started' if old.get('mode')=='development' and doctor_active(db) else 'invalid')
+                    ev={'event':'deactivated','reason':reason,'mode':old.get('mode'),'seconds':old.get('seconds',0),'source':old.get('source','local_menu'),'capture_allowed':False,'target':target,'lease':old.get('lease',''),'expires_at':datetime.fromtimestamp(old['expires']).astimezone().isoformat(timespec='seconds') if isinstance(old.get('expires'),(int,float)) else None,'at':now,'notified':False}
+                    db.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_last_event',?)",(json.dumps(ev),))
+            except (TypeError,ValueError,KeyError,OSError): pass
+        db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe')")
     return x
 
 def michi26_guard(db,target):
@@ -272,13 +284,17 @@ def michi26_watchdog(db,target,m):
     if not target or canonical(m.get('url'))!=target: return {'ok':False}
     op=m['op']; x=michi26_cleanup(db,target)
     if op=='watchdogStop':
+        if x:
+            ev={'event':'deactivated','reason':'local_cancel','mode':x.get('mode'),'seconds':x.get('seconds',0),'source':x.get('source','local_menu'),'capture_allowed':False,'target':target,'lease':x.get('lease',''),'expires_at':datetime.fromtimestamp(x['expires']).astimezone().isoformat(timespec='seconds') if isinstance(x.get('expires'),(int,float)) else None,'at':time.time(),'notified':False}
+            db.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_last_event',?)",(json.dumps(ev),))
         db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe')")
         michi26_cleanup(db,target);return {'ok':True}
     if op=='watchdogStart':
         lease=m.get('lease'); seconds=m.get('seconds')
         if x or gui_busy() or not isinstance(lease,str) or not re.fullmatch(r'[a-f0-9-]{36}',lease) or seconds not in (30,60) or not boot_id(): return {'ok':False}
         scope=db.execute("SELECT value FROM settings WHERE key='doctor_session'").fetchone() if doctor_active(db) else None
-        x={'target':target,'lease':lease,'seconds':seconds,'boot':boot_id(),'expires':time.time()+3600,'mode':'work' if scope else 'development','scope':scope[0] if scope else None}
+        now=time.time()
+        x={'target':target,'lease':lease,'seconds':seconds,'boot':boot_id(),'started_at':now,'expires':now+3600,'mode':'work' if scope else 'development','scope':scope[0] if scope else None,'source':'local_menu','capture_allowed':True}
         db.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps(x),))
         return {'ok':True,'mode':x['mode']}
     turn=m.get('turn'); reason=m.get('reason')
@@ -297,8 +313,9 @@ def michi26_watchdog(db,target,m):
     ready=guard=='idle' and now-obs['since']>=x['seconds']
     if op=='watchdogObserve': return {'ok':True,'action':'emit' if ready else 'wait'}
     if op!='watchdogEmit' or not ready: return {'ok':False}
+    capture_allowed=bool(x.get('capture_allowed',x.get('source','local_menu')=='local_menu'))
     raw=m.get('image'); image=None
-    if reason not in ('ambiguous','body_unknown') and isinstance(raw,str) and len(raw)<=819200:
+    if capture_allowed and reason not in ('ambiguous','body_unknown') and isinstance(raw,str) and len(raw)<=819200:
         try:
             b=base64.b64decode(raw,validate=True)
             if 4<=len(b)<=600*1024 and b[:2]==b'\xff\xd8' and b[-2:]==b'\xff\xd9': image=b
@@ -306,11 +323,12 @@ def michi26_watchdog(db,target,m):
     digest=hashlib.sha256((target+'\0'+turn).encode()).hexdigest()
     job=('eyes-' if image else 'watchdog-')+digest[:32]
     stopped=paused(db,target)
+    capture_note=('Captura de la pestaña vinculada autorizada. ' if image else ('Supervisión de metadatos sin permiso de captura visual; solo texto. ' if not capture_allowed else 'Captura no disponible o no verificable; solo texto. '))
     message=('Michi Watchdog: inactividad observada después de la última respuesta de Kit. '
              f'Umbral: {x["seconds"]} s. Sesión: {x["mode"]}. '
              'No se detectaron operaciones activas registradas; tablero libre según última consulta. '
              'Cola ordinaria: '+('en pausa; consultar informe de cola. ' if stopped else 'sin entregas pendientes. ')+
-             'Diagnóstico DOM: '+reason+'. '+('Captura de la pestaña vinculada autorizada. ' if image else 'Captura no disponible o no verificable; solo texto. ')+
+             'Diagnóstico DOM: '+reason+'. '+capture_note+
              'Aviso único por turno. No confirma que el comando anterior no se ejecutó; verifica el estado antes de repetir. No autoriza operaciones.')
     db.execute('INSERT INTO michi26_watchdog_events VALUES (?,?,?,?,?)',(target,turn,x['lease'],job,now))
     db.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'pending')",(job,target,message))
@@ -331,13 +349,13 @@ def handle(db, m):
     if op == 'bind':
         db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Vinculación cambiada' WHERE state='pending'")
         url = canonical(m.get('url'))
-        db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe','watchdog_board')")
+        db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe','watchdog_board','watchdog_last_event')")
         michi26_cleanup(db,target)
         db.execute("DELETE FROM settings WHERE key IN ('focus_request','download_arm','download_cycle','reload_pending')")
         db.execute("INSERT OR REPLACE INTO settings VALUES ('target',?)", (url,))
         return {'ok': True, 'target': url}
     if op == 'unbind':
-        db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe','watchdog_board')")
+        db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe','watchdog_board','watchdog_last_event')")
         michi26_cleanup(db,target)
         db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Chat desvinculado' WHERE state='pending'")
         db.execute("DELETE FROM settings WHERE key IN ('target','focus_request','download_arm','download_cycle','reload_pending')")
@@ -364,7 +382,7 @@ def handle(db, m):
         if not target or canonical(m.get('url'))!=target: raise ValueError('Chat distinto')
         id_,raw=m.get('id'),m.get('payload')
         if not isinstance(id_,str) or not re.fullmatch(r'op-[a-f0-9-]{36}',id_) or not isinstance(raw,str) or not 0<len(raw.encode())<=2*1024*1024 or '\x00' in raw: raise ValueError('Solicitud inválida')
-        if not (raw in REMOTE_COMMANDS or raw=='<<<KIT-EXEC-STATUS>>>' or re.fullmatch(r'<<<KIT-EXEC-PLAN PR-RECOVER [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-APPLY [a-f0-9]{64}>>>',raw) or raw == "<<<KIT-DOWNLOAD-ARM>>>" or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or MICHI_MERGE_RE.fullmatch(raw) or AGENT_PR_REVIEW_RE.fullmatch(raw) or AGENT_PR_MERGE_RE.fullmatch(raw) or RECOVER_FLOW_RE.fullmatch(raw) or MICHI_RECOVER_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
+        if not (raw in REMOTE_COMMANDS or raw=='<<<KIT-EXEC-STATUS>>>' or re.fullmatch(r'<<<KIT-EXEC-PLAN PR-RECOVER [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-APPLY [a-f0-9]{64}>>>',raw) or raw == "<<<KIT-DOWNLOAD-ARM>>>" or raw == "<<<KIT-WATCHDOG-STOP>>>" or WATCHDOG_START_RE.fullmatch(raw) or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or MICHI_MERGE_RE.fullmatch(raw) or AGENT_PR_REVIEW_RE.fullmatch(raw) or AGENT_PR_MERGE_RE.fullmatch(raw) or RECOVER_FLOW_RE.fullmatch(raw) or MICHI_RECOVER_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
         old=db.execute('SELECT target,payload,state FROM outgoing WHERE id=?',(id_,)).fetchone()
         if old:
             if old[0]!=target or (old[1] and old[1]!=raw): raise ValueError('ID reutilizado')
@@ -402,7 +420,7 @@ def handle(db, m):
         row = lane if stopped else next_job(db,target)
         review = [{'id':r[0],'message':r[1],'image':bool((r[0].startswith('eyes-') and re.fullmatch(r'eyes-stop-[a-f0-9]{32}',r[0]) is None) or db.execute('SELECT 1 FROM images WHERE id=?',(r[0],)).fetchone())} for r in db.execute("SELECT id,message FROM jobs WHERE target=? AND state='uncertain' ORDER BY CASE WHEN (id GLOB 'eyes-*' AND id NOT GLOB 'eyes-stop-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]') THEN 1 ELSE 0 END,rowid DESC LIMIT 12",(target,))]
         held = db.execute("SELECT count(*) FROM jobs WHERE target=? AND state IN ('uncertain','blocked')",(target,)).fetchone()[0]
-        return {'ok': True, 'target': target, 'paused':stopped, 'queueLane':bool(lane), 'watchdogLease':wd['lease'] if wd else None, 'queueReviewAllowed':not bool(db.execute("SELECT 1 FROM jobs WHERE state='claimed'").fetchone()), 'review':review, 'held':held, 'captureReview':capture_review(db,target), 'pendingDeliveries':db.execute("SELECT count(*) FROM jobs WHERE target=? AND state='pending'",(target,)).fetchone()[0], 'outgoing':db.execute("SELECT count(*) FROM outgoing WHERE target=? AND state IN ('pending','processing')",(target,)).fetchone()[0], 'id': row[0] if row else None, 'guiBusy': gui_busy(), 'autoMode':doctor_active(db) or bool(db.execute("SELECT value FROM settings WHERE key='eyes_auto_lease'").fetchone()), 'autoFocus': db.execute("SELECT value FROM settings WHERE key='auto_focus'").fetchone() != ('0',)}
+        return {'ok': True, 'target': target, 'paused':stopped, 'queueLane':bool(lane), 'watchdogLease':wd['lease'] if wd else None, 'watchdogMode':wd['mode'] if wd else None, 'watchdogSource':wd.get('source','local_menu') if wd else None, 'watchdogCaptureAllowed':bool(wd.get('capture_allowed',wd.get('source','local_menu')=='local_menu')) if wd else False, 'queueReviewAllowed':not bool(db.execute("SELECT 1 FROM jobs WHERE state='claimed'").fetchone()), 'review':review, 'held':held, 'captureReview':capture_review(db,target), 'pendingDeliveries':db.execute("SELECT count(*) FROM jobs WHERE target=? AND state='pending'",(target,)).fetchone()[0], 'outgoing':db.execute("SELECT count(*) FROM outgoing WHERE target=? AND state IN ('pending','processing')",(target,)).fetchone()[0], 'id': row[0] if row else None, 'guiBusy': gui_busy(), 'autoMode':doctor_active(db) or bool(db.execute("SELECT value FROM settings WHERE key='eyes_auto_lease'").fetchone()), 'autoFocus': db.execute("SELECT value FROM settings WHERE key='auto_focus'").fetchone() != ('0',)}
     if op == 'confirmSeen':
         if canonical(m.get('url')) != target: raise ValueError('Chat distinto del vinculado')
         ids=m.get('ids')

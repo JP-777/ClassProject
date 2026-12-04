@@ -267,6 +267,7 @@ function isAutoBlock(s) {
   if (/^<<<KIT-AGENT-PR-REVIEW [1-9][0-9]{0,8} [a-f0-9]{40} [a-f0-9]{40}>>>$/.test(s)) return true;
   if (/^<<<KIT-AGENT-PR-MERGE [1-9][0-9]{0,8} [a-f0-9]{40} [a-f0-9]{40} [a-f0-9]{64}>>>$/.test(s)) return true;
   if (/^<<<KIT-RECOVER-FLOW (?:update-[a-f0-9]{64}|build-op-[a-f0-9-]{36}) [a-f0-9]{32}>>>$/.test(s)) return true;
+  if (/^<<<KIT-WATCHDOG-START (desarrollo|trabajo) (30|60)>>>$/.test(s) || s==='<<<KIT-WATCHDOG-STOP>>>') return true;
   if (s==='<<<KIT-DOWNLOAD-ARM>>>') return true;
   if (/^<<<KIT-DELIVERY-RESOLVE queue-report-[a-f0-9]{32} [A-Za-z0-9_-]{1,180} (submitted|cancelled|retry)>>>$/.test(s)) return true;
   if (downloadRE.test(s)) return true;

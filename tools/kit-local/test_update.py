@@ -1928,4 +1928,497 @@ class Michi30Autonomy(unittest.TestCase):
             kit.michi30_recover_flow(f'<<<KIT-RECOVER-FLOW update-{"9"*64} {"a"*32}>>>',NEW)
         self.assertEqual(getattr(e.exception,'michi30_reason',None),'attempt_not_recoverable')
 
+    def _fake_portal_modules(self, *, fail_open=False, sample_none=False, start_result=None, observed_select=None):
+        import os as _os
+        class FakeDBusException(Exception): pass
+        class FakeRemoteFd:
+            def take(self): return _os.dup(0)
+        class FakeSessionObj:
+            def __init__(self, closed_list, path): self._closed=closed_list; self._path=path
+            def Close(self, timeout=3): self._closed.append(self._path)
+        class FakeCast:
+            def __init__(self, bus): self.bus=bus
+            def CreateSession(self, opts, timeout=20):
+                p='/org/freedesktop/portal/desktop/request/1_99/'+str(opts['handle_token'])
+                self.bus._emit(p, 0, {'session_handle': '/org/freedesktop/portal/desktop/session/1_99/s'+str(len(self.bus.created)+1)})
+                self.bus.created.append(p)
+                return p
+            def SelectSources(self, session, opts, timeout=20):
+                if observed_select is not None: observed_select.append(dict(opts))
+                p='/org/freedesktop/portal/desktop/request/1_99/'+str(opts['handle_token'])
+                self.bus._emit(p, 0, {})
+                return p
+            def Start(self, session, parent, opts, timeout=20):
+                p='/org/freedesktop/portal/desktop/request/1_99/'+str(opts['handle_token'])
+                res = start_result() if callable(start_result) else (start_result or {'streams': [(77, {'source_type': 2, 'mapping_id': 'win-ia-ag1'})], 'restore_token': 'tok-live-2'})
+                self.bus._emit(p, 0, res)
+                return p
+            def OpenPipeWireRemote(self, session, opts, timeout=10):
+                if fail_open(): raise FakeDBusException('retained pipe closed')
+                return FakeRemoteFd()
+        class FakeProps:
+            def Get(self, iface, prop, timeout=5):
+                return 7 if prop=='AvailableSourceTypes' else 6
+        class FakeBus:
+            def __init__(self, private=True):
+                self.handlers={}; self.closed=False; self.closed_sessions=[]; self.created=[]
+            def get_unique_name(self): return ':1.99'
+            def get_object(self, name, path): return (name, path)
+            def add_signal_receiver(self, cb, signal_name=None, dbus_interface=None, bus_name=None, path=None):
+                self.handlers[path]=cb
+                return types.SimpleNamespace(remove=lambda: self.handlers.pop(path, None))
+            def _emit(self, path, code, res):
+                cb=self.handlers.get(path)
+                if cb: cb(code, res)
+            def close(self): self.closed=True
+        last_bus=[]
+        def make_bus(private=True):
+            b=FakeBus(private); last_bus.append(b); return b
+        fake_dbus=types.ModuleType('dbus')
+        fake_dbus.DBusException=FakeDBusException
+        fake_dbus.SessionBus=make_bus
+        fake_dbus.String=str; fake_dbus.UInt32=int; fake_dbus.Boolean=bool; fake_dbus.ObjectPath=str
+        fake_dbus.Dictionary=lambda d, signature=None: dict(d)
+        def fake_iface(obj, iface):
+            bus=last_bus[-1]
+            if iface=='org.freedesktop.DBus.Properties': return FakeProps()
+            if iface=='org.freedesktop.portal.ScreenCast': return FakeCast(bus)
+            if iface=='org.freedesktop.portal.Session': return FakeSessionObj(bus.closed_sessions, obj[1])
+            return types.SimpleNamespace(Close=lambda timeout=3: None)
+        fake_dbus.Interface=fake_iface
+        fake_ml=types.ModuleType('dbus.mainloop')
+        fake_glib_ml=types.ModuleType('dbus.mainloop.glib'); fake_glib_ml.DBusGMainLoop=lambda set_as_default=True: None
+        class FakeLoop:
+            def run(self): pass
+            def quit(self): pass
+        fake_glib=types.SimpleNamespace(
+            Error=RuntimeError, MainLoop=FakeLoop,
+            timeout_add_seconds=lambda s, fn: 1,
+            MainContext=types.SimpleNamespace(default=lambda: types.SimpleNamespace(find_source_by_id=lambda i: None)),
+            source_remove=lambda i: None,
+        )
+        png_bytes=b'\x89PNG\r\n\x1a\nFAKEPNG'
+        class FakeSink:
+            def emit(self, name, timeout):
+                if sample_none(): return None
+                return types.SimpleNamespace(get_buffer=lambda: types.SimpleNamespace(get_size=lambda: len(png_bytes), extract_dup=lambda a,b: png_bytes))
+        class FakePipeline:
+            def get_by_name(self, name):
+                return FakeSink() if name=='sink' else types.SimpleNamespace(set_property=lambda k,v: None)
+            def set_state(self, st): return 1
+        fake_gst=types.SimpleNamespace(
+            SECOND=1, State=types.SimpleNamespace(PLAYING=1, NULL=0),
+            StateChangeReturn=types.SimpleNamespace(FAILURE=0),
+            init=lambda *a: None, parse_launch=lambda *a: FakePipeline(),
+        )
+        fake_gi=types.ModuleType('gi'); fake_gi.require_version=lambda *a: None
+        fake_repo=types.ModuleType('gi.repository'); fake_repo.GLib=fake_glib; fake_repo.Gst=fake_gst
+        mods={'dbus':fake_dbus,'dbus.mainloop':fake_ml,'dbus.mainloop.glib':fake_glib_ml,'gi':fake_gi,'gi.repository':fake_repo}
+        return mods, make_bus
+
+    def test_michi30_eyes_portal_capture_preserves_restore_token_on_retained_failure(self):
+        # Exercises the real eyes_portal_capture() finally block on retained failure -> restore -> fallback.
+        fail_flag=[True]; none_flag=[False]; select_opts=[]; start_payload=[{'streams':[(77,{'source_type':2,'mapping_id':'win-ia-ag1'})],'restore_token':'tok-live-2'}]
+        mods, make_bus = self._fake_portal_modules(
+            fail_open=lambda: fail_flag[0], sample_none=lambda: none_flag[0],
+            start_result=lambda: start_payload[0], observed_select=select_opts,
+        )
+        old_bus=make_bus()
+        retained={'bus':old_bus,'session':'/org/freedesktop/portal/desktop/session/1_99/old','node':10,'stream_id':'win-ia-ag1','restore_token':'tok-live-1','portal_version':6,'source_type':2}
+        with patch.dict(sys.modules, mods):
+            # 1. Retained OpenPipeWireRemote failure clears dead handle but preserves restore_token & stream_id.
+            with self.assertRaises(kit.OperationError) as err:
+                kit.eyes_portal_capture(source_type=2, retained=retained)
+            self.assertEqual(err.exception.code, 'CAPTURE_PORTAL')
+            self.assertTrue(old_bus.closed)
+            self.assertNotIn('bus', retained); self.assertNotIn('session', retained); self.assertNotIn('node', retained)
+            self.assertEqual(retained.get('restore_token'), 'tok-live-1')
+            self.assertEqual(retained.get('stream_id'), 'win-ia-ag1')
+            # 2. Retained PipeWire sample=None also raises CAPTURE_PORTAL and preserves restore evidence.
+            fail_flag[0]=False; none_flag[0]=True
+            retained2={'bus':make_bus(),'session':'/org/freedesktop/portal/desktop/session/1_99/old2','node':11,'stream_id':'win-ia-ag1','restore_token':'tok-live-1','portal_version':6,'source_type':2}
+            with self.assertRaises(kit.OperationError) as err2:
+                kit.eyes_portal_capture(source_type=2, retained=retained2)
+            self.assertEqual(err2.exception.code, 'CAPTURE_PORTAL')
+            self.assertEqual(retained2.get('restore_token'), 'tok-live-1')
+            self.assertEqual(retained2.get('stream_id'), 'win-ia-ag1')
+            # 3. End-to-end eyes_autonomous() recovers through real eyes_portal_capture() using preserved token.
+            identity=('org.kde.konsole',':1.7','/Sessions/1','/Windows/1')
+            lease='lease-real-restore'
+            with contextlib.closing(kit.delivery_db()) as d,d:
+                d.execute("INSERT OR REPLACE INTO settings VALUES ('eyes_auto_lease',?)",(lease,))
+            kit.AUTO_EYES.update(
+                portal={'bus':make_bus(),'session':'/org/freedesktop/portal/desktop/session/1_99/live','node':12,'stream_id':'win-ia-ag1','restore_token':'tok-live-1','portal_version':6,'source_type':2},
+                identity=identity, scope='scope-1', test=False, target=NEW, lease=lease, deadline=kit.time.monotonic()+600,
+            )
+            calls=[0]
+            def fail_only_first():
+                calls[0]+=1
+                return calls[0]==1
+            none_flag[0]=False; fail_flag[0]=False
+            mods2, make_bus2 = self._fake_portal_modules(fail_open=fail_only_first, sample_none=lambda: False, start_result=lambda: start_payload[0], observed_select=select_opts)
+            kit.AUTO_EYES['portal']['bus']=make_bus2()
+            with patch.dict(sys.modules, mods2), patch.object(kit,'delivery_target',return_value=NEW), patch.object(kit,'eyes_scope',return_value='scope-1'), patch.object(kit,'eyes_auto_valid',return_value=True), patch.object(kit,'eyes_identity',return_value=identity), patch.object(kit,'eyes_ensure_tab',return_value=True), patch.object(kit,'eyes_verify_tab',return_value=True), patch.object(kit,'eyes_image',return_value=b'\xff\xd8ok\xff\xd9'), patch.object(kit,'speak'), patch.object(kit,'return_firefox_focus'):
+                kit.eyes_autonomous(test=False)
+            self.assertEqual(select_opts[-1].get('persist_mode'), 1)
+            self.assertEqual(select_opts[-1].get('restore_token'), 'tok-live-1')
+            self.assertEqual(kit.AUTO_EYES['portal']['restore_token'], 'tok-live-2')
+            # Token never persisted to SQLite settings or chat message.
+            settings_dump=str(self.rows('SELECT key,value FROM settings'))
+            msg_dump=str(self.rows("SELECT message FROM jobs WHERE id LIKE 'eyes-%'"))
+            self.assertNotIn('tok-live-', settings_dump); self.assertNotIn('tok-live-', msg_dump)
+            # 4. Unverifiable stream during restore clears retained completely (no residual token).
+            start_payload[0]={'streams':[(88,{'source_type':2,'mapping_id':'wrong-window'})],'restore_token':'tok-leaked'}
+            bad_retained={}
+            with self.assertRaises(kit.OperationError) as err3:
+                kit.eyes_portal_capture(source_type=2, retained=bad_retained, restore_token='tok-live-2', expected_stream_id='win-ia-ag1')
+            self.assertEqual(err3.exception.code, 'RESTORE_UNVERIFIABLE')
+            self.assertEqual(bad_retained, {})
+            # 5. Changed Konsole identity revokes authorization and refuses restore without opening selector.
+            with patch.object(kit,'eyes_identity',return_value=('org.kde.konsole',':1.99','/Sessions/2','/Windows/2')):
+                self.assertFalse(kit.michi30_can_restore_eyes(kit.AUTO_EYES, identity))
+            # 6. Missing verifiable stream_id on retained failure falls back to manual selector + preview.
+            kit.AUTO_EYES['portal'].update(stream_id='', restore_token='')
+            with patch.object(kit,'delivery_target',return_value=NEW), patch.object(kit,'eyes_scope',return_value='scope-1'), patch.object(kit,'eyes_auto_valid',return_value=True), patch.object(kit,'eyes_identity',return_value=identity), patch.object(kit,'eyes_ensure_tab',return_value=True), patch.object(kit,'eyes_verify_tab',return_value=True), patch.object(kit,'eyes_portal_capture',side_effect=[kit.OperationError('CAPTURE_PORTAL','lost'), b'\x89PNG\r\n\x1a\n']), patch.object(kit,'michi25_portal_identity',return_value=(object(),'/org/freedesktop/portal/desktop/session/t/9',9)), patch.object(kit,'michi25_portal_evidence',return_value='initial'), patch.object(kit,'eyes_image',return_value=b'\xff\xd8ok\xff\xd9'), patch.object(kit,'timed_dialog',return_value=True) as dlg, patch.object(kit,'eyes_preview',return_value='auto') as prev, patch.object(kit,'speak'), patch.object(kit,'return_firefox_focus'):
+                kit.eyes_autonomous(test=False)
+                dlg.assert_called_once(); self.assertTrue(dlg.call_args.kwargs['manual']); prev.assert_called_once()
+
+    def test_michi30_agent_pr_with_post_creation_admin_commits_k_e019_case(self):
+        # Reproduces the exact K-E019 / PR #30 case: main advances with administrative commits after PR creation.
+        branch='ia-ag1/k-e019-cierre-autonomia-30'
+        repo,c0,head=self._make_agent_repo(branch,{'tools/demo.txt':'base\nautonomia-30\n'})
+        # Add post-creation administrative commits on main (closing K-E019, session plan, bitácora).
+        def commit_main(files_map, deletes, msg):
+            for rel in deletes:
+                p=repo/rel
+                if p.exists(): p.unlink()
+            for rel,content in files_map.items():
+                p=repo/rel; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(content,encoding='utf-8')
+            subprocess.run(['git','add','-A'],cwd=repo,check=True)
+            subprocess.run(['git','commit','-m',msg],cwd=repo,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            return subprocess.run(['git','rev-parse','HEAD'],cwd=repo,check=True,text=True,stdout=subprocess.PIPE).stdout.strip()
+        commit_main({
+            'docs/comunicaciones/privado/encargos/terminados/2026-12/K-E019-cierre-autonomia-30.md':'# K-E019 terminado\n',
+            'docs/comunicaciones/privado/tableros/ia-ag1.md':'# Tablero ia-ag1\n',
+            'docs/comunicaciones/privado/notas/ia-ag1.md':'# Notas ia-ag1\n',
+        }, [], 'encargo: K-E019 terminado')
+        main_tip=commit_main({
+            'docs/comunicaciones/privado/sesiones/2026-12-04.md':'# Plan 2026-12-04\n',
+            'docs/04-bitacora-y-traspaso.md':'# Bitácora\n',
+        }, [], 'kit: plan 2026-12-04')
+        # Verify main_tip is NOT an ancestor of head (the exact failure mode fixed by K-E020).
+        self.assertNotEqual(subprocess.run(['git','merge-base','--is-ancestor',main_tip,head],cwd=repo).returncode, 0)
+        self.assertEqual(subprocess.run(['git','merge-base',main_tip,head],cwd=repo,check=True,text=True,stdout=subprocess.PIPE).stdout.strip(), c0)
+        current_tip=[main_tip]; merged_sha='e'*40; writes=[]
+        def pr_obj():
+            if writes:
+                return {'number':30,'state':'closed','merged':True,'draft':False,'merge_commit_sha':merged_sha,'mergeable':True,'mergeable_state':'clean','changed_files':1,'head':{'repo':{'full_name':kit.MICHI_REPO},'ref':branch,'sha':head},'base':{'repo':{'full_name':kit.MICHI_REPO},'ref':'main','sha':current_tip[0]}}
+            return {'number':30,'state':'open','merged':False,'draft':False,'mergeable':True,'mergeable_state':'clean','changed_files':1,'head':{'repo':{'full_name':kit.MICHI_REPO},'ref':branch,'sha':head},'base':{'repo':{'full_name':kit.MICHI_REPO},'ref':'main','sha':current_tip[0]}}
+        def gh(*args):
+            if args[:3]==('api','--method','PUT'):
+                writes.append(args); return json.dumps({'merged':True,'sha':merged_sha})
+            ep=args[-1]
+            if ep.endswith('/git/ref/heads/main'): return json.dumps({'object':{'sha':current_tip[0]}})
+            if ep.endswith('/files?per_page=100'): return json.dumps([{'filename':'tools/demo.txt','status':'modified'}])
+            if ep.endswith('/check-runs'): return json.dumps({'check_runs':[{'status':'completed','conclusion':'success'}]})
+            if ep.endswith('/status'): return json.dumps({'statuses':[]})
+            raise AssertionError('unexpected gh: '+str(args))
+        real_git=kit.git
+        def fake_git(cwd,*args,**kw):
+            if args[0]=='ls-remote': return types.SimpleNamespace(stdout=head+'\trefs/heads/'+branch+'\n',returncode=0)
+            if args[0]=='fetch': return types.SimpleNamespace(stdout='',returncode=0)
+            if args[0]=='merge-base' and len(args)>2 and args[2]==merged_sha: return types.SimpleNamespace(returncode=0)
+            if args[0]=='show' and len(args)>3 and args[3]==merged_sha: return types.SimpleNamespace(stdout=current_tip[0]+' '+head+'\n',returncode=0)
+            return real_git(cwd,*args,**kw)
+        with patch.object(kit,'michi_gh',side_effect=gh), patch.object(kit,'michi_pr_view',side_effect=lambda n: pr_obj()), patch.object(kit,'refresh_agents',side_effect=lambda: (repo, merged_sha if writes else current_tip[0])), patch.object(kit,'git',side_effect=fake_git), patch.object(kit,'flow_gui_free',return_value=True), patch.object(kit,'timed_dialog',return_value=True):
+            kit.michi30_agent_pr_review(f'<<<KIT-AGENT-PR-REVIEW 30 {head} {main_tip}>>>', NEW)
+            row=self.rows('SELECT head,base,merge_base,tree_digest,state FROM michi30_agent_pr WHERE number=30')[0]
+            self.assertEqual(row[:3], (head, main_tip, c0)); self.assertEqual(row[4], 'reviewed')
+            old_digest=row[3]
+            review_msg=self.rows("SELECT message FROM jobs WHERE id LIKE 'agent-pr-review-30-%'")[0][0]
+            self.assertIn('Ancestro común (merge-base): '+c0, review_msg)
+            self.assertIn('Main actual (base): '+main_tip, review_msg)
+            # Another admin commit arrives on main -> old merge signature MUST be rejected, demanding fresh review.
+            main_tip2=commit_main({'docs/comunicaciones/privado/encargos/activos/K-E020.md':'# K-E020\n'}, [], 'kit: asignar K-E020')
+            current_tip[0]=main_tip2
+            kit.michi30_agent_pr_merge(f'<<<KIT-AGENT-PR-MERGE 30 {head} {main_tip} {old_digest}>>>', NEW)
+            self.assertEqual(writes, [])
+            # Fresh review with main_tip2 updates digest and permits controlled merge.
+            kit.michi30_agent_pr_review(f'<<<KIT-AGENT-PR-REVIEW 30 {head} {main_tip2}>>>', NEW)
+            new_digest=self.rows('SELECT tree_digest FROM michi30_agent_pr WHERE number=30')[0][0]
+            self.assertNotEqual(new_digest, old_digest)
+            kit.michi30_agent_pr_merge(f'<<<KIT-AGENT-PR-MERGE 30 {head} {main_tip2} {new_digest}>>>', NEW)
+            self.assertEqual(len(writes), 1)
+            self.assertEqual(self.rows('SELECT state,merged FROM michi30_agent_pr WHERE number=30'), [('merged', merged_sha)])
+        # Neither local main nor agent branch was mutated by Kit Local.
+        self.assertEqual(subprocess.run(['git','rev-parse','main'],cwd=repo,check=True,text=True,stdout=subprocess.PIPE).stdout.strip(), main_tip2)
+        self.assertEqual(subprocess.run(['git','rev-parse',branch],cwd=repo,check=True,text=True,stdout=subprocess.PIPE).stdout.strip(), head)
+
+    def test_michi30_agent_pr_rejects_relevant_main_changes_and_conflicts(self):
+        # 1. Non-admin change in main (code or governance doc) is rejected as main_non_admin_changes.
+        for rel,content in (('tools/other.py','print(1)\n'), ('docs/01-documento-maestro.md','# Cambio rector\n'), ('docs/comunicaciones/publico/avisos.md','## Vigentes\nFase 1\n')):
+            branch='ia-ag1/k-e020-rel-'+uuid.uuid4().hex[:6]
+            repo,c0,head=self._make_agent_repo(branch,{'tools/demo.txt':'updated\n'})
+            p=repo/rel; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(content,encoding='utf-8')
+            subprocess.run(['git','add','-A'],cwd=repo,check=True)
+            subprocess.run(['git','commit','-m','relevant change'],cwd=repo,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            main_tip=subprocess.run(['git','rev-parse','HEAD'],cwd=repo,check=True,text=True,stdout=subprocess.PIPE).stdout.strip()
+            pr_o={'number':55,'state':'open','merged':False,'draft':False,'mergeable':True,'mergeable_state':'clean','changed_files':1,'head':{'repo':{'full_name':kit.MICHI_REPO},'ref':branch,'sha':head},'base':{'repo':{'full_name':kit.MICHI_REPO},'ref':'main','sha':main_tip}}
+            def gh(*args):
+                ep=args[-1]
+                if ep.endswith('/git/ref/heads/main'): return json.dumps({'object':{'sha':main_tip}})
+                if ep.endswith('/files?per_page=100'): return json.dumps([{'filename':'tools/demo.txt','status':'modified'}])
+                if ep.endswith('/check-runs'): return json.dumps({'check_runs':[]})
+                if ep.endswith('/status'): return json.dumps({'statuses':[]})
+                raise AssertionError('unexpected')
+            real_git=kit.git
+            def fake_git(cwd,*args,**kw):
+                if args[0]=='ls-remote': return types.SimpleNamespace(stdout=head+'\trefs/heads/'+branch+'\n',returncode=0)
+                if args[0]=='fetch': return types.SimpleNamespace(stdout='',returncode=0)
+                return real_git(cwd,*args,**kw)
+            with patch.object(kit,'michi_gh',side_effect=gh), patch.object(kit,'michi_pr_view',return_value=pr_o), patch.object(kit,'refresh_agents',return_value=(repo,main_tip)), patch.object(kit,'git',side_effect=fake_git):
+                kit.michi30_agent_pr_review(f'<<<KIT-AGENT-PR-REVIEW 55 {head} {main_tip}>>>', NEW)
+            diag=json.loads(self.rows('SELECT report FROM michi_diagnostics ORDER BY rowid DESC LIMIT 1')[0][0])
+            expected_reason = 'agent_not_allowed' if rel.endswith('avisos.md') else 'main_non_admin_changes'
+            self.assertEqual(diag['reason'], expected_reason)
+            with contextlib.closing(kit.delivery_db()) as d,d: kit.michi30_tables(d)
+            self.assertEqual(self.rows('SELECT state FROM michi30_agent_pr WHERE number=55'), [])
+        # 2. GitHub conflict (mergeable=False) rejected without writing.
+        branch='ia-ag1/k-e020-conf'
+        repo,c0,head=self._make_agent_repo(branch,{'tools/demo.txt':'agent\n'})
+        pr_conf={'number':56,'state':'open','merged':False,'draft':False,'mergeable':False,'mergeable_state':'dirty','changed_files':1,'head':{'repo':{'full_name':kit.MICHI_REPO},'ref':branch,'sha':head},'base':{'repo':{'full_name':kit.MICHI_REPO},'ref':'main','sha':c0}}
+        with patch.object(kit,'michi_gh',return_value=json.dumps({'object':{'sha':c0}})), patch.object(kit,'michi_pr_view',return_value=pr_conf):
+            kit.michi30_agent_pr_review(f'<<<KIT-AGENT-PR-REVIEW 56 {head} {c0}>>>', NEW)
+        diag=json.loads(self.rows('SELECT report FROM michi_diagnostics ORDER BY rowid DESC LIMIT 1')[0][0])
+        self.assertEqual(diag['reason'], 'not_mergeable')
+
+    def test_michi30_watchdog_autonomous_modes_no_capture_and_lifecycle(self):
+        import base64, shutil
+        clock=[1700000000.0]
+        def call_host(op,**kw):
+            with contextlib.closing(host.db_open()) as d,d: return host.handle(d,dict(op=op,**kw))
+        def run_native(cmd):
+            ident='op-'+str(uuid.uuid4())
+            self.assertTrue(call_host('submitBlock',url=NEW,id=ident,payload=cmd)['ok'])
+            with contextlib.closing(kit.history()) as db: kit.process_outgoing(db)
+            self.assertEqual(self.rows('SELECT state FROM outgoing WHERE id=?',(ident,)),[('processed',)])
+        # 1. Clipboard rejected; native grammar strictly validated.
+        for cmd in ('<<<KIT-WATCHDOG-START desarrollo 30>>>','<<<KIT-WATCHDOG-START trabajo 60>>>','<<<KIT-WATCHDOG-STOP>>>'):
+            self.assertFalse(kit.allowed_request(cmd))
+        with self.assertRaises(ValueError): call_host('submitBlock',url=NEW,id='op-'+str(uuid.uuid4()),payload='<<<KIT-WATCHDOG-START desarrollo 15>>>')
+        with patch.object(kit.time,'time',side_effect=lambda: clock[0]), patch.object(host.time,'time',side_effect=lambda: clock[0]), patch.object(kit,'flow_gui_free',return_value=True):
+            # 2. Work mode rejected without active Doctor session.
+            run_native('<<<KIT-WATCHDOG-START trabajo 30>>>')
+            self.assertFalse(kit.michi27_watchdog_status(NEW)['active'])
+            self.assertIn('"reason": "doctor_required"', self.rows("SELECT message FROM jobs WHERE id LIKE 'watchdog-status-%' ORDER BY rowid DESC LIMIT 1")[0][0])
+            # 3. Development mode activated by Kit without Doctor or Eyes active, metadata-only (capture_allowed=False).
+            run_native('<<<KIT-WATCHDOG-START desarrollo 30>>>')
+            st=kit.michi27_watchdog_status(NEW)
+            self.assertTrue(st['active']); self.assertEqual(st['mode'],'development'); self.assertEqual(st['source'],'kit'); self.assertFalse(st['capture_allowed']); self.assertEqual(st['seconds'],30)
+            peek=call_host('peek')
+            self.assertEqual(peek['watchdogSource'],'kit'); self.assertFalse(peek['watchdogCaptureAllowed']); self.assertEqual(peek['watchdogMode'],'development')
+            # Even if browser attempts to submit a JPEG under Kit Watchdog, host strips image (no capture permission).
+            with contextlib.closing(kit.delivery_db()) as d,d:
+                d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_board',?)",(json.dumps({'target':NEW,'boot':host.boot_id(),'at':clock[0],'idle':True}),))
+                d.execute("UPDATE jobs SET state='submitted' WHERE state='pending'")
+            lease=peek['watchdogLease']
+            self.assertEqual(call_host('watchdogObserve',url=NEW,lease=lease,turn='turn-wd-kit-123456',reason='no_activity')['action'],'wait')
+            clock[0]+=31
+            with contextlib.closing(kit.delivery_db()) as d,d:
+                d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_board',?)",(json.dumps({'target':NEW,'boot':host.boot_id(),'at':clock[0],'idle':True}),))
+            self.assertTrue(call_host('watchdogEmit',url=NEW,lease=lease,turn='turn-wd-kit-123456',reason='no_activity',image=base64.b64encode(b'\xff\xd8img\xff\xd9').decode())['emitted'])
+            self.assertEqual(self.rows('SELECT id FROM images'),[])
+            wd_job=self.rows("SELECT id,message FROM jobs WHERE id LIKE 'watchdog-%' AND id NOT LIKE 'watchdog-status-%'")[0]
+            self.assertIn('sin permiso de captura visual', wd_job[1])
+            # Renewal while active is rejected.
+            run_native('<<<KIT-WATCHDOG-START desarrollo 60>>>')
+            self.assertIn('"reason": "already_active"', self.rows("SELECT message FROM jobs WHERE id LIKE 'watchdog-status-%' ORDER BY rowid DESC LIMIT 1")[0][0])
+            # 4. Explicit KIT-WATCHDOG-STOP deactivates and reports reason=kit_stop.
+            run_native('<<<KIT-WATCHDOG-STOP>>>')
+            self.assertFalse(kit.michi27_watchdog_status(NEW)['active'])
+            self.assertIn('"reason": "kit_stop"', self.rows("SELECT message FROM jobs WHERE id LIKE 'watchdog-status-%' ORDER BY rowid DESC LIMIT 1")[0][0])
+            # 5. Local cancel via Firefox menu reports reason=local_cancel once via watchdog_tick.
+            run_native('<<<KIT-WATCHDOG-START desarrollo 30>>>')
+            self.assertTrue(call_host('watchdogStop',url=NEW)['ok'])
+            self.assertTrue(kit.michi30_watchdog_tick()); self.assertFalse(kit.michi30_watchdog_tick())
+            self.assertIn('"reason": "local_cancel"', self.rows("SELECT message FROM jobs WHERE id LIKE 'watchdog-status-%' ORDER BY rowid DESC LIMIT 1")[0][0])
+            # 6. Expiry (> 3600 s) revokes and reports reason=expired once.
+            run_native('<<<KIT-WATCHDOG-START desarrollo 30>>>')
+            clock[0]+=3605
+            self.assertTrue(kit.michi30_watchdog_tick()); self.assertFalse(kit.michi30_watchdog_tick())
+            self.assertIn('"reason": "expired"', self.rows("SELECT message FROM jobs WHERE id LIKE 'watchdog-status-%' ORDER BY rowid DESC LIMIT 1")[0][0])
+            # 7. Work mode requires Doctor, rejects development during Doctor, revokes on doctor_session_end -> session_ended.
+            kit.doctor_session_begin('docs/comunicaciones/privado/sesiones/2026-12-04.md')
+            run_native('<<<KIT-WATCHDOG-START desarrollo 30>>>')
+            self.assertIn('"reason": "doctor_active"', self.rows("SELECT message FROM jobs WHERE id LIKE 'watchdog-status-%' ORDER BY rowid DESC LIMIT 1")[0][0])
+            run_native('<<<KIT-WATCHDOG-START trabajo 60>>>')
+            st_w=kit.michi27_watchdog_status(NEW)
+            self.assertTrue(st_w['active']); self.assertEqual(st_w['mode'],'work'); self.assertFalse(st_w['capture_allowed'])
+            kit.doctor_session_end()
+            self.assertFalse(kit.michi27_watchdog_status(NEW)['active'])
+            self.assertTrue(kit.michi30_watchdog_tick()); self.assertFalse(kit.michi30_watchdog_tick())
+            self.assertIn('"reason": "session_ended"', self.rows("SELECT message FROM jobs WHERE id LIKE 'watchdog-status-%' ORDER BY rowid DESC LIMIT 1")[0][0])
+        # 8. Browser helpers in content.js & background.js: syntax + Kit metadata-only adoption without restoring local_menu capture.
+        if shutil.which('node'):
+            js_bg=kit.FIREFOX_FILES['background.js']
+            part=js_bg[js_bg.index('// .27: show authoritative'):js_bg.index('async function badge(')]
+            script=(
+                "const assert=require('node:assert/strict');\nlet michi26Session=null;\nconst native=async()=>({ok:true});\n"
+                + part +
+                "\n// Local menu session lost after reload is NEVER restored.\n"
+                "michi27Sync({ok:true,target:'chat',watchdogLease:'l1',watchdogSource:'local_menu',watchdogCaptureAllowed:true});\n"
+                "assert.equal(michi26Session,null);\n"
+                "// Kit metadata-only session IS adopted with captureAllowed=false.\n"
+                "michi27Sync({ok:true,target:'chat',watchdogLease:'l2',watchdogSource:'kit',watchdogCaptureAllowed:false,watchdogMode:'development'});\n"
+                "assert.equal(michi26Session.source,'kit'); assert.equal(michi26Session.captureAllowed,false);\n"
+                "assert.equal(michi27Badge('RDY','ok').text,'WD');\n"
+                "// Revocation clears adopted session.\n"
+                "assert.equal(michi27Sync({ok:true,target:'chat',watchdogLease:null}),true);\n"
+                "assert.equal(michi26Session,null); assert.equal(michi27Badge('RDY','ok').text,'RDY');\n"
+            )
+            subprocess.run(['node','-e',script],check=True,timeout=15)
+            js_ct=kit.FIREFOX_FILES['content.js']
+            snip=js_ct[js_ct.index('const autoTests ='):js_ct.index('function lastUser()')]
+            subprocess.run(['node','-e',"const assert=require('node:assert/strict');\n"+snip+
+                "\nassert.equal(isAutoBlock('<<<KIT-WATCHDOG-START desarrollo 30>>>'),true);"
+                "assert.equal(isAutoBlock('<<<KIT-WATCHDOG-START trabajo 60>>>'),true);"
+                "assert.equal(isAutoBlock('<<<KIT-WATCHDOG-STOP>>>'),true);"
+                "assert.equal(isAutoBlock('<<<KIT-WATCHDOG-START trabajo 45>>>'),false);"],check=True,timeout=15)
+
+    def test_michi30_queue_supervise_dispatch_blocked_and_uncertain_recovery(self):
+        clock=[1700000000.0]
+        def call_host(op,**kw):
+            with contextlib.closing(host.db_open()) as d,d: return host.handle(d,dict(op=op,**kw))
+        with patch.object(kit.time,'time',side_effect=lambda: clock[0]), patch.object(host.time,'time',side_effect=lambda: clock[0]):
+            # Case 1: Blocked dispatch delivery halts start/finish notices while Doctor & Eyes are inactive.
+            with contextlib.closing(kit.delivery_db()) as d,d:
+                self.assertFalse(kit.doctor_active(d))
+                d.execute("INSERT INTO jobs (id,target,message,state,note) VALUES ('dispatch-K-E019',?,'aviso dispatch','blocked','Sin foco')",(NEW,))
+                d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('started-1111',?,'inicio K-E019','pending')",(NEW,))
+                d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('2222222222222222222222222222222222222222',?,'fin K-E019','pending')",(NEW,))
+                d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('other-chat-job',?,'ajeno','uncertain')",(OLD,))
+            # Ordinary queue is paused; start/finish notices cannot be delivered.
+            p0=call_host('peek')
+            self.assertTrue(p0['paused']); self.assertIsNone(p0['id'])
+            # Independent supervision detects block after delay without visual permissions or resending to agents.
+            with patch.object(kit,'dispatch_pending') as dp:
+                self.assertIsNone(kit.michi30_queue_supervise())
+                clock[0]+=kit.MICHI30_QUEUE_BLOCK_DELAY+1
+                rid=kit.michi30_queue_supervise()
+                self.assertIsNotNone(rid); self.assertTrue(rid.startswith('queue-report-'))
+                # Repeated ticks do NOT duplicate reports while pending or active.
+                self.assertIsNone(kit.michi30_queue_supervise())
+                dp.assert_not_called()
+            # Report is delivered via independent queueLane while paused; dispatch-K-E019 stays blocked (not auto-submitted!).
+            p1=call_host('peek')
+            self.assertTrue(p1['paused']); self.assertTrue(p1['queueLane']); self.assertEqual(p1['id'],rid)
+            claim=call_host('claim',url=NEW,id=rid)
+            self.assertIn('dispatch-K-E019 | blocked | texto', claim['message'])
+            self.assertIn('Otros chats: 1 entregas abiertas', claim['message'])
+            self.assertNotIn(OLD, claim['message']); self.assertNotIn('ajeno', claim['message'])
+            self.assertTrue(call_host('finish',id=rid,state='submitted',note='ok')['ok'])
+            self.assertEqual(self.rows("SELECT state FROM jobs WHERE id='dispatch-K-E019'"),[('blocked',)])
+            # Kit sends valid resolution while queue is paused -> unblocks queue and preserves pending start/finish!
+            res_cmd=f'<<<KIT-DELIVERY-RESOLVE {rid} dispatch-K-E019 cancelled>>>'
+            op_id='op-'+str(uuid.uuid4())
+            self.assertTrue(call_host('submitBlock',url=NEW,id=op_id,payload=res_cmd)['ok'])
+            with contextlib.closing(kit.history()) as hdb: kit.process_outgoing(hdb)
+            p2=call_host('peek')
+            self.assertFalse(p2['paused'])
+            # Pending start and finish notices are preserved and deliverable; other chat untouched.
+            pending_ids=[r[0] for r in self.rows("SELECT id FROM jobs WHERE target=? AND state='pending' ORDER BY rowid",(NEW,))]
+            self.assertIn('started-1111', pending_ids)
+            self.assertIn('2222222222222222222222222222222222222222', pending_ids)
+            self.assertEqual(self.rows("SELECT state FROM jobs WHERE id='other-chat-job'"),[('uncertain',)])
+            # Case 2: Text delivery received in ChatGPT that remained uncertain -> auto-report + submitted resolution.
+            with contextlib.closing(kit.delivery_db()) as d,d:
+                d.execute("UPDATE jobs SET state='submitted' WHERE target=?",(NEW,))
+                d.execute("INSERT INTO jobs (id,target,message,state,note) VALUES ('read-abc123',?,'texto recibido','uncertain','Se pulsó Enviar')",(NEW,))
+                d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('started-3333',?,'siguiente aviso','pending')",(NEW,))
+            self.assertIsNone(kit.michi30_queue_supervise())
+            clock[0]+=kit.MICHI30_QUEUE_MIN_INTERVAL+kit.MICHI30_QUEUE_BLOCK_DELAY+1
+            rid2=kit.michi30_queue_supervise()
+            self.assertIsNotNone(rid2)
+            self.assertTrue(call_host('claim',url=NEW,id=rid2)['ok'])
+            self.assertTrue(call_host('finish',id=rid2,state='submitted',note='ok')['ok'])
+            # Must still be uncertain until Kit explicitly resolves it.
+            self.assertEqual(self.rows("SELECT state FROM jobs WHERE id='read-abc123'"),[('uncertain',)])
+            op2='op-'+str(uuid.uuid4())
+            self.assertTrue(call_host('submitBlock',url=NEW,id=op2,payload=f'<<<KIT-DELIVERY-RESOLVE {rid2} read-abc123 submitted>>>')['ok'])
+            with contextlib.closing(kit.history()) as hdb: kit.process_outgoing(hdb)
+            self.assertEqual(self.rows("SELECT state FROM jobs WHERE id='read-abc123'"),[('submitted',)])
+            self.assertFalse(call_host('peek')['paused'])
+            self.assertEqual(call_host('peek')['id'],'started-3333')
+
+    def test_michi30_queue_supervise_inactivity_dns_outage_recovery_and_expiry(self):
+        clock=[1700000000.0]
+        def call_host(op,**kw):
+            with contextlib.closing(host.db_open()) as d,d: return host.handle(d,dict(op=op,**kw))
+        with patch.object(kit.time,'time',side_effect=lambda: clock[0]), patch.object(host.time,'time',side_effect=lambda: clock[0]):
+            with contextlib.closing(kit.delivery_db()) as d,d:
+                d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('dispatch-K-E020',?,'dispatch','blocked')",(NEW,))
+                d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('started-dns1',?,'inicio','pending')",(NEW,))
+            # 1. Simulate sustained DNS outage during poll_cycle; independent queue supervision still works offline.
+            with contextlib.closing(kit.history()) as hdb:
+                dns_err=kit.KitError('DNS: resolución de nombre fallida.')
+                with patch.object(kit,'poll_completions',side_effect=dns_err):
+                    kit.poll_cycle(hdb); kit.poll_cycle(hdb)
+                self.assertIsNone(kit.michi30_queue_supervise(hdb))
+                clock[0]+=kit.MICHI30_QUEUE_BLOCK_DELAY+1
+                rid1=kit.michi30_queue_supervise(hdb)
+                self.assertIsNotNone(rid1)
+                msg1=self.rows('SELECT message FROM jobs WHERE id=?',(rid1,))[0][0]
+                self.assertIn('interrupción activa', msg1)
+                # Claim & finish first report.
+                self.assertTrue(call_host('claim',url=NEW,id=rid1)['ok'])
+                self.assertTrue(call_host('finish',id=rid1,state='submitted',note='ok')['ok'])
+                # 2. Simulate connection recovery in poll_cycle.
+                with patch.object(kit,'poll_completions',return_value=None):
+                    kit.poll_cycle(hdb)
+                # Still within 15-min validity of rid1 -> NO duplicate report.
+                clock[0]+=300
+                self.assertIsNone(kit.michi30_queue_supervise(hdb))
+                # 3. Prolonged inactivity > 15 min: rid1 expires; stale resolution rejected, fresh report issued once.
+                clock[0]+=650
+                kit.queue_resolve(f'<<<KIT-DELIVERY-RESOLVE {rid1} dispatch-K-E020 cancelled>>>', NEW)
+                self.assertEqual(self.rows("SELECT state FROM jobs WHERE id='dispatch-K-E020'"),[('blocked',)])
+                # Deliver the rejection receipt in queueLane first (FIFO order).
+                rej=call_host('peek')
+                self.assertTrue(rej['paused']); self.assertTrue(rej['queueLane']); self.assertTrue(rej['id'].startswith('queue-resolution-'))
+                self.assertTrue(call_host('claim',url=NEW,id=rej['id'])['ok'])
+                self.assertTrue(call_host('finish',id=rej['id'],state='submitted',note='ok')['ok'])
+                rid2=kit.michi30_queue_supervise(hdb)
+                self.assertIsNotNone(rid2); self.assertNotEqual(rid2, rid1)
+                msg2=self.rows('SELECT message FROM jobs WHERE id=?',(rid2,))[0][0]
+                self.assertIn('conexión recuperada', msg2)
+                self.assertTrue(call_host('claim',url=NEW,id=rid2)['ok'])
+                self.assertTrue(call_host('finish',id=rid2,state='submitted',note='ok')['ok'])
+                # 4. Anti-storm cap during multi-hour inactivity: never exceeds MICHI30_QUEUE_MAX_AUTO_REPORTS.
+                emitted=[rid1, rid2]
+                for _ in range(5):
+                    clock[0]+=kit.MICHI30_QUEUE_REPORT_COOLDOWN+10
+                    r=kit.michi30_queue_supervise(hdb)
+                    if r:
+                        emitted.append(r)
+                        self.assertTrue(call_host('claim',url=NEW,id=r)['ok'])
+                        self.assertTrue(call_host('finish',id=r,state='submitted',note='ok')['ok'])
+                self.assertEqual(len(emitted), kit.MICHI30_QUEUE_MAX_AUTO_REPORTS)
+                # 5. Valid resolution with latest unexpired report resolves block and preserves poll-recovered & started.
+                latest_rid=emitted[-1]
+                # Reset clock inside latest_rid's 15-min window (subtract last loop advances past cap)
+                with contextlib.closing(kit.delivery_db()) as d:
+                    exp=d.execute('SELECT expires FROM queue_snapshot WHERE report=?',(latest_rid,)).fetchone()[0]
+                clock[0]=exp-60
+                kit.queue_resolve(f'<<<KIT-DELIVERY-RESOLVE {latest_rid} dispatch-K-E020 cancelled>>>', NEW)
+                self.assertEqual(self.rows("SELECT state FROM jobs WHERE id='dispatch-K-E020'"),[('cancelled',)])
+                self.assertFalse(call_host('peek')['paused'])
+                # 6. A blocked queue-report itself NEVER triggers a self-referential report loop.
+                with contextlib.closing(kit.delivery_db()) as d,d:
+                    d.execute("UPDATE jobs SET state='submitted' WHERE target=?",(NEW,))
+                    d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('queue-report-00000000000000000000000000000000',?,'old','blocked')",(NEW,))
+                clock[0]+=100
+                self.assertIsNone(kit.michi30_queue_supervise(hdb))
+                clock[0]+=kit.MICHI30_QUEUE_BLOCK_DELAY+10
+                self.assertIsNone(kit.michi30_queue_supervise(hdb))
+
 if __name__=='__main__': unittest.main(verbosity=2)

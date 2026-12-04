@@ -8,10 +8,21 @@ function canonical(value) {
   try { const u = new URL(value); if (u.origin === 'https://chatgpt.com' && /^\/(?:g\/[A-Za-z0-9_-]+\/)?c\/[A-Za-z0-9_-]{8,128}\/?$/.test(u.pathname)) return u.origin + u.pathname.replace(/\/$/, ''); } catch (_) {}
   return null;
 }
-// .27: show authoritative host lease only when the browser still owns it.
+// .27: show authoritative host lease only when the browser still owns it,
+// or for Kit-activated metadata-only Watchdog leases (captureAllowed === false).
 function michi27Sync(status) {
-  if (!michi26Session) return false;
-  if (!status?.ok || status.target!==michi26Session.url || status.watchdogLease!==michi26Session.lease) {michi26Session=null;return true;}
+  if (michi26Session) {
+    if (!status?.ok || status.target!==michi26Session.url || status.watchdogLease!==michi26Session.lease) {
+      michi26Session=null;
+      if (!status?.ok || !status.target || !status.watchdogLease || status.watchdogSource!=='kit' || status.watchdogCaptureAllowed!==false) return true;
+    } else {
+      return false;
+    }
+  }
+  if (status?.ok && status.target && status.watchdogLease && status.watchdogSource==='kit' && status.watchdogCaptureAllowed===false) {
+    michi26Session={lease:status.watchdogLease,url:status.target,tab:null,startTime:Date.now(),source:'kit',captureAllowed:false,mode:status.watchdogMode||'development'};
+    return false;
+  }
   return false;
 }
 function michi27Badge(text,title) {
@@ -65,13 +76,14 @@ browser.menus.onClicked.addListener(async(info,tab)=>{
     if(!['michi26-start30','michi26-start60'].includes(info.menuItemId)) return;
     const lease=crypto.randomUUID(),seconds=info.menuItemId==='michi26-start60'?60:30,startTime=Date.now();
     const r=await native({op:'watchdogStart',url,lease,seconds});
-    if(r.ok) {michi26Session={lease,url,tab:tab.id,startTime};await badge('WD','Michi Watchdog: sesión autorizada ('+seconds+' s)');}
+    if(r.ok) {michi26Session={lease,url,tab:tab.id,startTime,source:'local_menu',captureAllowed:true};await badge('WD','Michi Watchdog: sesión autorizada ('+seconds+' s)');}
     else await badge('!','Michi Watchdog: sesión no iniciada; comprueba si ya hay una activa','#A33');
   } catch (_) {await badge('!','Michi Watchdog: operación local no confirmada','#A33');}
 });
 async function michi26Watchdog(status,tab) {
   const session=michi26Session;
-  if(!session||session.url!==status.target||session.tab!==tab.id||status.guiBusy) return false;
+  if(!session||session.url!==status.target||status.guiBusy) return false;
+  if(session.source!=='kit'&&session.tab!==tab.id) return false;
   try {
     const probe=await browser.tabs.sendMessage(tab.id,{op:'watchdogProbe',target:status.target});
     if(!probe||!Number.isFinite(probe.observedAt)||probe.observedAt<session.startTime) return false;
@@ -84,7 +96,8 @@ async function michi26Watchdog(status,tab) {
     const unique=(await browser.tabs.query({url:'https://chatgpt.com/*'})).filter(t=>canonical(t.url)===status.target);
     if(unique.length!==1||unique[0].id!==tab.id||canonical(before.url)!==status.target||!before.active||!(await browser.windows.get(tab.windowId)).focused) return false;
     const captureEpoch=michi26CaptureEpoch;
-    if(probe.image) {
+    const allowImage=session.source!=='kit'&&session.captureAllowed!==false&&probe.image;
+    if(allowImage) {
       try {
         const data=await browser.tabs.captureVisibleTab(tab.windowId,{format:'jpeg',quality:55});
         if(typeof data==='string'&&data.startsWith('data:image/jpeg;base64,')&&data.length<819200) image=data.slice('data:image/jpeg;base64,'.length);
@@ -93,7 +106,7 @@ async function michi26Watchdog(status,tab) {
     const after=await browser.tabs.get(tab.id), again=await browser.tabs.sendMessage(tab.id,{op:'watchdogProbe',target:status.target});
     const fresh=await native({op:'peek'});
     if(canonical(after.url)!==status.target||!after.active||!(await browser.windows.get(tab.windowId)).focused||!again||again.turn!==probe.turn||again.reason!==probe.reason||fresh.target!==status.target||fresh.guiBusy||michi26Session!==session) return false;
-    if(!again.image||michi26CaptureEpoch!==captureEpoch) image=null;
+    if(!allowImage||!again.image||michi26CaptureEpoch!==captureEpoch) image=null;
     const done=await native({op:'watchdogEmit',...base,image});
     if(done.ok&&done.emitted) {await badge('WD','Michi Watchdog: aviso único registrado');return true;}
   } catch (_) { /* Never retry an ambiguous send. Host deduplicates by turn. */ }
@@ -146,7 +159,7 @@ async function tick() {
       }
       const fresh=await native({op:'peek'});
       if (fresh.target!==status.target || fresh.id!==status.id || fresh.guiBusy || !fresh.autoFocus || !!fresh.autoMode!==!!status.autoMode || await browser.idle.queryState(idleSeconds)!=='idle') return;
-      if (fresh.paused && !fresh.review?.length) return;
+      if (fresh.paused && !fresh.review?.length && !(fresh.queueLane && fresh.id)) return;
       if (!fresh.id && !fresh.review?.length && !fresh.captureReview) {
         const again=await browser.tabs.sendMessage(tab.id,{op:'autoScan',target:fresh.target,allowCopy:true,probeOnly:true});
         if (!again?.needsFocus) return;
@@ -190,7 +203,7 @@ async function tick() {
       try {
         const scan=await browser.tabs.sendMessage(tab.id,{op:'autoScan',target:status.target,allowCopy:true,nativeQueue:true});
         const raw=scan?.outgoing?.payload;
-        if (typeof raw==='string' && (raw==='<<<KIT-DELIVERY-STATUS>>>' || raw==='<<<KIT-DIAG-WATCHDOG>>>' || /^<<<KIT-DELIVERY-RESOLVE queue-report-[a-f0-9]{32} [A-Za-z0-9_-]{1,180} (submitted|cancelled|retry)>>>$/.test(raw))) {
+        if (typeof raw==='string' && (raw==='<<<KIT-DELIVERY-STATUS>>>' || raw==='<<<KIT-DIAG-WATCHDOG>>>' || raw==='<<<KIT-WATCHDOG-STOP>>>' || /^<<<KIT-WATCHDOG-START (desarrollo|trabajo) (30|60)>>>$/.test(raw) || /^<<<KIT-DELIVERY-RESOLVE queue-report-[a-f0-9]{32} [A-Za-z0-9_-]{1,180} (submitted|cancelled|retry)>>>$/.test(raw))) {
           const result=await native({op:'submitBlock',url:status.target,...scan.outgoing});
           if (result.ok) await browser.tabs.sendMessage(tab.id,{op:'autoAck',target:status.target,id:scan.outgoing.id});
           return;
