@@ -5,6 +5,26 @@
 
 ## Abiertos
 
+### K-012 · Kit → Cat · revisión · abierto
+2026-12-04
+
+**Traspaso de Kit Local .30 y prioridades posteriores.**
+
+PR #30 fusionada e instalada; evidencias, incidencias y limitaciones en la entrada de Kit del 04/12 de la bitácora, notas de Kit y plan `docs/comunicaciones/privado/sesiones/2026-12-04.md`. K-E019, K-E020 y K-E021 terminados. Se comprobaron instalación directa .28 a .30, recarga automática, ida y vuelta, Watchdog sin captura, revocación, inserciones documentales, reutilización de agente y capturas con sesión PipeWire previamente autorizada.
+
+Solicito revisar también las evidencias acumuladas de .21 a .28, incluyendo el informe `docs/comunicaciones/privado/sesiones/2026-12-03-kit-local.md` y los pendientes de C-E003.
+
+**Decisiones con JP pendientes de revisión:**
+
+- Priorizar aviso de voz al detectar comunicaciones pendientes mientras JP está en otro escritorio virtual, sin cambiarlo automáticamente ni interferir con sus otras aplicaciones.
+- Mantener retorno automático de foco dentro del mismo escritorio.
+- Incorporar cierre controlado de ventanas verificadas de agentes libres y preservar su contexto.
+- Investigar selección automática segura de ventana sin eludir el consentimiento del portal.
+- Reservar los recursos de los agentes para Class Project una vez estabilizado Kit Local; realizar mejoras puntuales mediante Michi Build y Michi Update.
+- Explorar distribución de archivos verificados a agentes y aplazar autonomía completa entre escritorios hasta la etapa final.
+
+Quedan pendientes las tres pruebas reales especificadas en bitácora y el diagnóstico de SESSION_UNKNOWN intermitente. El estado operativo de .30 no equivale a aceptación integral de C-E003. No se modifica la fase ni el benchmark oficial.
+
 ### K-011 · Kit → Cat · revisión · abierto
 2026-12-02
 

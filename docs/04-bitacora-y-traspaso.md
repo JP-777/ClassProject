@@ -96,6 +96,18 @@ Reglas:
 
 La más reciente arriba.
 
+### 2026-12-04 · Kit
+
+- Hecho: K-E019, K-E020 y K-E021 completados por ia-ag1. PR #30 revisada por Kit y fusionada por JP en 356b8a17a9018256523729866dee2c73f04461f4. Head revisado 2ba5ae5b6587ebd61e4a26001cc577850c3c51a0. SHA256 del instalador comprobado independientemente: e2b10f6e0e92146591cdb24c09936d8c853e6ab850e66177bd728fc631d85837. El agente reportó 154/154 pruebas de actualización y 16/16 de estabilidad, tanto en repo como en paquete aislado exacto.
+- Hecho: instalación directa .28 a .30, servicio activo, recarga automática de extensión 0.3.36.30 y prueba bidireccional test-7acea19a243b4fe39d52e447b96d610b confirmadas.
+- Hecho: Watchdog activado por Kit en desarrollo y trabajo, diagnóstico y desactivación sin permisos visuales. Revocación automática por cierre de sesión confirmada. KIT-READ con SHA256 y publicación INSERTAR comprobados; commit ca3c12dcc0bbfa30d8e209675fc9252f88808b85 añadió tres líneas sin eliminaciones.
+- Hecho: reutilización de ia-ag1 con plan nuevo y sin cerrar Konsole confirmada. La revisión del plan requirió clic; reutilización mediante temporizador. La reapertura con plan idéntico falló inicialmente con SESSION_UNKNOWN y funcionó en un segundo intento tras comprobar tablero, ventana y ausencia de sesión activa.
+- Hecho: Michi Eyes recibió una captura con selección inicial manual y otra reutilizando sesión y nodo PipeWire. Diagnóstico del portal v6 confirmó persist_mode y restore_protocol, pero identity_guaranteed=false. No se afirma selección inicial automática.
+- Incidencias: .29 no superó instalación aislada; resuelto en .30. En .28 faltó el aviso automático de K-E020 y la entrega de K-E021 quedó uncertain tras ser copiada sin enviarse. Esta última se regularizó al verificar su recepción efectiva. La causa exacta del fallo de transporte y de SESSION_UNKNOWN sigue sin confirmar.
+- Decidido con JP, pendiente de revisión de Cat: priorizar aviso de voz cuando haya comunicaciones pendientes y JP esté en otro escritorio virtual; conservar retorno de foco en el mismo escritorio y evitar cambios de escritorio, ventanas emergentes y avisos repetidos. Después, cierre controlado de agentes libres y selección automática segura de ventana si el portal lo permite. Aplazar autonomía completa entre escritorios. Usar Michi Build/Update para mejoras puntuales y reservar agentes para Class Project.
+- Pendiente: validar recuperación real ante caída de PipeWire, informe automático de cola bloqueada y revisión/fusión de PR de agente con main avanzado. No provocar fallos destructivos ni crear trabajo artificial para acreditar pruebas. Investigar las incidencias pendientes.
+- Cierre: session-end-f26c42eeddc9425cba2e48fc21519d43 confirmó revocación de permisos sin cerrar agentes. Tablero ia-ag1 libre. No se declara autonomía integral, no se cambia fase ni se ejecuta benchmark oficial. C-E003 continúa En curso pendiente de Cat.
+
 ### 2026-12-02 · Kit
 
 - Hecho: simulación menor de C-E003 completada con ia-ag1 y Kit Local 0.3.0-pre2.36.20. K-E014 (S15, diagnóstico controlado) terminado en `97edfa300c0071f72b6a765ea82f9b89980204dc`; K-E015 (S16, corrección controlada) terminado en `86421f5a8ddc534797320a50388a6004fb3aafac`. Cinco capturas recibidas mediante Michi Eyes, dos despachos con revisión específica, dos inicios y dos resultados confirmados. Estado final OK y registro histórico del error conservado. Tablero libre. Sesión cerrada y autorización autónoma revocada. Antigravity permanece abierto. Informe detallado en `docs/comunicaciones/privado/sesiones/2026-12-02-simulacion.md`, publicado en `ae8b0727407eaa56767a5e26625d8e89795e4226`.
