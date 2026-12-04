@@ -1554,28 +1554,28 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.36')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.37')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.36')
+        self.assertEqual(manifest['version'],'0.3.36.37')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.37-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.36-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.38-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.37-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.36',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.37',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.37'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.38'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.36','contentVersion':'0.3.36.36'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.37','contentVersion':'0.3.36.37'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps({'target':NEW,'lease':str(uuid.uuid4()),'seconds':30,'boot':'b','expires':9999999999,'mode':'development','scope':None}),))
-            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':36,'expires':9999999999,'remaining':2,'boot':'b'}),))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':37,'expires':9999999999,'remaining':2,'boot':'b'}),))
             d.execute("INSERT OR REPLACE INTO dispatch_review VALUES ('K-E018','ia-ag1','nuevo','0','old',?,'pending',NULL,NULL,NULL)",(NEW,))
         kit.AUTO_EYES.update({'portal':{'restore_token':'secret-token'},'lease':'old-lease'})
         with contextlib.ExitStack() as st:
@@ -2959,6 +2959,50 @@ class Michi36Queue(unittest.TestCase):
             self.assertFalse(kit.michi31_activation_allowed(d,NEW,'delivery','normal',('passive',None),True))
     def test_michi36_invalid_metadata_blocker_kept(self):
         self.add('michi-query-not-a-receipt','blocked');self.add('normal','pending');p=self.call('peek');self.assertTrue(p['paused']);self.assertIsNone(p['id'])
+
+
+
+class Michi37Audio(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        for obj,name,value in ((kit,'DATA',pathlib.Path(self.tmp.name)),(host,'DATA',pathlib.Path(self.tmp.name)),(host,'gui_busy',lambda:False),(kit,'flow_gui_free',lambda:True)):
+            p=patch.object(obj,name,value);p.start();self.addCleanup(p.stop)
+        with contextlib.closing(host.db_open()) as d,d:host.handle(d,{'op':'bind','url':NEW})
+        self.raw='<<<KIT-AUDIO-START pipewire '+'a'*32+'>>>'
+    def state(self):
+        with contextlib.closing(kit.delivery_db()) as d:return d.execute('SELECT state FROM michi37_audio').fetchone()[0]
+    def test_michi37_healthy_no_start_and_no_replay(self):
+        with patch.object(kit,'michi37_audio_state',return_value='active'),patch.object(kit,'run') as run,patch.object(kit,'timed_dialog') as dialog,patch.object(kit,'queue_delivery'):
+            kit.michi37_audio_start(self.raw,NEW);kit.michi37_audio_start(self.raw,NEW)
+        self.assertEqual(self.state(),'no_change');run.assert_not_called();dialog.assert_not_called()
+    def test_michi37_start_only_fixed_inactive_unit(self):
+        with patch.object(kit,'michi37_audio_state',side_effect=['inactive','inactive','active']),patch.object(kit,'run',side_effect=[types.SimpleNamespace(returncode=0,stdout='loaded\n'),types.SimpleNamespace(returncode=0)]) as run,patch.object(kit,'timed_dialog',return_value=True),patch.object(kit,'queue_delivery'):
+            kit.michi37_audio_start(self.raw,NEW)
+        self.assertEqual(self.state(),'started');self.assertEqual(run.call_args_list[1].args[0],['systemctl','--user','--job-mode=fail','start','pipewire.service']);self.assertEqual(run.call_count,2)
+    def test_michi37_cancel_no_write(self):
+        with patch.object(kit,'michi37_audio_state',return_value='failed'),patch.object(kit,'timed_dialog',return_value=False),patch.object(kit,'run') as run,patch.object(kit,'queue_delivery'):
+            kit.michi37_audio_start(self.raw,NEW)
+        self.assertEqual(self.state(),'cancelled');run.assert_not_called()
+    def test_michi37_state_change_refuses_or_no_change(self):
+        with patch.object(kit,'michi37_audio_state',side_effect=['inactive','active']),patch.object(kit,'timed_dialog',return_value=True),patch.object(kit,'run') as run,patch.object(kit,'queue_delivery'):
+            kit.michi37_audio_start(self.raw,NEW)
+        self.assertEqual(self.state(),'no_change');run.assert_not_called()
+    def test_michi37_timeout_uncertain_no_replay(self):
+        with patch.object(kit,'michi37_audio_state',return_value='failed'),patch.object(kit,'timed_dialog',return_value=True),patch.object(kit,'run',side_effect=[types.SimpleNamespace(returncode=0,stdout='loaded'),kit.KitError('timeout')]) as run,patch.object(kit,'queue_delivery'):
+            kit.michi37_audio_start(self.raw,NEW);kit.michi37_audio_start(self.raw,NEW)
+        self.assertEqual(self.state(),'unconfirmed');self.assertEqual(run.call_count,2)
+    def test_michi37_probe_fixed_no_output_and_no_probe_inactive(self):
+        with patch.object(kit,'michi37_audio_state',side_effect=['active','inactive']),patch.object(kit.shutil,'which',return_value='/usr/bin/pw-cli'),patch.object(kit.subprocess,'run',return_value=types.SimpleNamespace(returncode=0)) as run:
+            result=kit.michi37_audio_probe()
+        self.assertEqual(result,{'pipewire_core':'reachable','pulse_server':'not_probed'});run.assert_called_once();self.assertEqual(run.call_args.args[0],['/usr/bin/pw-cli','info','0']);self.assertEqual(run.call_args.kwargs['stdout'],subprocess.DEVNULL)
+    def test_michi37_native_only_and_busy(self):
+        self.assertFalse(kit.allowed_request(self.raw));self.assertIsNotNone(kit.MICHI37_AUDIO_RE.fullmatch(self.raw))
+        with contextlib.closing(host.db_open()) as d,d:
+            self.assertTrue(host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':self.raw})['ok'])
+            with self.assertRaises(ValueError):host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':self.raw.replace('pipewire','sshd')})
+        with patch.object(kit,'michi37_audio_guard',return_value=False),patch.object(kit,'run') as run,patch.object(kit,'queue_delivery'):
+            kit.michi37_audio_start(self.raw,NEW)
+        self.assertEqual(self.state(),'busy');run.assert_not_called()
 
 
 if __name__=='__main__': unittest.main(verbosity=2)

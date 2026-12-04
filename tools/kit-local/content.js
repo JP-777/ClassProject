@@ -206,7 +206,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.37-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.38-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -261,6 +261,7 @@ function michi21Alert(a,m,s,code) {
 }
 
 function isAutoBlock(s) {
+  if (/^<<<KIT-AUDIO-START (pipewire|pipewire-pulse|wireplumber) [a-f0-9]{32}>>>$/.test(s)) return true;
   if (/^<<<KIT-LOCAL-FIX-MODE (native-host|manifest|content|background) [a-f0-9]{32}>>>$/.test(s)) return true;
   if (/^<<<KIT-EXEC-LAB [a-f0-9]{40} [a-f0-9]{32} [A-Za-z0-9_-]{2,4096}>>>$/.test(s)) return true;
   if (s==='<<<KIT-REVISION-STATUS>>>' || /^<<<KIT-REVISION-PREPARE [1-9][0-9]{0,8} [a-f0-9]{40} [a-f0-9]{40} [a-f0-9]{64} [a-f0-9]{64}>>>$/.test(s) || /^<<<KIT-REVISION-RECONCILE [a-f0-9]{64}>>>$/.test(s)) return true;
@@ -556,7 +557,7 @@ async function autoScan(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.36'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.37'});
   if (m.op === 'watchdogProbe') return Promise.resolve(michi26Probe(m));
   if (m.op === 'autoScan') return autoScan(m);
   if (m.op === 'downloadClick') return Promise.resolve(downloadClick(m));
