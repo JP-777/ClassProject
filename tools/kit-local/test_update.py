@@ -1554,28 +1554,28 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.33')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.34')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.33')
+        self.assertEqual(manifest['version'],'0.3.36.34')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.34-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.33-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.35-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.34-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.33',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.34',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.34'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.35'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.33','contentVersion':'0.3.36.33'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.34','contentVersion':'0.3.36.34'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps({'target':NEW,'lease':str(uuid.uuid4()),'seconds':30,'boot':'b','expires':9999999999,'mode':'development','scope':None}),))
-            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':33,'expires':9999999999,'remaining':2,'boot':'b'}),))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':34,'expires':9999999999,'remaining':2,'boot':'b'}),))
             d.execute("INSERT OR REPLACE INTO dispatch_review VALUES ('K-E018','ia-ag1','nuevo','0','old',?,'pending',NULL,NULL,NULL)",(NEW,))
         kit.AUTO_EYES.update({'portal':{'restore_token':'secret-token'},'lease':'old-lease'})
         with contextlib.ExitStack() as st:
@@ -2825,6 +2825,50 @@ class Michi33Lab(unittest.TestCase):
         with patch.object(kit,'flow_gui_free',return_value=True),patch.object(kit,'michi13_guard',return_value=None),patch.object(kit,'timed_dialog',return_value=False),patch.object(kit,'michi33_lab_execute') as execute,patch.object(kit,'queue_delivery'):
             kit.michi33_lab_request(raw,NEW);kit.michi33_lab_request(raw,NEW);execute.assert_not_called()
         with contextlib.closing(kit.delivery_db()) as d: self.assertEqual(d.execute('SELECT state FROM michi33_lab').fetchone(),('cancelled',))
+
+
+
+class Michi34Local(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.root=pathlib.Path(self.tmp.name)
+        for obj in (kit,host):
+            p=patch.object(obj,'DATA',self.root);p.start();self.addCleanup(p.stop)
+        with contextlib.closing(host.db_open()) as d,d: host.handle(d,{'op':'bind','url':NEW})
+    def authentic(self):
+        p,expected,mode=kit.michi34_file_spec('native-host');p.write_bytes(expected);p.chmod(0o644);return p,expected,mode
+    def test_michi34_mode_repair_verified_bytes(self):
+        p,expected,mode=self.authentic()
+        self.assertEqual(kit.michi34_file_status('native-host'),'mode_mismatch')
+        self.assertEqual(kit.michi34_file_status('native-host',repair=True),'repaired')
+        self.assertEqual(p.read_bytes(),expected);self.assertEqual(p.stat().st_mode&0o777,mode)
+        self.assertEqual(kit.michi34_file_status('native-host',repair=True),'ok')
+    def test_michi34_reject_changed_links_and_missing(self):
+        p,expected,mode=self.authentic();p.write_bytes(b'not the host')
+        self.assertEqual(kit.michi34_file_status('native-host',repair=True),'content_mismatch')
+        self.assertEqual(p.stat().st_mode&0o777,0o644)
+        p.unlink();self.assertEqual(kit.michi34_file_status('native-host',repair=True),'missing')
+        other=self.root/'other';other.write_bytes(expected);other.chmod(0o644)
+        p.symlink_to(other);self.assertEqual(kit.michi34_file_status('native-host',repair=True),'unsafe_or_unreadable');p.unlink()
+        import os
+        os.link(other,p);self.assertEqual(kit.michi34_file_status('native-host',repair=True),'unsafe_or_unreadable')
+        self.assertEqual(other.stat().st_mode&0o777,0o644)
+    def test_michi34_native_grammar_and_cancel_no_replay(self):
+        raw='<<<KIT-LOCAL-FIX-MODE native-host '+('a'*32)+'>>>';p,expected,mode=self.authentic()
+        self.assertIsNotNone(kit.MICHI34_FIX_RE.fullmatch(raw));self.assertFalse(kit.allowed_request(raw))
+        with contextlib.closing(host.db_open()) as d,d:
+            self.assertTrue(host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':raw})['ok'])
+            with self.assertRaises(ValueError): host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':raw.replace('native-host','/etc/passwd')})
+        with patch.object(kit,'flow_gui_free',return_value=True),patch.object(kit,'michi13_guard',return_value=None),patch.object(kit,'timed_dialog',return_value=False),patch.object(kit,'queue_delivery'):
+            kit.michi34_fix(raw,NEW);kit.michi34_fix(raw,NEW)
+        self.assertEqual(p.stat().st_mode&0o777,0o644)
+        with contextlib.closing(kit.delivery_db()) as d: self.assertEqual(d.execute('SELECT state FROM michi34_fix').fetchone(),('cancelled',))
+    def test_michi34_audio_only_fixed_services(self):
+        with patch.object(kit,'run',return_value=types.SimpleNamespace(stdout='active\n')) as run:
+            result=kit.michi34_local_audit()
+        self.assertEqual(set(result['audio_services']),{'pipewire.service','pipewire-pulse.service','wireplumber.service'})
+        self.assertEqual(run.call_count,3)
+        for c in run.call_args_list: self.assertEqual(c.args[0][:3],['systemctl','--user','is-active'])
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
