@@ -12,10 +12,13 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.30-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.31-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
+AGENT_PR_REVIEW_RE = re.compile(r'<<<KIT-AGENT-PR-REVIEW ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40})>>>')
+AGENT_PR_MERGE_RE = re.compile(r'<<<KIT-AGENT-PR-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
+RECOVER_FLOW_RE = re.compile(r'<<<KIT-RECOVER-FLOW (update-[a-f0-9]{64}|build-op-[a-f0-9-]{36}) ([a-f0-9]{32})>>>')
 QUEUE_RESOLVE_RE = re.compile(r'<<<KIT-DELIVERY-RESOLVE (queue-report-[a-f0-9]{32}) ([A-Za-z0-9_-]{1,180}) (submitted|cancelled|retry)>>>')
 
 
@@ -77,7 +80,7 @@ def reload_handshake(db,target,m):
             db.execute("INSERT OR IGNORE INTO jobs (id,target,message,state) VALUES (?,?,?,'pending')",('reload-confirmed-'+p['digest'],target,'Michi Reload: extensión '+version+' y script del chat confirmados. Permisos de descarga revocados; falta prueba de ida y vuelta.'))
             return {'ok':True,'action':'confirmed'}
         return {'ok':True,'action':'confirm','version':p['version']}
-    if p['state']!='pending' or int(version.rsplit('.',1)[1])+1!=int(p['version'].rsplit('.',1)[1]): return {'ok':False}
+    if p['state']!='pending' or int(version.rsplit('.',1)[1])>=int(p['version'].rsplit('.',1)[1]): return {'ok':False}
     if m['op']=='reloadClaim':
         p['state']='claimed'; db.execute("UPDATE settings SET value=? WHERE key='reload_pending'",(json.dumps(p),))
         return {'ok':True,'action':'reload','version':p['version']}
@@ -361,7 +364,7 @@ def handle(db, m):
         if not target or canonical(m.get('url'))!=target: raise ValueError('Chat distinto')
         id_,raw=m.get('id'),m.get('payload')
         if not isinstance(id_,str) or not re.fullmatch(r'op-[a-f0-9-]{36}',id_) or not isinstance(raw,str) or not 0<len(raw.encode())<=2*1024*1024 or '\x00' in raw: raise ValueError('Solicitud inválida')
-        if not (raw in REMOTE_COMMANDS or raw=='<<<KIT-EXEC-STATUS>>>' or re.fullmatch(r'<<<KIT-EXEC-PLAN PR-RECOVER [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-APPLY [a-f0-9]{64}>>>',raw) or raw == "<<<KIT-DOWNLOAD-ARM>>>" or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or MICHI_MERGE_RE.fullmatch(raw) or MICHI_RECOVER_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
+        if not (raw in REMOTE_COMMANDS or raw=='<<<KIT-EXEC-STATUS>>>' or re.fullmatch(r'<<<KIT-EXEC-PLAN PR-RECOVER [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-APPLY [a-f0-9]{64}>>>',raw) or raw == "<<<KIT-DOWNLOAD-ARM>>>" or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or MICHI_MERGE_RE.fullmatch(raw) or AGENT_PR_REVIEW_RE.fullmatch(raw) or AGENT_PR_MERGE_RE.fullmatch(raw) or RECOVER_FLOW_RE.fullmatch(raw) or MICHI_RECOVER_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
         old=db.execute('SELECT target,payload,state FROM outgoing WHERE id=?',(id_,)).fetchone()
         if old:
             if old[0]!=target or (old[1] and old[1]!=raw): raise ValueError('ID reutilizado')
