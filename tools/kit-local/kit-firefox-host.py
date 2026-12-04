@@ -354,6 +354,34 @@ def michi31_pending(db, target, kind, ident):
     # needs focus. No text is passed. This is not authorization to execute it.
     return kind == 'outgoing'
 
+
+def michi31_scope(db):
+    if doctor_active(db):
+        return ('doctor', db.execute("SELECT value FROM settings WHERE key='doctor_session'").fetchone()[0])
+    row=db.execute("SELECT value FROM settings WHERE key='eyes_auto_lease'").fetchone()
+    return ('eyes',row[0]) if row else ('passive',None)
+
+
+def michi31_aux_job(ident):
+    return ((ident.startswith('eyes-') and re.fullmatch(r'eyes-stop-[a-f0-9]{32}',ident) is None) or
+            ident.startswith(('poll-error-','poll-recovered-','diag-error-','check-agent-','watchdog-')))
+
+
+def michi31_activation_allowed(db,target,kind,ident,scope,editor_ready):
+    if not michi31_pending(db,target,kind,ident) or tuple(scope or ())!=michi31_scope(db): return False
+    if db.execute("SELECT value FROM settings WHERE key='auto_focus'").fetchone()==('0',): return False
+    if db.execute("SELECT 1 FROM jobs WHERE state='claimed' LIMIT 1").fetchone(): return False
+    if db.execute("SELECT 1 FROM outgoing WHERE target=? AND state IN ('pending','processing') LIMIT 1",(target,)).fetchone(): return False
+    # The old passive fallback was restricted to pending text with a verified
+    # empty editor. Completed DOM blocks also retain the primary browser path,
+    # but only with a fresh focusProbe and no paused queue.
+    if scope[0]=='passive':
+        if editor_ready is not True or kind not in ('delivery','outgoing'): return False
+        if any(not michi31_aux_job(row[0]) for row in db.execute("SELECT id FROM jobs WHERE target=? AND state IN ('uncertain','blocked')",(target,))): return False
+        if kind=='delivery' and ((ident.startswith('eyes-') and re.fullmatch(r'eyes-stop-[a-f0-9]{32}',ident) is None) or db.execute('SELECT 1 FROM images WHERE id=?',(ident,)).fetchone()): return False
+    return True
+
+
 def michi31_desktop_probe(db, target, m):
     if not target or canonical(m.get('url')) != target:
         return {'ok': False, 'state': 'unknown'}
@@ -379,7 +407,10 @@ def michi31_desktop_probe(db, target, m):
     except (TypeError, ValueError, KeyError, IndexError):
         pass
     activate = m.get('activate') is True
-    if activate and (state != 'same' or db.execute("SELECT value FROM settings WHERE key='auto_focus'").fetchone() == ('0',)):
+    revoke_stale_eyes(db)
+    scope=michi31_scope(db)
+    editor_ready=m.get('editorReady') is True
+    if activate and (state != 'same' or m.get('autoMode') is not (scope[0]!='passive') or not michi31_activation_allowed(db,target,kind,ident,scope,editor_ready)):
         return {'ok': False, 'state': state}
     if cached and not activate:
         return {'ok': True, 'state': state}
@@ -392,7 +423,7 @@ def michi31_desktop_probe(db, target, m):
             return {'ok': True, 'state': state}
     except (TypeError, ValueError, KeyError, IndexError):
         pass
-    req = {'target': target, 'kind': kind, 'id': ident, 'at': now, 'activate': activate}
+    req = {'target': target, 'kind': kind, 'id': ident, 'at': now, 'activate': activate, 'scope': scope, 'editor_ready': editor_ready}
     db.execute("INSERT OR REPLACE INTO settings VALUES ('michi31_desktop_request',?)", (json.dumps(req),))
     return {'ok': True, 'state': state}
 

@@ -2622,7 +2622,7 @@ class Michi31Voice(unittest.TestCase):
         self.call('desktopClear',url=NEW)
         with patch.object(kit,'michi31_query_desktop',return_value='same'),patch.object(kit,'speak') as voice:
             self.call('desktopProbe',**req); kit.michi31_desktop_tick(); voice.assert_not_called()
-            self.assertTrue(self.call('desktopProbe',**req,activate=True)['ok'])
+            self.assertTrue(self.call('desktopProbe',**req,activate=True,autoMode=False,editorReady=True)['ok'])
         with patch.object(kit,'michi31_query_desktop',return_value='unknown') as query,patch.object(kit,'speak') as voice:
             kit.michi31_desktop_tick(); voice.assert_not_called(); self.assertTrue(query.call_args.kwargs['activate'])
     def test_michi31_rejects_wrong_chat_stale_and_absent_work(self):
@@ -2642,7 +2642,7 @@ class Michi31Voice(unittest.TestCase):
         # Execute the actual fixed KWin JavaScript with simulated compositor objects.
         pre=r"""const assert=require('assert');let focused=0,result=null;
 const w={normalWindow:true,deleted:false,specialWindow:false,transient:false,resourceClass:'firefox',onAllDesktops:false,desktops:[{id:'one'}],activities:[]};
-const workspace={stackingOrder:[w],currentDesktop:{id:'one'},currentActivity:'work',activateWindow(x){assert.equal(x,w);focused++}};
+const workspace={stackingOrder:[w],activeWindow:w,currentDesktop:{id:'one'},currentActivity:'work',activateWindow(x){assert.equal(x,w);focused++}};
 function callDBus(s,p,i,m,r){result=r}
 function probe(){focused=0;result=null;eval(SCRIPT);return [result,focused]}
 assert.deepEqual(probe(),['same',1]);
@@ -2652,11 +2652,46 @@ w.onAllDesktops=true;assert.deepEqual(probe(),['same',1]);
 w.activities=['personal'];assert.deepEqual(probe(),['unknown',0]);
 w.activities=[];workspace.stackingOrder=[w,{...w}];assert.deepEqual(probe(),['unknown',0]);
 workspace.stackingOrder=[w];workspace.currentDesktop=null;assert.deepEqual(probe(),['unknown',0]);
+workspace.currentDesktop={id:'one'};w.onAllDesktops=true;workspace.activeWindow=null;assert.deepEqual(probe(),['same',0]);
+workspace.activeWindow=w;w.fullScreen=true;assert.deepEqual(probe(),['same',0]);
+w.fullScreen=false;workspace.activeWindow={...w,resourceClass:'konsole'};assert.deepEqual(probe(),['same',1]);
 """
         subprocess.run(['node','-e',pre.replace('SCRIPT',json.dumps(script))],check=True,timeout=10,capture_output=True)
         bg=kit.FIREFOX_FILES['background.js']
         self.assertNotIn('browser.windows.update(tab.windowId,{focused:true})',bg)
         self.assertIn("desk.state!=='same'",bg)
         self.assertIn('michi31SameDesktop(f[0])===true',pathlib.Path(HERE/'kit-local.py').read_text())
+
+
+    def test_michi31_activation_rechecks_scope_and_editor(self):
+        self.pending(); req=dict(url=NEW,kind='delivery',id='voice-test')
+        with patch.object(kit,'michi31_query_desktop',return_value='same'):
+            self.call('desktopProbe',**req); kit.michi31_desktop_tick()
+        self.assertFalse(self.call('desktopProbe',**req,activate=True,autoMode=False)['ok'])
+        self.assertFalse(self.call('desktopProbe',**req,activate=True,autoMode=True,editorReady=True)['ok'])
+        self.assertTrue(self.call('desktopProbe',**req,activate=True,autoMode=False,editorReady=True)['ok'])
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("UPDATE jobs SET state='submitted' WHERE id='voice-test'")
+        with patch.object(kit,'michi31_query_desktop') as query:
+            self.assertFalse(kit.michi31_desktop_tick()); query.assert_not_called()
+        self.pending('voice-next'); req=dict(url=NEW,kind='delivery',id='voice-next')
+        self.assertTrue(self.call('desktopProbe',**req,activate=True,autoMode=False,editorReady=True)['ok'])
+        def changed(**kw):
+            self.assertTrue(kw['guard']())
+            with contextlib.closing(kit.delivery_db()) as d,d:
+                d.execute("INSERT OR REPLACE INTO settings VALUES ('auto_focus','0')")
+            self.assertFalse(kw['guard']()); return 'unknown'
+        with patch.object(kit,'michi31_query_desktop',side_effect=changed): kit.michi31_desktop_tick()
+    def test_michi31_activation_rejects_passive_images_and_paused(self):
+        self.pending(); req=dict(url=NEW,kind='delivery',id='voice-test')
+        with patch.object(kit,'michi31_query_desktop',return_value='same'):
+            self.call('desktopProbe',**req); kit.michi31_desktop_tick()
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("INSERT INTO images VALUES (?,?)",('voice-test',b'jpeg'))
+        self.assertFalse(self.call('desktopProbe',**req,activate=True,autoMode=False,editorReady=True)['ok'])
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("DELETE FROM images WHERE id='voice-test'")
+            d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('blocked-test',?,'test','blocked')",(NEW,))
+        self.assertFalse(self.call('desktopProbe',**req,activate=True,autoMode=False,editorReady=True)['ok'])
 
 if __name__=='__main__': unittest.main(verbosity=2)
