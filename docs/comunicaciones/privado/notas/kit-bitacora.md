@@ -1,0 +1,163 @@
+# Bitácora de Kit
+
+Bitácora del asistente Kit, independiente del historial operativo de Kit Local.
+Creada el 2026-12-04 por acuerdo con JP.
+
+## Propósito
+
+Preservar continuidad entre conversaciones, decisiones de implementación, evidencias, errores, aprendizajes y pendientes. Servirá también como fuente para el informe técnico final de todas las funciones de Kit Local.
+
+Actualizar durante la sesión y antes de perder contexto. Distinguir pruebas automatizadas de pruebas reales. No confundir publicación, instalación y validación. No almacenar secretos.
+
+## Entrada 001 — 2026-12-04 — Kit Local .31 a .36
+
+### Contexto
+
+JP solicita reducir intervenciones manuales, incluida la ejecución de comandos de desarrollo, diagnóstico y reparación. Las mejoras pequeñas de Kit Local se desarrollan mediante Michi Build, reservando agentes para Class Project.
+
+La implementación incremental de Exec todavía no satisface toda la capacidad solicitada. Revisión de Cat pendiente. Fase 0 sin cambios, sin benchmark oficial. C-E003 pendiente de aceptación final.
+
+### .31 — Voz y escritorio
+
+PR #31.
+Head: a326f8ddeae6f414ebf210d57f209dfd66a4931a.
+Merge: b16075f6f9e44a20003f9b77b13a61993d406ab1.
+SHA256: a11a020338a5f6f7b850cfe350ef8cc59b9c316ea689c0e0f4ec83237be8c7fb.
+Pruebas: 16+164 por paquete; 360 ejecuciones aprobadas.
+
+La autorización de merge estaba registrada en el chat anterior. JP fusionó manualmente la PR y aprobó la actualización gráfica. Instalación y recarga confirmadas. Ida y vuelta test-735e71a7861547ac97dd8ee0b4d54e20.
+
+Michi Voice: JP confirmó escuchar el aviso desde otro escritorio virtual. Prueba test-78d98745375f404ba49d7d659c6562b8. Aviso sin diálogo; no se cambia deliberadamente de escritorio.
+
+Pendientes: ausencia de pendientes, pantalla bloqueada, ventanas múltiples y voz desactivada.
+
+El retorno de foco en el mismo escritorio falló repetidamente. La presencia de recibos no demuestra recuperación de foco.
+
+### .32 — Recuperación del foco
+
+PR #32.
+Head: 51a30e75b0ae64deb809daf8e7a3cca7c2de4b58.
+Merge: 45a2fb18377fb0866dfa7e41abfc7bbbf44d347f.
+SHA256: 30b973c492e4459db7b5bdc23d848461f90fd9fccc54b6b173a1e64c4983c710.
+Pruebas: 360 ejecuciones aprobadas.
+
+Se recuperó la alternativa workspace.activeWindow cuando activateWindow no está disponible. Se añadió comprobación explícita del resultado de activación y KIT-DIAG-FOCUS.
+
+Prueba real michi-query-9f49dd243212498fa7d7b6b2ca504460: desktop=same, outcome=focused, age_seconds=21.
+
+Descarga, Build, PR, merge, instalación y recarga sin intervención manual.
+
+Pendiente: diagnóstico de rechazos previos a activación y carrera entre comprobación de inactividad y activación de KWin.
+
+### .33 — Michi Exec Lab
+
+PR #33.
+Head: 304ddf4d4bd598068318479e6bf2c9ea1764fb7c.
+Merge: 93b4aef0164eaacfda071b3b1bbf919953a428ed.
+SHA256: bd77e1b872a361074a23245df2fef077f16b644163c7206c99b8f7a9f2f53640.
+Pruebas: 16+169 por paquete; 370 ejecuciones aprobadas.
+
+Ejecución de argv JSON codificado base64url, commit exacto y nonce no reutilizable. Transporte nativo, consentimiento cancelable, instantánea de main de solo lectura, trabajo temporal, aislamiento bubblewrap sin red ni directorio personal real, límites de procesos, memoria y tiempo.
+
+Pruebas reales:
+- exec-lab-108ec38d3bfb40e8b600580a6d668a9f: retorno 0, proyecto y HOME aislados.
+- exec-lab-93d19a8ef66f40a29c86cf14153e6ea2: retorno 0, escritura y borrado temporal, solo interfaz lo, sin metadatos Git ni sesión gráfica del host visible.
+
+KIT-DIAG-LOCAL comprobó dependencias, servicio y guardas.
+
+No equivale a ejecución general sobre el host. Pendientes: límites efectivos, interrupción, truncamiento y tamaño de salida temporal. No provocar agotamiento de recursos sobre producción.
+
+### .34 — Michi Exec Local
+
+PR #34.
+Head: 69f8cffd0e0e6e376f7b4c27da42b2b72ca3bd4c.
+Merge: ab8c97bdf825244459c42c4ea236f1d21cd75a2b.
+SHA256: 92b97e32bb6b15d9cf6729aae361e89d15b47bdf872a4d1b70a292324b58fddb.
+Pruebas: 16+173 por paquete; 378 ejecuciones aprobadas.
+
+Auditoría de integridad y permisos de native-host, manifest, content y background. Estado de PipeWire, PipeWire Pulse y WirePlumber.
+
+Reparación tipada de permisos: exige bytes esperados, propietario, archivo regular y enlace único. No sigue enlaces simbólicos, restaura contenido ni reinicia servicios.
+
+Prueba real michi-query-16dac49380a241c69e3cd8fcaaab5f96: cuatro componentes correctos, tres servicios activos y cola vacía.
+
+Prueba real local-fix-71e9c4a82d364fb5b8a01f6c932e7d45: no_change, antes y después ok. Reparación efectiva probada en archivos temporales mediante pruebas automatizadas. No se provocó corrupción de producción.
+
+Servicios activos no demuestran recuperación de un flujo de audio fallido. Persiste la necesidad de ampliar capacidades locales controladas.
+
+### .35 — Continuidad Watchdog
+
+PR #35.
+Head: eb218f7fd5bb825f1a75cdadde749c8f31bb631f.
+Merge: fc0646afab48e9bed93cd537c38594e74ab7ecc5.
+SHA256: 1319babdff51214808542d7dba3166f7917c29c4789e432c2a26c18111c1ed08.
+Pruebas: 16+178 por paquete; 388 ejecuciones aprobadas.
+
+Traspaso suspendido de autorización Watchdog de desarrollo emitida por Kit, exclusivamente metadatos. Conserva vencimiento original, exige hash instalado, recarga confirmada, nueva identidad de lease y recibos entregados. No recupera capturas ni modalidad trabajo.
+
+El salto .34 a .35 carecía del mecanismo de preparación en .34.
+
+Autorización de referencia:
+watchdog-status-df7480b6bbd8464e86000ab5b923f21d.
+Vencimiento 2026-12-04T19:11:08-05:00, intervalo 30 s, sin captura visual.
+
+### .36 — Carril independiente
+
+PR #36.
+Head: bfa4035231331241be0fedd7d8fe5b1c150d502a.
+Merge: c528a845ed69de6c60e55d42113c76e9aaab3cf6.
+SHA256: 2d20142743018053a971a280b535283d28ebf618fa18a3914060ebdd3e9f7c88.
+Pruebas: 16+184 por paquete; 400 ejecuciones aprobadas.
+
+Los recibos de metadatos con identificadores exactos queue-report, queue-resolution y michi-query, sin imagen, dejan de bloquear la cola ordinaria cuando están retenidos. No se modifica su estado ni se reintentan. Los diagnósticos de solo lectura disponen del carril independiente. Se conserva el bloqueo global claimed y el de entregas ordinarias inciertas.
+
+Prueba real de continuidad Watchdog superada:
+- Suspensión: watchdog-status-55d1fdc90f148eb15b07848f2dcc17c7.
+- Recarga: reload-confirmed-2d20142743018053a971a280b535283d28ebf618fa18a3914060ebdd3e9f7c88.
+- Reanudación: watchdog-resumed-2d20142743018053a971a280b535283d28ebf618fa18a3914060ebdd3e9f7c88.
+- Vencimiento idéntico: 19:11:08.
+- Sin captura visual, nueva autorización ni intervención manual.
+
+Auditoría real michi-query-fda81c65a0c247e1a4c33d7e17f01b69: .36 instalada, servicio activo, componentes correctos, dependencias presentes, audio activo y cola vacía. Ida y vuelta confirmada.
+
+Carril independiente bajo bloqueo real aún pendiente de validación.
+
+### Errores y aprendizajes
+
+- La autorización de un chat anterior no se transfiere al vincular otro chat.
+- Un informe de cola bloqueado impidió comunicaciones normales. Se canceló exclusivamente el informe redundante mediante resolución explícita, sin marcarlo recibido ni modificar otros chats. .36 aborda la causa.
+- Los reinicios revocaban Watchdog. .35 incorporó continuidad acotada y .36 la validó realmente.
+- No afirmar que Exec Lab equivale a disponer de comandos generales del host.
+- No confundir servicios activos con funcionamiento de todos los flujos multimedia.
+- No afirmar reparación real de un componente sano: no_change demuestra ausencia de escritura innecesaria.
+- Revisar head, base, alcance, hash del instalador y componentes embebidos antes de cada merge.
+- Desde .32 hasta .36 los ciclos de actualización transcurrieron sin intervención manual de JP según los recibos y el desarrollo observado.
+- El primer intento de publicar esta bitácora y actualizar notas fue rechazado con INTENT_MISMATCH: op-2f5e391b-8967-4764-95af-5cdd37f4ca61. No hubo publicación.
+- EDIT exige reproducir exactamente difflib.SequenceMatcher con splitlines(keepends=True) y autojunk=True. La inserción prevista en offset 2 correspondía al offset 1. Verificar hashes y rangos mediante ejecución de código, no estimarlos.
+- Registrar evidencias durante la sesión, sin esperar al agotamiento del contexto.
+
+### Pendientes
+
+1. Confirmar publicación de bitácora y actualizar notas de Kit.
+2. Validar carril de diagnóstico ante bloqueo real o prueba controlada que no altere entregas reales.
+3. Diagnóstico y recuperación segura de fallos de audio y PipeWire.
+4. Ampliar Michi Exec para diagnóstico y reparación controlados del entorno local, evitando una actualización por cada consulta.
+5. Validar Michi Revision con una revisión de candidata real.
+6. Recuperación verificable de operaciones entre chats sin transferir permisos indebidamente.
+7. Resolver SESSION_UNKNOWN intermitente y entregas copiadas pero no enviadas.
+8. Validar fusión de PR de agente con main avanzado.
+9. Michi Close: cerrar únicamente ventanas verificadas de agentes libres, preservando contexto.
+10. Selección automática segura de ventanas y descarga verificada de archivos para agentes.
+11. Autonomía entre escritorios: aplazada según plan.
+12. Informe técnico final de todas las funciones de Kit Local, con alcance, pruebas, limitaciones e intervenciones necesarias.
+
+### Fuentes para recuperar historial anterior
+
+- docs/comunicaciones/privado/sesiones/2026-12-04.md y sesiones anteriores.
+- Historial de notas de Kit en main.
+- docs/04-bitacora-y-traspaso.md.
+- tools/kit-local/README.md y suites de pruebas.
+- PR #30 a #36 y anteriores.
+- Historial del commit ca3c12dcc0bbfa30d8e209675fc9252f88808b85 para evidencias .20 a .28.
+
+Completar la reconstrucción histórica anterior a .31 desde el repositorio antes del informe final. No declarar autonomía integral ni sesión finalizada.
