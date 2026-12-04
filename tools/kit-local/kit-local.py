@@ -2734,6 +2734,7 @@ def eyes_portal_capture(source_type=2, retained=None, restore_token=None, expect
                 'stream_id': sid,
                 'portal_version': retained.get('portal_version', 0),
                 'source_type': 2,
+                'identity_guaranteed': bool(retained.get('identity_guaranteed', False)),
             }
     recoverable_failure = False
     sender = bus.get_unique_name().lstrip(':').replace('.', '_')
@@ -2816,6 +2817,7 @@ def eyes_portal_capture(source_type=2, retained=None, restore_token=None, expect
             retained.update(bus=bus,session=session,node=node,source_type=source_type)
             if stream_meta is not None:
                 retained['stream_id']=stream_meta['stream_id']
+                retained['identity_guaranteed']=bool(stream_meta.get('identity_guaranteed', False))
                 retained['portal_version']=portal_version
                 retained['restored']=bool(restore_token is not None)
                 if new_restore_token: retained['restore_token']=new_restore_token
@@ -2848,6 +2850,7 @@ def eyes_portal_capture(source_type=2, retained=None, restore_token=None, expect
 
 def michi30_window_stream(streams, source_type=2):
     # KDE must explicitly identify a single source of the exact requested type.
+    # ScreenCast id/mapping_id are not guaranteed stable window identities across distinct sessions.
     if source_type not in (1,2) or len(streams) != 1 or int(streams[0][1].get('source_type',0)) != source_type:
         raise KitError('Michi Eyes: el portal no confirmó una sola fuente del tipo solicitado. Captura rechazada.')
     node = int(streams[0][0])
@@ -2855,16 +2858,17 @@ def michi30_window_stream(streams, source_type=2):
     props = streams[0][1] if isinstance(streams[0][1], dict) else {}
     raw_id = props.get('id') or props.get('mapping_id') or ''
     stream_id = str(raw_id).strip() if isinstance(raw_id, str) and 0 < len(str(raw_id).strip()) <= 256 else ''
-    return node, {'stream_id': stream_id, 'source_type': source_type}
+    return node, {'stream_id': stream_id, 'source_type': source_type, 'identity_guaranteed': False}
 
 
 def michi30_verify_restored_stream(stream_meta, expected_stream_id):
-    # Only accept a portal restoration when the portal exposes a verifiable
-    # non-empty stream identifier that matches the originally approved window.
+    # Never treat ScreenCast stream id or mapping_id alone as proof of persistent window
+    # identity across distinct portal sessions; require explicit documented guarantee.
     if (not isinstance(expected_stream_id, str) or not expected_stream_id or
         not isinstance(stream_meta, dict) or stream_meta.get('source_type') != 2 or
+        stream_meta.get('identity_guaranteed') is not True or
         stream_meta.get('stream_id') != expected_stream_id):
-        raise OperationError('RESTORE_UNVERIFIABLE', 'Michi Eyes: restauración no verificable; se requiere selección manual.')
+        raise OperationError('RESTORE_UNVERIFIABLE', 'Michi Eyes: restauración no verificable (id/mapping_id no garantiza identidad persistente entre sesiones); se requiere selección manual.')
 
 
 def eyes_window_node(streams, source_type=2):
@@ -3143,11 +3147,13 @@ def process_focus_request():
 
 
 def michi30_can_restore_eyes(state, identity):
-    """Solo admite restauración oficial del portal con consentimiento vigente, identidad Konsole y stream verificable."""
+    """Solo admite restauración automática si existe consentimiento vigente, identidad Konsole y garantía verificable entre sesiones."""
     if not state or state.get('test') or state.get('identity') != identity:
         return False
     portal = state.get('portal')
     if not isinstance(portal, dict) or portal.get('source_type', 2) != 2:
+        return False
+    if portal.get('identity_guaranteed') is not True:
         return False
     token = portal.get('restore_token')
     stream_id = portal.get('stream_id')
@@ -3221,58 +3227,82 @@ def eyes_autonomous(test=False, review_task=None):
         if first:
             if not timed_dialog('--yesno','Michi Eyes autónomo: selecciona exclusivamente ia-ag1 — Konsole en el portal KDE. Autoriza UNA ventana durante '+(str(duration//60)+' minutos'+(' de prueba' if test else ' como máximo, dentro de la sesión actual'))+'. Mantén solo contenido del proyecto en esa ventana. KDE puede indicar que se está compartiendo. Tras revisar la primera imagen, las siguientes solicitudes se enviarán sin confirmación individual. Puedes revocar con el comando de parada.', '--yes-label','Autorizar ventana','--no-label','Cancelar',manual=bool(test),seconds=3): return
         import fcntl
-        with (DATA/'dialog.lock').open('a') as lock:
-            fcntl.flock(lock,fcntl.LOCK_EX)
-            if not eyes_ensure_tab(identity): raise OperationError('AGENT_TAB_UNVERIFIED','Michi Eyes: no se pudo verificar la pestaña registrada de ia-ag1.')
-            try:
-                png=eyes_portal_capture(retained=portal)
-                capture_mode=michi25_portal_evidence(portal,previous)
-            except OperationError as portal_err:
-                if first or portal_err.code != 'CAPTURE_PORTAL':
-                    raise
-                if not eyes_auto_valid() or eyes_identity() != identity:
+        def locked_capture(fn):
+            # Acquire dialog.lock only around portal/tab operations; never hold it across timed_dialog/eyes_preview (@gui_guard).
+            with (DATA/'dialog.lock').open('a') as lock:
+                fcntl.flock(lock,fcntl.LOCK_EX)
+                return fn()
+        portal_err=None
+        try:
+            def _capture_primary():
+                if not eyes_ensure_tab(identity): raise OperationError('AGENT_TAB_UNVERIFIED','Michi Eyes: no se pudo verificar la pestaña registrada de ia-ag1.')
+                raw_png=eyes_portal_capture(retained=portal)
+                mode=michi25_portal_evidence(portal,previous)
+                if not eyes_verify_tab(identity): raise OperationError('AGENT_TAB_UNVERIFIED','Michi Eyes: la pestaña cambió durante la captura.')
+                return raw_png,mode
+            png,capture_mode=locked_capture(_capture_primary)
+        except OperationError as err:
+            if first or err.code != 'CAPTURE_PORTAL':
+                raise
+            portal_err=err
+        if portal_err is not None:
+            # dialog.lock is released here so recovery dialogs (@gui_guard) cannot deadlock.
+            if not eyes_auto_valid() or eyes_identity() != identity:
+                eyes_auto_close()
+                raise portal_err
+            need_manual_selector=False
+            if not michi30_can_restore_eyes(AUTO_EYES, identity):
+                if test:
                     eyes_auto_close()
-                    raise
-                if not michi30_can_restore_eyes(AUTO_EYES, identity):
-                    if test:
-                        raise
-                    log('Michi Eyes: sin evidencia verificable para restaurar la ventana; revocando y volviendo al selector manual.')
-                    eyes_auto_close()
-                    first=True; previous=None; portal={}
-                    if not timed_dialog('--yesno','Michi Eyes: no se pudo demostrar la identidad de la ventana autorizada tras el fallo del portal. Selecciona nuevamente ia-ag1 — Konsole de forma manual.', '--yes-label','Abrir selector','--no-label','Cancelar',manual=True): return
-                    if not eyes_ensure_tab(identity): raise OperationError('AGENT_TAB_UNVERIFIED','Michi Eyes: no se pudo verificar la pestaña registrada de ia-ag1.')
-                    png=eyes_portal_capture(retained=portal)
-                    capture_mode=michi25_portal_evidence(portal,None)
-                else:
-                    restore_token=portal.get('restore_token')
-                    expected_stream_id=portal.get('stream_id')
-                    michi30_close_portal_handle(portal)
-                    restored_portal={}
-                    try:
+                    raise portal_err
+                log('Michi Eyes: sin garantía verificable de identidad persistente entre sesiones; revocando y volviendo al selector manual.')
+                eyes_auto_close()
+                need_manual_selector=True
+            else:
+                restore_token=portal.get('restore_token')
+                expected_stream_id=portal.get('stream_id')
+                michi30_close_portal_handle(portal)
+                restored_portal={}
+                try:
+                    def _capture_restored():
                         if not eyes_auto_valid() or eyes_identity() != identity or not eyes_ensure_tab(identity):
                             raise OperationError('AGENT_TAB_UNVERIFIED','Michi Eyes: autorización, identidad Konsole o pestaña cambiaron antes de restaurar.')
-                        png=eyes_portal_capture(source_type=2,retained=restored_portal,restore_token=restore_token,expected_stream_id=expected_stream_id)
+                        raw_png=eyes_portal_capture(source_type=2,retained=restored_portal,restore_token=restore_token,expected_stream_id=expected_stream_id)
                         michi25_portal_identity(restored_portal)
-                        michi30_verify_restored_stream({'stream_id':restored_portal.get('stream_id',''),'source_type':restored_portal.get('source_type',2)},expected_stream_id)
+                        michi30_verify_restored_stream({
+                            'stream_id':restored_portal.get('stream_id',''),
+                            'source_type':restored_portal.get('source_type',2),
+                            'identity_guaranteed':restored_portal.get('identity_guaranteed',False),
+                        },expected_stream_id)
                         if not eyes_verify_tab(identity):
                             raise OperationError('AGENT_TAB_UNVERIFIED','Michi Eyes: la pestaña o identidad de Konsole cambió durante la restauración.')
-                        AUTO_EYES['portal']=restored_portal
-                        portal=restored_portal
-                        capture_mode='restored'
-                    except OperationError as restore_err:
-                        michi30_close_portal_handle(restored_portal)
-                        if restore_err.code not in ('RESTORE_UNVERIFIABLE','CAPTURE_PORTAL','CAPTURE_DENIED','CAPTURE_CANCELLED','CAPTURE_TIMEOUT'):
-                            raise
-                        log('Michi Eyes: restauración del portal no verificable; revocando token y volviendo al selector manual.')
+                        return raw_png
+                    png=locked_capture(_capture_restored)
+                    AUTO_EYES['portal']=restored_portal
+                    portal=restored_portal
+                    capture_mode='restored'
+                except OperationError as restore_err:
+                    michi30_close_portal_handle(restored_portal)
+                    if restore_err.code not in ('RESTORE_UNVERIFIABLE','CAPTURE_PORTAL','CAPTURE_DENIED','CAPTURE_CANCELLED','CAPTURE_TIMEOUT'):
                         eyes_auto_close()
-                        if eyes_identity() != identity or delivery_target() != target or eyes_scope(test) != scope:
-                            raise OperationError('AGENT_TAB_UNVERIFIED','Michi Eyes: cambió la identidad o autorización durante el retorno al selector.')
-                        first=True; previous=None; portal={}
-                        if not timed_dialog('--yesno','Michi Eyes: la restauración automática del portal no pudo verificar la ventana autorizada. Selecciona nuevamente ia-ag1 — Konsole de forma manual.', '--yes-label','Abrir selector','--no-label','Cancelar',manual=True): return
-                        if not eyes_ensure_tab(identity): raise OperationError('AGENT_TAB_UNVERIFIED','Michi Eyes: no se pudo verificar la pestaña registrada de ia-ag1.')
-                        png=eyes_portal_capture(retained=portal)
-                        capture_mode=michi25_portal_evidence(portal,None)
-            if not eyes_verify_tab(identity): raise OperationError('AGENT_TAB_UNVERIFIED','Michi Eyes: la pestaña cambió durante la captura.')
+                        raise
+                    log('Michi Eyes: restauración del portal no verificable; revocando token y volviendo al selector manual.')
+                    eyes_auto_close()
+                    need_manual_selector=True
+            if need_manual_selector:
+                if eyes_identity() != identity or delivery_target() != target or eyes_scope(test) != scope:
+                    raise OperationError('AGENT_TAB_UNVERIFIED','Michi Eyes: cambió la identidad o autorización durante el retorno al selector.')
+                first=True; previous=None; portal={}
+                if not timed_dialog('--yesno','Michi Eyes: la restauración del portal no puede demostrar la identidad de la ventana autorizada entre sesiones. Selecciona nuevamente ia-ag1 — Konsole de forma manual y revisa la captura.', '--yes-label','Abrir selector','--no-label','Cancelar',manual=True): return
+                if eyes_identity() != identity or delivery_target() != target or eyes_scope(test) != scope:
+                    raise OperationError('AGENT_TAB_UNVERIFIED','Michi Eyes: cambió la identidad o autorización antes de abrir el selector manual.')
+                def _capture_manual():
+                    if not eyes_ensure_tab(identity): raise OperationError('AGENT_TAB_UNVERIFIED','Michi Eyes: no se pudo verificar la pestaña registrada de ia-ag1.')
+                    raw_png=eyes_portal_capture(retained=portal)
+                    mode=michi25_portal_evidence(portal,None)
+                    if not eyes_verify_tab(identity): raise OperationError('AGENT_TAB_UNVERIFIED','Michi Eyes: la pestaña cambió durante la captura.')
+                    return raw_png,mode
+                png,capture_mode=locked_capture(_capture_manual)
         jpeg=eyes_image(png)
         if first:
             # First image proves the chosen source to JP, not a guessed portal window ID.
@@ -4035,12 +4065,16 @@ def flow_idle(d):
 
 
 def michi30_tables(d):
-    d.execute("CREATE TABLE IF NOT EXISTS michi30_agent_pr (number INTEGER PRIMARY KEY,target TEXT NOT NULL,agent TEXT NOT NULL,branch TEXT NOT NULL,head TEXT NOT NULL,base TEXT NOT NULL,tree_digest TEXT NOT NULL,files_json TEXT NOT NULL,checks_state TEXT NOT NULL,state TEXT NOT NULL,reviewed_at REAL NOT NULL,merged TEXT DEFAULT '',merge_base TEXT NOT NULL DEFAULT '',admin_json TEXT NOT NULL DEFAULT '[]')")
+    d.execute("CREATE TABLE IF NOT EXISTS michi30_agent_pr (number INTEGER PRIMARY KEY,target TEXT NOT NULL,agent TEXT NOT NULL,branch TEXT NOT NULL,head TEXT NOT NULL,base TEXT NOT NULL,tree_digest TEXT NOT NULL,files_json TEXT NOT NULL,checks_state TEXT NOT NULL,state TEXT NOT NULL,reviewed_at REAL NOT NULL,merged TEXT DEFAULT '',merge_base TEXT NOT NULL DEFAULT '',admin_json TEXT NOT NULL DEFAULT '[]',reported_base TEXT NOT NULL DEFAULT '',expected_tree TEXT NOT NULL DEFAULT '')")
     cols = {r[1] for r in d.execute('PRAGMA table_info(michi30_agent_pr)').fetchall()}
     if 'merge_base' not in cols:
         d.execute("ALTER TABLE michi30_agent_pr ADD COLUMN merge_base TEXT NOT NULL DEFAULT ''")
     if 'admin_json' not in cols:
         d.execute("ALTER TABLE michi30_agent_pr ADD COLUMN admin_json TEXT NOT NULL DEFAULT '[]'")
+    if 'reported_base' not in cols:
+        d.execute("ALTER TABLE michi30_agent_pr ADD COLUMN reported_base TEXT NOT NULL DEFAULT ''")
+    if 'expected_tree' not in cols:
+        d.execute("ALTER TABLE michi30_agent_pr ADD COLUMN expected_tree TEXT NOT NULL DEFAULT ''")
     d.execute('CREATE TABLE IF NOT EXISTS michi30_flow_attempt (id TEXT PRIMARY KEY,target TEXT NOT NULL,kind TEXT NOT NULL,ref TEXT NOT NULL,stage TEXT NOT NULL,reason TEXT NOT NULL,tests_started INTEGER NOT NULL,write_started INTEGER,recoverable INTEGER NOT NULL,recovery_id TEXT,recovered INTEGER NOT NULL DEFAULT 0,recovered_at REAL)')
     d.execute('CREATE TABLE IF NOT EXISTS michi30_flow_notice (flow_id TEXT NOT NULL,reason TEXT NOT NULL,first_seen REAL NOT NULL,notified INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(flow_id,reason))')
     d.execute('CREATE TABLE IF NOT EXISTS michi30_queue_watch (target TEXT PRIMARY KEY,signature TEXT NOT NULL,first_seen REAL NOT NULL,last_report TEXT,last_sent_at REAL,last_expires REAL,count INTEGER NOT NULL DEFAULT 0)')
@@ -4490,44 +4524,59 @@ def michi30_admin_path_allowed(path):
     return path.startswith('docs/comunicaciones/privado/') or path == 'docs/04-bitacora-y-traspaso.md'
 
 
+def michi30_validate_agent_pr_meta(p, branch, head):
+    """Valida metadatos de PR de agente sin exigir igualdad ciega entre base.sha informada y main actual."""
+    reported_base = p.get('base', {}).get('sha', '')
+    if (p.get('state') != 'open' or p.get('draft') or
+        p.get('head', {}).get('repo', {}).get('full_name') != MICHI_REPO or
+        p.get('base', {}).get('repo', {}).get('full_name') != MICHI_REPO or
+        p.get('head', {}).get('ref') != branch or
+        p.get('head', {}).get('sha') != head or
+        p.get('base', {}).get('ref') != 'main' or
+        not isinstance(reported_base, str) or not re.fullmatch(r'[a-f0-9]{40}', reported_base)):
+        err = KitError('PR, repositorio, rama o head ya no coinciden; se requiere una revisión nueva.'); err.michi30_reason = 'pr_identity'; raise err
+    return reported_base
+
+
 def michi30_verify_main_admin_changes(repo, merge_base, main_sha, pr_paths, head):
     """Verifica que cualquier avance de main posterior al ancestro común sea solo administrativo y sin conflictos."""
-    if merge_base == main_sha:
-        return {'commits': 0, 'paths': [], 'admin_digest': hashlib.sha256(b'[]').hexdigest()}
-    if git(repo, 'merge-base', '--is-ancestor', merge_base, main_sha, check=False).returncode != 0:
-        err = KitError('El ancestro común no pertenece al historial de main.'); err.michi30_reason = 'not_ancestor'; raise err
-    count_raw = git(repo, 'rev-list', '--count', f'{merge_base}..{main_sha}').stdout.strip()
-    commits = int(count_raw) if count_raw.isdigit() else 0
-    changed_lines = git(repo, 'diff', '--no-renames', '--name-status', merge_base, main_sha).stdout.splitlines()
     admin_entries = []
     admin_paths = []
-    pr_set = set(pr_paths)
-    for line in changed_lines:
-        parts = line.split('\t', 1)
-        if len(parts) != 2 or parts[0] not in ('A', 'M', 'D'):
-            err = KitError('Tipo de cambio no administrativo en main desde el ancestro común.'); err.michi30_reason = 'main_non_admin_changes'; raise err
-        st, path = parts
-        if not michi30_admin_path_allowed(path):
-            err = KitError('main recibió cambios relevantes no administrativos tras crear la PR; se requiere actualización y nueva revisión.'); err.michi30_reason = 'main_non_admin_changes'; raise err
-        if path in pr_set:
-            err = KitError('Los cambios de main se solapan con los archivos de la PR.'); err.michi30_reason = 'merge_conflict'; raise err
-        if st == 'D':
-            admin_entries.append([path, 'D', 'DELETED'])
-        else:
-            tree_line = git(repo, 'ls-tree', main_sha, '--', path).stdout.strip()
-            if not tree_line or not tree_line.startswith(('100644 blob ', '100755 blob ')):
-                err = KitError('Objeto no regular en cambios administrativos de main.'); err.michi30_reason = 'main_non_admin_changes'; raise err
-            r = subprocess.run(['git', '-C', str(repo), 'show', f'{main_sha}:{path}'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=ENV, timeout=60, check=False)
-            if r.returncode != 0:
-                err = KitError('No se pudo leer el archivo administrativo en main.'); err.michi30_reason = 'hash_mismatch'; raise err
-            admin_entries.append([path, st, hashlib.sha256(r.stdout).hexdigest()])
-        admin_paths.append(path)
-    # Comprueba conflictos reales en memoria sin modificar ramas ni el directorio de trabajo.
+    commits = 0
+    if merge_base != main_sha:
+        if git(repo, 'merge-base', '--is-ancestor', merge_base, main_sha, check=False).returncode != 0:
+            err = KitError('El ancestro común no pertenece al historial de main.'); err.michi30_reason = 'not_ancestor'; raise err
+        count_raw = git(repo, 'rev-list', '--count', f'{merge_base}..{main_sha}').stdout.strip()
+        commits = int(count_raw) if count_raw.isdigit() else 0
+        changed_lines = git(repo, 'diff', '--no-renames', '--name-status', merge_base, main_sha).stdout.splitlines()
+        pr_set = set(pr_paths)
+        for line in changed_lines:
+            parts = line.split('\t', 1)
+            if len(parts) != 2 or parts[0] not in ('A', 'M', 'D'):
+                err = KitError('Tipo de cambio no administrativo en main desde el ancestro común.'); err.michi30_reason = 'main_non_admin_changes'; raise err
+            st, path = parts
+            if not michi30_admin_path_allowed(path):
+                err = KitError('main recibió cambios relevantes no administrativos tras crear la PR; se requiere actualización y nueva revisión.'); err.michi30_reason = 'main_non_admin_changes'; raise err
+            if path in pr_set:
+                err = KitError('Los cambios de main se solapan con los archivos de la PR.'); err.michi30_reason = 'merge_conflict'; raise err
+            if st == 'D':
+                admin_entries.append([path, 'D', 'DELETED'])
+            else:
+                tree_line = git(repo, 'ls-tree', main_sha, '--', path).stdout.strip()
+                if not tree_line or not tree_line.startswith(('100644 blob ', '100755 blob ')):
+                    err = KitError('Objeto no regular en cambios administrativos de main.'); err.michi30_reason = 'main_non_admin_changes'; raise err
+                r = subprocess.run(['git', '-C', str(repo), 'show', f'{main_sha}:{path}'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=ENV, timeout=60, check=False)
+                if r.returncode != 0:
+                    err = KitError('No se pudo leer el archivo administrativo en main.'); err.michi30_reason = 'hash_mismatch'; raise err
+                admin_entries.append([path, st, hashlib.sha256(r.stdout).hexdigest()])
+            admin_paths.append(path)
+    # Comprueba conflictos y calcula el árbol resultante esperado en memoria sin modificar ramas ni worktrees.
     mt = git(repo, 'merge-tree', '--write-tree', main_sha, head, check=False)
-    if mt.returncode != 0:
+    expected_tree = mt.stdout.splitlines()[0].strip() if mt.returncode == 0 and mt.stdout.splitlines() else ''
+    if mt.returncode != 0 or not re.fullmatch(r'[a-f0-9]{40}', expected_tree):
         err = KitError('Existen conflictos entre main actual y el head de la PR.'); err.michi30_reason = 'merge_conflict'; raise err
     admin_digest = hashlib.sha256(json.dumps(sorted(admin_entries), separators=(',', ':')).encode('utf-8')).hexdigest()
-    return {'commits': commits, 'paths': sorted(admin_paths), 'admin_digest': admin_digest}
+    return {'commits': commits, 'paths': sorted(admin_paths), 'admin_digest': admin_digest, 'expected_tree': expected_tree}
 
 
 def michi30_verify_agent_pr(number, head, base):
@@ -4537,7 +4586,8 @@ def michi30_verify_agent_pr(number, head, base):
     if not m_br:
         err = KitError('La rama no corresponde a una instancia de agente válida.'); err.michi30_reason = 'agent_not_allowed'; raise err
     agent = m_br.group(1)
-    michi_pr_validate(p, branch, head, base)
+    # Separa base.sha informada por GitHub de la punta actual verificada de main (base) y del ancestro común.
+    reported_base = michi30_validate_agent_pr_meta(p, branch, head)
     tip = json.loads(michi_gh('api', 'repos/' + MICHI_REPO + '/git/ref/heads/main'))['object']['sha']
     if tip != base:
         err = KitError('main remoto cambió; se requiere nueva revisión.'); err.michi30_reason = 'main_changed'; raise err
@@ -4560,18 +4610,28 @@ def michi30_verify_agent_pr(number, head, base):
     merge_base = mb_res.stdout.strip() if mb_res.returncode == 0 else ''
     if not re.fullmatch(r'[a-f0-9]{40}', merge_base):
         err = KitError('No se pudo verificar un ancestro común entre main y el head de la PR.'); err.michi30_reason = 'not_ancestor'; raise err
+    # Verificar relaciones de ascendencia: merge_base <= reported_base <= base (main actual) y merge_base <= head.
+    # Rechaza bases informadas ajenas al historial de main o anteriores al ancestro común.
+    if (git(repo, 'cat-file', '-t', reported_base, check=False).stdout.strip() != 'commit' or
+        git(repo, 'merge-base', '--is-ancestor', merge_base, base, check=False).returncode != 0 or
+        git(repo, 'merge-base', '--is-ancestor', merge_base, head, check=False).returncode != 0 or
+        git(repo, 'merge-base', '--is-ancestor', merge_base, reported_base, check=False).returncode != 0 or
+        git(repo, 'merge-base', '--is-ancestor', reported_base, base, check=False).returncode != 0):
+        err = KitError('La base informada por GitHub es ajena al historial permitido entre el ancestro común y main actual.'); err.michi30_reason = 'base_outside_history'; raise err
     paths, pr_digest = michi30_pr_tree_digest(repo, merge_base, head, agent, remote_files)
     admin_info = michi30_verify_main_admin_changes(repo, merge_base, base, paths, head)
+    expected_tree = admin_info['expected_tree']
     tree_digest = hashlib.sha256(json.dumps({
         'pr_digest': pr_digest,
         'merge_base': merge_base,
         'main': base,
         'admin_digest': admin_info['admin_digest'],
+        'expected_tree': expected_tree,
     }, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
     return {
         'number': number, 'agent': agent, 'branch': branch, 'head': head, 'base': base,
-        'merge_base': merge_base, 'paths': paths,
-        'admin_commits': admin_info['commits'], 'admin_paths': admin_info['paths'],
+        'reported_base': reported_base, 'merge_base': merge_base, 'expected_tree': expected_tree,
+        'paths': paths, 'admin_commits': admin_info['commits'], 'admin_paths': admin_info['paths'],
         'tree_digest': tree_digest, 'checks_state': checks_state,
     }
 
@@ -4599,12 +4659,15 @@ def michi30_agent_pr_review(raw, target):
                 reason = 'prior_uncertain' if prev[0] == 'merging' else 'already_merged'
                 raise KitError('La PR ya tiene una escritura previa o fue fusionada; no se sobrescribe su registro.')
             d.execute(
-                'INSERT OR REPLACE INTO michi30_agent_pr(number,target,agent,branch,head,base,tree_digest,files_json,checks_state,state,reviewed_at,merged,merge_base,admin_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                (number, target, info['agent'], info['branch'], head, base, info['tree_digest'], json.dumps(info['paths']), info['checks_state'], 'reviewed', time.time(), '', info['merge_base'], json.dumps(info['admin_paths'])),
+                'INSERT OR REPLACE INTO michi30_agent_pr(number,target,agent,branch,head,base,tree_digest,files_json,checks_state,state,reviewed_at,merged,merge_base,admin_json,reported_base,expected_tree) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                (number, target, info['agent'], info['branch'], head, base, info['tree_digest'], json.dumps(info['paths']), info['checks_state'], 'reviewed', time.time(), '', info['merge_base'], json.dumps(info['admin_paths']), info['reported_base'], info['expected_tree']),
             )
         msg = (f'Michi Agent PR: PR #{number} revisada y registrada (NO fusionada).\n'
                f'Agente: {info["agent"]}; Rama: {info["branch"]}\n'
-               f'Head: {head}\nMain actual (base): {base}\nAncestro común (merge-base): {info["merge_base"]}\n'
+               f'Head: {head}\nMain actual verificado (base): {base}\n'
+               f'Base informada por GitHub (base.sha): {info["reported_base"]}\n'
+               f'Ancestro común (merge-base): {info["merge_base"]}\n'
+               f'Árbol esperado tras fusión: {info["expected_tree"]}\n'
                f'Cambios administrativos en main desde ancestro: {info["admin_commits"]} commit(s), {len(info["admin_paths"])} archivo(s)\n'
                f'Tree-SHA256: {info["tree_digest"]}\n'
                f'Checks GitHub: {info["checks_state"]}; Conflictos: ninguno; Archivos verificados ({len(info["paths"])}): ' + ', '.join(info['paths'][:20])
@@ -4626,10 +4689,10 @@ def michi30_agent_pr_merge(raw, target):
     try:
         with closing(delivery_db()) as d, d:
             michi30_tables(d)
-            row = d.execute('SELECT agent,branch,head,base,tree_digest,state,merge_base FROM michi30_agent_pr WHERE number=? AND target=?', (number, target)).fetchone()
+            row = d.execute('SELECT agent,branch,head,base,tree_digest,state,merge_base,expected_tree FROM michi30_agent_pr WHERE number=? AND target=?', (number, target)).fetchone()
         if not row:
             reason = 'pr_not_reviewed'; raise KitError('PR de agente no revisada ni registrada; prohibida su fusión.')
-        reg_agent, reg_branch, reg_head, reg_base, reg_digest, reg_state, reg_merge_base = row
+        reg_agent, reg_branch, reg_head, reg_base, reg_digest, reg_state, reg_merge_base, reg_expected_tree = row
         if reg_state == 'merging':
             reason = 'prior_uncertain'; raise KitError('Existe un intento de fusión incierto previo; no repetir automáticamente.')
         if reg_state == 'merged':
@@ -4646,12 +4709,15 @@ def michi30_agent_pr_merge(raw, target):
             nonlocal stage, reason
             stage = 'verify_pr'
             info = michi30_verify_agent_pr(number, head, base)
-            if info['agent'] != reg_agent or info['branch'] != reg_branch or info['tree_digest'] != tree_digest or (reg_merge_base and info['merge_base'] != reg_merge_base):
+            if (info['agent'] != reg_agent or info['branch'] != reg_branch or
+                info['tree_digest'] != tree_digest or
+                (reg_merge_base and info['merge_base'] != reg_merge_base) or
+                (reg_expected_tree and info['expected_tree'] != reg_expected_tree)):
                 reason = 'pr_identity'; raise KitError('Cambió la identidad o el contenido de la PR tras la revisión.')
             return info
         info = verify_exact()
         stage = 'confirmation'
-        if not timed_dialog('--yesno', f'Michi Agent PR Merge · PR #{number}\n\nAgente: {reg_agent}\nRama: {reg_branch}\nHead: {head}\nMain actual (base): {base}\nAncestro común: {info["merge_base"]}\nCambios administrativos verificados: {info["admin_commits"]} commit(s)\nTree-SHA256: {tree_digest}\nArchivos PR: {len(info["paths"])}\n\nSe modificará main en GitHub.', '--yes-label', 'Fusionar PR', '--no-label', 'Cancelar', manual=False, seconds=15, focus_required=True):
+        if not timed_dialog('--yesno', f'Michi Agent PR Merge · PR #{number}\n\nAgente: {reg_agent}\nRama: {reg_branch}\nHead: {head}\nMain actual verificado (base): {base}\nBase informada (base.sha): {info["reported_base"]}\nAncestro común: {info["merge_base"]}\nÁrbol esperado: {info["expected_tree"]}\nCambios administrativos verificados: {info["admin_commits"]} commit(s)\nTree-SHA256: {tree_digest}\nArchivos PR: {len(info["paths"])}\n\nSe modificará main en GitHub.', '--yes-label', 'Fusionar PR', '--no-label', 'Cancelar', manual=False, seconds=15, focus_required=True):
             queue_delivery(rid + '-cancelled', target, f'Michi Agent PR: fusión de PR #{number} cancelada localmente; main no se modificó.'); return
         stage = 'binding'
         if delivery_target() != target:
@@ -4660,7 +4726,7 @@ def michi30_agent_pr_merge(raw, target):
         blocked = michi30_wait_read_delivery(target, seconds=12)
         if blocked:
             reason = blocked; raise KitError('Operación incompatible activa.')
-        verify_exact()
+        info = verify_exact()
         stage = 'final_guard'
         with closing(delivery_db()) as d, d:
             d.execute('BEGIN IMMEDIATE'); michi30_tables(d)
@@ -4669,6 +4735,8 @@ def michi30_agent_pr_merge(raw, target):
                 reason = blocked; raise KitError('Operación incompatible activa.')
             if d.execute("SELECT value FROM settings WHERE key='target'").fetchone() != (target,) or d.execute("UPDATE michi30_agent_pr SET state='merging' WHERE number=? AND target=? AND head=? AND base=? AND tree_digest=? AND state='reviewed'", (number, target, head, base, tree_digest)).rowcount != 1:
                 reason = 'record_changed'; raise KitError('Registro de PR de agente cambió o ya fue consumido.')
+        # Nota de límite de API GitHub: PUT /merge fija sha=head, pero no fija la punta de main atómicamente.
+        # La verificación posterior de padres y árbol detecta anomalías, pero no impide una carrera concurrente.
         stage = 'merge_api'; write_started = True
         result = json.loads(michi_gh('api', '--method', 'PUT', 'repos/' + MICHI_REPO + '/pulls/' + str(number) + '/merge', '-f', 'sha=' + head, '-f', 'merge_method=merge'))
         merged = result.get('sha', '')
@@ -4685,10 +4753,13 @@ def michi30_agent_pr_merge(raw, target):
         parents = git(repo, 'show', '-s', '--format=%P', merged).stdout.strip().split()
         if parents != [base, head]:
             reason = 'parents_changed'; raise KitError('Los padres del commit de fusión cambiaron.')
+        actual_tree = git(repo, 'rev-parse', merged + '^{tree}', check=False).stdout.strip()
+        if actual_tree != info['expected_tree']:
+            reason = 'tree_mismatch'; raise KitError('El árbol resultante del commit de fusión difiere del árbol verificado.')
         stage = 'record'
         with closing(delivery_db()) as d, d:
             michi30_tables(d); d.execute("UPDATE michi30_agent_pr SET state='merged',merged=? WHERE number=? AND target=? AND state='merging'", (merged, number, target))
-        queue_delivery(rid, target, f'Michi Agent PR: PR #{number} ({reg_branch}) fusionada y verificada. Merge: {merged}. Head, main actual, ancestro común y Tree-SHA256 comprobados.')
+        queue_delivery(rid, target, f'Michi Agent PR: PR #{number} ({reg_branch}) fusionada y verificada. Merge: {merged}. Padres [main, head], árbol resultante {actual_tree}, ancestro común y Tree-SHA256 comprobados.')
     except Exception as error:
         reason = michi30_error_reason(error, stage) if reason == 'unknown' else reason
         michi13_failure(target, 'merge', stage, error, reason=reason, reference=number, write_started=write_started)
@@ -4886,7 +4957,7 @@ def michi_reviewed_update(meta,digest):
 
 # .12: structured diagnostics. No arbitrary command or raw log forwarding.
 MICHI_STAGES = ('preflight','generation','tests','branch','publish','pr')
-MICHI_KNOWN_TESTS = frozenset(('test_background_doctor_filter_preserved', 'test_browser_helpers', 'test_build_evidence_no_raw_output', 'test_build_launch_only_verified_next_generator', 'test_build_status_bound_chat', 'test_busy_resets_and_unknown_defers', 'test_claimed_no_alert', 'test_cycle_scoped_bounded_revocation', 'test_database_private_and_no_document_body', 'test_download_accept_next_version', 'test_download_arm_requires_local_click', 'test_download_claim_one_shot_and_verified_receipt', 'test_download_grammar', 'test_download_mismatch_is_failure', 'test_download_reject_future_version', 'test_embedded_build_requires_exact_digest', 'test_error_once_and_sanitized', 'test_expired_not_emitted', 'test_expired_snapshot_and_native_only', 'test_external_merge_view_no_authorization', 'test_failed_output_does_not_change_operation', 'test_failure_receipt_outside_doctor', 'test_fetch_requires_main_and_hash', 'test_file_hash_and_symlink', 'test_fixed_notice_uses_existing_theme_and_three_seconds', 'test_flow_prepublication_regression_no_remote_write', 'test_flow_unknown_write_not_claimed', 'test_gui_approval_never_timed', 'test_handler_prepare_timeout', 'test_handler_push_timeout', 'test_handler_recovery_timeout', 'test_handler_remote_timeout', 'test_handler_verify_timeout', 'test_idle_guards_and_no_historical_capture_loss', 'test_idle_one_alert_per_turn', 'test_image_and_stop_preserves_evidence', 'test_image_failure_outside_doctor_is_sanitized', 'test_image_failure_stage_is_bounded', 'test_install_and_rollback_simulated', 'test_install_requires_tty_and_consent', 'test_invalid_base_classified', 'test_kde_timeout_noncritical', 'test_merge_ambiguous_write_no_retry', 'test_merge_full_success_simulated', 'test_merge_grammar', 'test_merge_report_and_no_raw_secrets', 'test_michi20_attachment_diagnostics_bounded', 'test_michi20_portal_distinguishes_outcomes', 'test_michi20_scoped_browser_helpers', 'test_michi21_bad_base_and_incomplete', 'test_michi21_browser_classifier', 'test_michi21_exec_plan_consumed_once', 'test_michi21_historical_intent_detected', 'test_michi21_history_regression_six_changes', 'test_michi21_host_alert_once', 'test_michi21_intent_exact_and_undeclared_change', 'test_michi21_preflight_scope_and_uncertain', 'test_michi21_receipt_truthful', 'test_michi21_recovery_requires_record', 'test_michi22_native_session_failure_outside_doctor', 'test_michi22_opening_and_conflict', 'test_michi22_portal_read_only_report', 'test_michi22_recheck_rejects_changed_main', 'test_michi22_session_diagnostic_is_bounded', 'test_michi22_session_dialog_policy', 'test_michi23_exec_result_atomic_and_private', 'test_michi23_exec_uncertain', 'test_michi23_operation_kind', 'test_michi23_selection_activates_then_verifies', 'test_michi23_selection_no_setter_after_identity_change', 'test_michi24_pr_guard_fails_closed', 'test_michi24_pr_wait_budget', 'test_michi24_pr_wait_never_overrides_other_guard', 'test_michi24_pr_waits_for_claim_release', 'test_michi25_capture_note_scope', 'test_michi25_portal_evidence_initial_and_reused', 'test_michi25_portal_evidence_missing_or_changed', 'test_michi28_diagnostic_private', 'test_michi28_guard_wait_and_no_other_guard_retry', 'test_michi28_no_retry_changed_identity', 'test_michi28_post_once_uncertain_and_success', 'test_michi28_read_retry_once', 'test_michi29_browser_validator_and_permissions_unchanged', 'test_michi29_combined_insert_and_new_file_preserves_diff_and_timers', 'test_michi29_large_document_before_and_after_preserves_all_lines', 'test_michi29_protected_history_implicit_vs_middle', 'test_michi29_rejects_ambiguous_missing_and_invalid_anchors', 'test_michi29_rejects_duplicates_and_conflicting_targets', 'test_michi29_rejects_forbidden_routes_and_symlinks', 'test_michi29_rejects_old_base_hash_mismatch_and_missing_file', 'test_michi29_rejects_unsupported_formats_and_size_limits', 'test_michi30_agent_pr_rejects_relevant_main_changes_and_conflicts', 'test_michi30_agent_pr_rejects_unreviewed_scope_checks_identity_and_uncertain', 'test_michi30_agent_pr_review_and_controlled_merge', 'test_michi30_agent_pr_with_post_creation_admin_commits_k_e019_case', 'test_michi30_bounded_wait_diagnostic_receipt_and_updater_interaction', 'test_michi30_concrete_reasons_not_unknown', 'test_michi30_explicit_one_shot_recovery_and_no_uncertain_replay', 'test_michi30_eyes_portal_capture_preserves_restore_token_on_retained_failure', 'test_michi30_eyes_restore_unverifiable_falls_back_to_selector', 'test_michi30_eyes_restore_verifiable_and_revocation', 'test_michi30_queue_supervise_dispatch_blocked_and_uncertain_recovery', 'test_michi30_queue_supervise_inactivity_dns_outage_recovery_and_expiry', 'test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth', 'test_michi30_reuse_rejects_conflict_busy_wrong_identity_and_concurrent_change', 'test_michi30_supervision_outside_doctor_and_eyes', 'test_michi30_version_and_direct_upgrade_from_28', 'test_michi30_watchdog_autonomous_modes_no_capture_and_lifecycle', 'test_missing_real_capture_cannot_be_claimed_as_text', 'test_multipart_backup', 'test_native_diagnostic_queries', 'test_native_error_outside_doctor_and_duplicate', 'test_native_only_and_strict_grammar', 'test_no_duplicate_voice_if_window_fails_after_audio_started', 'test_no_notice_for_untracked_old_commit', 'test_no_session_or_wrong_target', 'test_nonpublication_timeout_stays_local', 'test_notice_output_only_queues_event', 'test_paused_lane_only_and_no_ordinary_change', 'test_paused_report_lane_cannot_claim_normal_jobs', 'test_plan_approval_exact_digest_and_path', 'test_plan_separator_only', 'test_poll_restart_and_recovery', 'test_pr_validate', 'test_prepare_fetch_45_and_no_push', 'test_project_failed_generator_recovery', 'test_project_recovery_newer_attempt_blocks', 'test_project_recovery_other_project_rejected', 'test_project_recovery_scope', 'test_project_resume_cancelled_review', 'test_publication_recovery_only_for_same_documents', 'test_queue_restart_and_reconcile', 'test_rebind_and_no_downgrade', 'test_rebind_during_failure', 'test_rebind_revokes_and_no_renewal', 'test_rebound_flow_does_not_execute', 'test_recovery_failed_file_exact_hash', 'test_recovery_paused_native_menu_route', 'test_recovery_refuses_symlink_and_existing_destination', 'test_recovery_refuses_unproven_build', 'test_reload_one_shot_and_exact_version', 'test_report_current_chat_metadata_only', 'test_report_window_is_themed_three_seconds', 'test_resolution_cancel_idempotent_preserves_image', 'test_resolution_rejects_stale_cross_chat_and_image_retry', 'test_resume_cancelled_review_fresh_scope_no_dispatch', 'test_resume_previous_dispatch_marker', 'test_review_record_required', 'test_reviewed_timers', 'test_sandbox_arguments', 'test_sandbox_missing_is_closed', 'test_second_verification_failure_no_write', 'test_session_end_revokes_before_peek', 'test_stage_idempotent_and_tamper', 'test_static_validation_never_executes', 'test_status_only_and_paused_lane', 'test_stop_receipt_is_text_and_deliverable', 'test_timeout_classified_and_sanitized', 'test_uncertain_push_recovered_without_replay', 'test_unknown_event_is_not_an_action', 'test_update_failure_reports_stage', 'test_update_launch_once_after_receipt_submitted', 'test_update_recovery_after_prior_preparation', 'test_update_rejection_and_exact_retry', 'test_visual_failure_keeps_voice_and_no_action', 'test_wait_delivery_does_not_clear_claim_or_lease', 'test_worker_launches_fixed_local_child_and_does_not_speak_twice', 'test_wrong_chat_status_denied'))
+MICHI_KNOWN_TESTS = frozenset(('test_background_doctor_filter_preserved', 'test_browser_helpers', 'test_build_evidence_no_raw_output', 'test_build_launch_only_verified_next_generator', 'test_build_status_bound_chat', 'test_busy_resets_and_unknown_defers', 'test_claimed_no_alert', 'test_cycle_scoped_bounded_revocation', 'test_database_private_and_no_document_body', 'test_download_accept_next_version', 'test_download_arm_requires_local_click', 'test_download_claim_one_shot_and_verified_receipt', 'test_download_grammar', 'test_download_mismatch_is_failure', 'test_download_reject_future_version', 'test_embedded_build_requires_exact_digest', 'test_error_once_and_sanitized', 'test_expired_not_emitted', 'test_expired_snapshot_and_native_only', 'test_external_merge_view_no_authorization', 'test_failed_output_does_not_change_operation', 'test_failure_receipt_outside_doctor', 'test_fetch_requires_main_and_hash', 'test_file_hash_and_symlink', 'test_fixed_notice_uses_existing_theme_and_three_seconds', 'test_flow_prepublication_regression_no_remote_write', 'test_flow_unknown_write_not_claimed', 'test_gui_approval_never_timed', 'test_handler_prepare_timeout', 'test_handler_push_timeout', 'test_handler_recovery_timeout', 'test_handler_remote_timeout', 'test_handler_verify_timeout', 'test_idle_guards_and_no_historical_capture_loss', 'test_idle_one_alert_per_turn', 'test_image_and_stop_preserves_evidence', 'test_image_failure_outside_doctor_is_sanitized', 'test_image_failure_stage_is_bounded', 'test_install_and_rollback_simulated', 'test_install_requires_tty_and_consent', 'test_invalid_base_classified', 'test_kde_timeout_noncritical', 'test_merge_ambiguous_write_no_retry', 'test_merge_full_success_simulated', 'test_merge_grammar', 'test_merge_report_and_no_raw_secrets', 'test_michi20_attachment_diagnostics_bounded', 'test_michi20_portal_distinguishes_outcomes', 'test_michi20_scoped_browser_helpers', 'test_michi21_bad_base_and_incomplete', 'test_michi21_browser_classifier', 'test_michi21_exec_plan_consumed_once', 'test_michi21_historical_intent_detected', 'test_michi21_history_regression_six_changes', 'test_michi21_host_alert_once', 'test_michi21_intent_exact_and_undeclared_change', 'test_michi21_preflight_scope_and_uncertain', 'test_michi21_receipt_truthful', 'test_michi21_recovery_requires_record', 'test_michi22_native_session_failure_outside_doctor', 'test_michi22_opening_and_conflict', 'test_michi22_portal_read_only_report', 'test_michi22_recheck_rejects_changed_main', 'test_michi22_session_diagnostic_is_bounded', 'test_michi22_session_dialog_policy', 'test_michi23_exec_result_atomic_and_private', 'test_michi23_exec_uncertain', 'test_michi23_operation_kind', 'test_michi23_selection_activates_then_verifies', 'test_michi23_selection_no_setter_after_identity_change', 'test_michi24_pr_guard_fails_closed', 'test_michi24_pr_wait_budget', 'test_michi24_pr_wait_never_overrides_other_guard', 'test_michi24_pr_waits_for_claim_release', 'test_michi25_capture_note_scope', 'test_michi25_portal_evidence_initial_and_reused', 'test_michi25_portal_evidence_missing_or_changed', 'test_michi28_diagnostic_private', 'test_michi28_guard_wait_and_no_other_guard_retry', 'test_michi28_no_retry_changed_identity', 'test_michi28_post_once_uncertain_and_success', 'test_michi28_read_retry_once', 'test_michi29_browser_validator_and_permissions_unchanged', 'test_michi29_combined_insert_and_new_file_preserves_diff_and_timers', 'test_michi29_large_document_before_and_after_preserves_all_lines', 'test_michi29_protected_history_implicit_vs_middle', 'test_michi29_rejects_ambiguous_missing_and_invalid_anchors', 'test_michi29_rejects_duplicates_and_conflicting_targets', 'test_michi29_rejects_forbidden_routes_and_symlinks', 'test_michi29_rejects_old_base_hash_mismatch_and_missing_file', 'test_michi29_rejects_unsupported_formats_and_size_limits', 'test_michi30_agent_pr_rejects_relevant_main_changes_and_conflicts', 'test_michi30_agent_pr_rejects_unreviewed_scope_checks_identity_and_uncertain', 'test_michi30_agent_pr_review_and_controlled_merge', 'test_michi30_agent_pr_with_post_creation_admin_commits_k_e019_case', 'test_michi30_bounded_wait_diagnostic_receipt_and_updater_interaction', 'test_michi30_concrete_reasons_not_unknown', 'test_michi30_explicit_one_shot_recovery_and_no_uncertain_replay', 'test_michi30_eyes_portal_capture_preserves_restore_token_on_retained_failure', 'test_michi30_eyes_restore_unverifiable_falls_back_to_selector', 'test_michi30_eyes_restore_verifiable_and_revocation', 'test_michi30_k_e021_eyes_collision_revocation_and_no_dialog_deadlock', 'test_michi30_k_e021_real_pr30_reported_base_vs_main_and_merge_tree', 'test_michi30_queue_supervise_dispatch_blocked_and_uncertain_recovery', 'test_michi30_queue_supervise_inactivity_dns_outage_recovery_and_expiry', 'test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth', 'test_michi30_reuse_rejects_conflict_busy_wrong_identity_and_concurrent_change', 'test_michi30_supervision_outside_doctor_and_eyes', 'test_michi30_version_and_direct_upgrade_from_28', 'test_michi30_watchdog_autonomous_modes_no_capture_and_lifecycle', 'test_missing_real_capture_cannot_be_claimed_as_text', 'test_multipart_backup', 'test_native_diagnostic_queries', 'test_native_error_outside_doctor_and_duplicate', 'test_native_only_and_strict_grammar', 'test_no_duplicate_voice_if_window_fails_after_audio_started', 'test_no_notice_for_untracked_old_commit', 'test_no_session_or_wrong_target', 'test_nonpublication_timeout_stays_local', 'test_notice_output_only_queues_event', 'test_paused_lane_only_and_no_ordinary_change', 'test_paused_report_lane_cannot_claim_normal_jobs', 'test_plan_approval_exact_digest_and_path', 'test_plan_separator_only', 'test_poll_restart_and_recovery', 'test_pr_validate', 'test_prepare_fetch_45_and_no_push', 'test_project_failed_generator_recovery', 'test_project_recovery_newer_attempt_blocks', 'test_project_recovery_other_project_rejected', 'test_project_recovery_scope', 'test_project_resume_cancelled_review', 'test_publication_recovery_only_for_same_documents', 'test_queue_restart_and_reconcile', 'test_rebind_and_no_downgrade', 'test_rebind_during_failure', 'test_rebind_revokes_and_no_renewal', 'test_rebound_flow_does_not_execute', 'test_recovery_failed_file_exact_hash', 'test_recovery_paused_native_menu_route', 'test_recovery_refuses_symlink_and_existing_destination', 'test_recovery_refuses_unproven_build', 'test_reload_one_shot_and_exact_version', 'test_report_current_chat_metadata_only', 'test_report_window_is_themed_three_seconds', 'test_resolution_cancel_idempotent_preserves_image', 'test_resolution_rejects_stale_cross_chat_and_image_retry', 'test_resume_cancelled_review_fresh_scope_no_dispatch', 'test_resume_previous_dispatch_marker', 'test_review_record_required', 'test_reviewed_timers', 'test_sandbox_arguments', 'test_sandbox_missing_is_closed', 'test_second_verification_failure_no_write', 'test_session_end_revokes_before_peek', 'test_stage_idempotent_and_tamper', 'test_static_validation_never_executes', 'test_status_only_and_paused_lane', 'test_stop_receipt_is_text_and_deliverable', 'test_timeout_classified_and_sanitized', 'test_uncertain_push_recovered_without_replay', 'test_unknown_event_is_not_an_action', 'test_update_failure_reports_stage', 'test_update_launch_once_after_receipt_submitted', 'test_update_recovery_after_prior_preparation', 'test_update_rejection_and_exact_retry', 'test_visual_failure_keeps_voice_and_no_action', 'test_wait_delivery_does_not_clear_claim_or_lease', 'test_worker_launches_fixed_local_child_and_does_not_speak_twice', 'test_wrong_chat_status_denied'))
 
 
 def michi_build_evidence(path,returncode,stopped):
@@ -4965,7 +5036,7 @@ MICHI_QUERIES = {
     '<<<KIT-DIAG-TEST>>>':'test',
 }
 MICHI13_STAGES = frozenset(('preflight','initial_verify','confirmation','binding','verify_pr','verify_main','verify_files','refresh','fetch_head','hash','inspect','wait_idle','final_guard','merge_api','remote_confirmation','parents','record','stage_update','launch','launch_blocked','execution','generation','tests','branch','publish','pr','package','test_approval','test_run','install_approval','backup','stop_service','install','service_verify','rollback','controlled_test'))
-MICHI13_REASONS = frozenset(('unknown','pr_not_registered','pr_not_reviewed','already_merged','prior_uncertain','gui_busy','doctor_active','eyes_active','delivery_claimed','dispatch_active','outgoing_active','flow_lock_busy','install_lock_busy','monitor_active','publication_uncertain','active_flow','flow_expired','launch_stalled','launch_failed','wrong_version','binding_changed','pr_identity','main_changed','main_non_admin_changes','merge_conflict','not_mergeable','checks_failed','checks_pending','files_outside_scope','role_scope_denied','agent_not_allowed','local_main_changed','head_changed','hash_mismatch','record_changed','merge_unconfirmed','remote_unconfirmed','not_ancestor','parents_changed','package_rejected','package_missing','package_invalid','package_tampered','tty_required','test_failed','cancelled','controlled_failure','build_failed_before_publication','git_timeout','read_timeout','auth','github_transient','github_rejected','dns','network','attempt_missing','recovery_already_used','attempt_not_recoverable','already_installed','pr_already_registered','restore_unverifiable'))
+MICHI13_REASONS = frozenset(('unknown','pr_not_registered','pr_not_reviewed','already_merged','prior_uncertain','gui_busy','doctor_active','eyes_active','delivery_claimed','dispatch_active','outgoing_active','flow_lock_busy','install_lock_busy','monitor_active','publication_uncertain','active_flow','flow_expired','launch_stalled','launch_failed','wrong_version','binding_changed','pr_identity','main_changed','main_non_admin_changes','base_outside_history','merge_conflict','not_mergeable','checks_failed','checks_pending','files_outside_scope','role_scope_denied','agent_not_allowed','local_main_changed','head_changed','hash_mismatch','record_changed','merge_unconfirmed','remote_unconfirmed','not_ancestor','parents_changed','tree_mismatch','package_rejected','package_missing','package_invalid','package_tampered','tty_required','test_failed','cancelled','controlled_failure','build_failed_before_publication','git_timeout','read_timeout','auth','github_transient','github_rejected','dns','network','attempt_missing','recovery_already_used','attempt_not_recoverable','already_installed','pr_already_registered','restore_unverifiable'))
 
 
 class MichiGhError(KitError):
@@ -5122,8 +5193,8 @@ def michi13_query(target,scope):
         if scope=='merge':
             michi30_tables(d)
             rows=d.execute('SELECT number,branch,head,base,digest,state,merged FROM michi_pr WHERE target=? ORDER BY number DESC LIMIT 2',(target,)).fetchall()
-            agent_rows=d.execute('SELECT number,agent,branch,head,base,tree_digest,checks_state,state,merged,merge_base,admin_json FROM michi30_agent_pr WHERE target=? ORDER BY number DESC LIMIT 4',(target,)).fetchall()
-            result['agent_prs']=[{'pr':r[0],'agent':r[1],'branch':r[2],'head':r[3],'base':r[4],'tree_digest':r[5],'checks_state':r[6],'local':r[7],'merged':r[8],'merge_base':r[9],'admin_files':len(json.loads(r[10] or '[]'))} for r in agent_rows]
+            agent_rows=d.execute('SELECT number,agent,branch,head,base,tree_digest,checks_state,state,merged,merge_base,admin_json,reported_base,expected_tree FROM michi30_agent_pr WHERE target=? ORDER BY number DESC LIMIT 4',(target,)).fetchall()
+            result['agent_prs']=[{'pr':r[0],'agent':r[1],'branch':r[2],'head':r[3],'base':r[4],'tree_digest':r[5],'checks_state':r[6],'local':r[7],'merged':r[8],'merge_base':r[9],'admin_files':len(json.loads(r[10] or '[]')),'reported_base':r[11],'expected_tree':r[12]} for r in agent_rows]
         if scope in ('flow','update'):
             michi30_tables(d)
             result['flows']=d.execute('SELECT id,kind,state FROM flow_launch WHERE target=? ORDER BY created DESC LIMIT 6',(target,)).fetchall()

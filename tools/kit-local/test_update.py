@@ -1621,26 +1621,35 @@ class Michi30Autonomy(unittest.TestCase):
             self.assertEqual(e.exception.code,'SESSION_CHANGED'); begin.assert_not_called()
 
     def test_michi30_eyes_restore_verifiable_and_revocation(self):
-        # Verify stream parser and strict stream_id matching
+        # Verify stream parser does NOT treat ScreenCast id/mapping_id as guaranteed persistent identity across sessions.
         node,meta=kit.michi30_window_stream([(42,{'source_type':2,'mapping_id':'win-ia-ag1'})],2)
-        self.assertEqual((node,meta['stream_id']),(42,'win-ia-ag1'))
-        kit.michi30_verify_restored_stream(meta,'win-ia-ag1')
-        for bad_meta,expected in [({'stream_id':'','source_type':2},'win-ia-ag1'),({'stream_id':'other-win','source_type':2},'win-ia-ag1'),({'stream_id':'win-ia-ag1','source_type':1},'win-ia-ag1')]:
+        self.assertEqual((node,meta['stream_id'],meta['identity_guaranteed']),(42,'win-ia-ag1',False))
+        # Even matching stream_id/mapping_id is rejected when identity_guaranteed is False.
+        with self.assertRaises(kit.OperationError) as e: kit.michi30_verify_restored_stream(meta,'win-ia-ag1')
+        self.assertEqual(e.exception.code,'RESTORE_UNVERIFIABLE')
+        # Only an explicitly guaranteed identity passes verification.
+        kit.michi30_verify_restored_stream({'stream_id':'win-ia-ag1','source_type':2,'identity_guaranteed':True},'win-ia-ag1')
+        for bad_meta,expected in [
+            ({'stream_id':'','source_type':2,'identity_guaranteed':True},'win-ia-ag1'),
+            ({'stream_id':'other-win','source_type':2,'identity_guaranteed':True},'win-ia-ag1'),
+            ({'stream_id':'win-ia-ag1','source_type':1,'identity_guaranteed':True},'win-ia-ag1'),
+            ({'stream_id':'win-ia-ag1','source_type':2,'identity_guaranteed':False},'win-ia-ag1'),
+        ]:
             with self.assertRaises(kit.OperationError) as e: kit.michi30_verify_restored_stream(bad_meta,expected)
             self.assertEqual(e.exception.code,'RESTORE_UNVERIFIABLE')
         self.assertIn('restauración oficial verificada',kit.michi25_capture_note('restored','lease',False))
-        # Simulated autonomous capture: retained pipe fails -> official restore succeeds with matching stream_id
+        # Simulated autonomous capture with explicit guarantee: retained pipe fails -> official restore succeeds.
         identity=('org.kde.konsole',':1.7','/Sessions/1','/Windows/1')
         bus_old=object(); bus_new=object()
         lease='lease-123'
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('eyes_auto_lease',?)",(lease,))
-        kit.AUTO_EYES.update(portal={'bus':bus_old,'session':'/org/freedesktop/portal/desktop/session/t/1','node':10,'stream_id':'win-ia-ag1','restore_token':'tok-secret-1'},identity=identity,scope='scope-1',test=False,target=NEW,lease=lease,deadline=kit.time.monotonic()+600)
+        kit.AUTO_EYES.update(portal={'bus':bus_old,'session':'/org/freedesktop/portal/desktop/session/t/1','node':10,'stream_id':'win-ia-ag1','restore_token':'tok-secret-1','identity_guaranteed':True,'source_type':2},identity=identity,scope='scope-1',test=False,target=NEW,lease=lease,deadline=kit.time.monotonic()+600)
         calls=[]
         def fake_capture(source_type=2,retained=None,restore_token=None,expected_stream_id=None):
             calls.append((source_type,restore_token,expected_stream_id))
             if restore_token is None: raise kit.OperationError('CAPTURE_PORTAL','stream closed')
-            retained.update(bus=bus_new,session='/org/freedesktop/portal/desktop/session/t/2',node=11,stream_id='win-ia-ag1',restore_token='tok-secret-2',restored=True)
+            retained.update(bus=bus_new,session='/org/freedesktop/portal/desktop/session/t/2',node=11,stream_id='win-ia-ag1',restore_token='tok-secret-2',identity_guaranteed=True,source_type=2,restored=True)
             return b'\x89PNG\r\n\x1a\nfake'
         with patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'eyes_scope',return_value='scope-1'),patch.object(kit,'eyes_auto_valid',return_value=True),patch.object(kit,'eyes_identity',return_value=identity),patch.object(kit,'eyes_ensure_tab',return_value=True),patch.object(kit,'eyes_verify_tab',return_value=True),patch.object(kit,'eyes_portal_capture',side_effect=fake_capture),patch.object(kit,'eyes_image',return_value=b'\xff\xd8ok\xff\xd9'),patch.object(kit,'speak'),patch.object(kit,'return_firefox_focus'):
             kit.eyes_autonomous(test=False)
@@ -1658,13 +1667,13 @@ class Michi30Autonomy(unittest.TestCase):
         lease='lease-456'
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('eyes_auto_lease',?)",(lease,))
-        kit.AUTO_EYES.update(portal={'bus':object(),'session':'/org/freedesktop/portal/desktop/session/t/1','node':10,'stream_id':'win-ia-ag1','restore_token':'tok-bad'},identity=identity,scope='scope-1',test=False,target=NEW,lease=lease,deadline=kit.time.monotonic()+600)
+        kit.AUTO_EYES.update(portal={'bus':object(),'session':'/org/freedesktop/portal/desktop/session/t/1','node':10,'stream_id':'win-ia-ag1','restore_token':'tok-bad','identity_guaranteed':True,'source_type':2},identity=identity,scope='scope-1',test=False,target=NEW,lease=lease,deadline=kit.time.monotonic()+600)
         calls=[]
         def fake_capture(source_type=2,retained=None,restore_token=None,expected_stream_id=None):
             calls.append((source_type,restore_token))
             if len(calls)==1: raise kit.OperationError('CAPTURE_PORTAL','closed')
             if restore_token is not None: raise kit.OperationError('RESTORE_UNVERIFIABLE','no stream id')
-            retained.update(bus=object(),session='/org/freedesktop/portal/desktop/session/t/3',node=12,stream_id='win-ia-ag1-new')
+            retained.update(bus=object(),session='/org/freedesktop/portal/desktop/session/t/3',node=12,stream_id='win-ia-ag1-new',identity_guaranteed=False,source_type=2)
             return b'\x89PNG\r\n\x1a\nfake'
         with patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'eyes_scope',return_value='scope-1'),patch.object(kit,'eyes_identity',return_value=identity),patch.object(kit,'eyes_ensure_tab',return_value=True),patch.object(kit,'eyes_verify_tab',return_value=True),patch.object(kit,'eyes_portal_capture',side_effect=fake_capture),patch.object(kit,'eyes_image',return_value=b'\xff\xd8ok\xff\xd9'),patch.object(kit,'timed_dialog',return_value=True) as dialog,patch.object(kit,'eyes_preview',return_value='auto') as preview,patch.object(kit,'speak'),patch.object(kit,'return_firefox_focus'):
             kit.eyes_autonomous(test=False)
@@ -1712,11 +1721,13 @@ class Michi30Autonomy(unittest.TestCase):
             if ep.endswith('/status'): return json.dumps({'statuses':[]})
             raise AssertionError('unexpected gh: '+str(args))
         real_git=kit.git
+        expected_tree=real_git(repo,'merge-tree','--write-tree',base,head).stdout.splitlines()[0].strip()
         def fake_git(cwd,*args,**kw):
             if args[0]=='ls-remote': return types.SimpleNamespace(stdout=head+'\trefs/heads/'+branch+'\n',returncode=0)
             if args[0]=='fetch': return types.SimpleNamespace(stdout='',returncode=0)
             if args[0]=='merge-base' and len(args)>2 and args[2]==merged_sha: return types.SimpleNamespace(returncode=0)
             if args[0]=='show' and len(args)>3 and args[3]==merged_sha: return types.SimpleNamespace(stdout=base+' '+head+'\n',returncode=0)
+            if args[0]=='rev-parse' and len(args)>1 and args[1]==merged_sha+'^{tree}': return types.SimpleNamespace(stdout=expected_tree+'\n',returncode=0)
             return real_git(cwd,*args,**kw)
         review_cmd=f'<<<KIT-AGENT-PR-REVIEW 41 {head} {base}>>>'
         self.assertFalse(kit.allowed_request(review_cmd))
@@ -2042,46 +2053,41 @@ class Michi30Autonomy(unittest.TestCase):
             self.assertEqual(err2.exception.code, 'CAPTURE_PORTAL')
             self.assertEqual(retained2.get('restore_token'), 'tok-live-1')
             self.assertEqual(retained2.get('stream_id'), 'win-ia-ag1')
-            # 3. End-to-end eyes_autonomous() recovers through real eyes_portal_capture() using preserved token.
+            # 3. Standard ScreenCast portal only exposes mapping_id (identity_guaranteed=False):
+            # direct restore call MUST reject RESTORE_UNVERIFIABLE and clear retained completely.
+            none_flag[0]=False; fail_flag[0]=False
+            bad_retained={}
+            with self.assertRaises(kit.OperationError) as err3:
+                kit.eyes_portal_capture(source_type=2, retained=bad_retained, restore_token='tok-live-1', expected_stream_id='win-ia-ag1')
+            self.assertEqual(err3.exception.code, 'RESTORE_UNVERIFIABLE')
+            self.assertEqual(bad_retained, {})
+            # 4. End-to-end eyes_autonomous() with standard portal (identity_guaranteed=False) revokes token,
+            # does NOT auto-deliver image, requires manual selector + eyes_preview, and never leaks token.
             identity=('org.kde.konsole',':1.7','/Sessions/1','/Windows/1')
             lease='lease-real-restore'
             with contextlib.closing(kit.delivery_db()) as d,d:
                 d.execute("INSERT OR REPLACE INTO settings VALUES ('eyes_auto_lease',?)",(lease,))
-            kit.AUTO_EYES.update(
-                portal={'bus':make_bus(),'session':'/org/freedesktop/portal/desktop/session/1_99/live','node':12,'stream_id':'win-ia-ag1','restore_token':'tok-live-1','portal_version':6,'source_type':2},
-                identity=identity, scope='scope-1', test=False, target=NEW, lease=lease, deadline=kit.time.monotonic()+600,
-            )
             calls=[0]
             def fail_only_first():
                 calls[0]+=1
                 return calls[0]==1
-            none_flag[0]=False; fail_flag[0]=False
             mods2, make_bus2 = self._fake_portal_modules(fail_open=fail_only_first, sample_none=lambda: False, start_result=lambda: start_payload[0], observed_select=select_opts)
-            kit.AUTO_EYES['portal']['bus']=make_bus2()
-            with patch.dict(sys.modules, mods2), patch.object(kit,'delivery_target',return_value=NEW), patch.object(kit,'eyes_scope',return_value='scope-1'), patch.object(kit,'eyes_auto_valid',return_value=True), patch.object(kit,'eyes_identity',return_value=identity), patch.object(kit,'eyes_ensure_tab',return_value=True), patch.object(kit,'eyes_verify_tab',return_value=True), patch.object(kit,'eyes_image',return_value=b'\xff\xd8ok\xff\xd9'), patch.object(kit,'speak'), patch.object(kit,'return_firefox_focus'):
+            kit.AUTO_EYES.update(
+                portal={'bus':make_bus2(),'session':'/org/freedesktop/portal/desktop/session/1_99/live','node':12,'stream_id':'win-ia-ag1','restore_token':'tok-live-1','portal_version':6,'source_type':2,'identity_guaranteed':False},
+                identity=identity, scope='scope-1', test=False, target=NEW, lease=lease, deadline=kit.time.monotonic()+600,
+            )
+            with patch.dict(sys.modules, mods2), patch.object(kit,'delivery_target',return_value=NEW), patch.object(kit,'eyes_scope',return_value='scope-1'), patch.object(kit,'eyes_identity',return_value=identity), patch.object(kit,'eyes_ensure_tab',return_value=True), patch.object(kit,'eyes_verify_tab',return_value=True), patch.object(kit,'eyes_image',return_value=b'\xff\xd8ok\xff\xd9'), patch.object(kit,'timed_dialog',return_value=True) as dlg, patch.object(kit,'eyes_preview',return_value='auto') as prev, patch.object(kit,'speak'), patch.object(kit,'return_firefox_focus'):
                 kit.eyes_autonomous(test=False)
+                dlg.assert_called_once(); self.assertTrue(dlg.call_args.kwargs['manual']); prev.assert_called_once()
+            # Manual reselection uses persist_mode=1 without restore_token; token never persisted to SQLite or chat.
             self.assertEqual(select_opts[-1].get('persist_mode'), 1)
-            self.assertEqual(select_opts[-1].get('restore_token'), 'tok-live-1')
-            self.assertEqual(kit.AUTO_EYES['portal']['restore_token'], 'tok-live-2')
-            # Token never persisted to SQLite settings or chat message.
+            self.assertNotIn('restore_token', select_opts[-1])
             settings_dump=str(self.rows('SELECT key,value FROM settings'))
             msg_dump=str(self.rows("SELECT message FROM jobs WHERE id LIKE 'eyes-%'"))
             self.assertNotIn('tok-live-', settings_dump); self.assertNotIn('tok-live-', msg_dump)
-            # 4. Unverifiable stream during restore clears retained completely (no residual token).
-            start_payload[0]={'streams':[(88,{'source_type':2,'mapping_id':'wrong-window'})],'restore_token':'tok-leaked'}
-            bad_retained={}
-            with self.assertRaises(kit.OperationError) as err3:
-                kit.eyes_portal_capture(source_type=2, retained=bad_retained, restore_token='tok-live-2', expected_stream_id='win-ia-ag1')
-            self.assertEqual(err3.exception.code, 'RESTORE_UNVERIFIABLE')
-            self.assertEqual(bad_retained, {})
             # 5. Changed Konsole identity revokes authorization and refuses restore without opening selector.
             with patch.object(kit,'eyes_identity',return_value=('org.kde.konsole',':1.99','/Sessions/2','/Windows/2')):
                 self.assertFalse(kit.michi30_can_restore_eyes(kit.AUTO_EYES, identity))
-            # 6. Missing verifiable stream_id on retained failure falls back to manual selector + preview.
-            kit.AUTO_EYES['portal'].update(stream_id='', restore_token='')
-            with patch.object(kit,'delivery_target',return_value=NEW), patch.object(kit,'eyes_scope',return_value='scope-1'), patch.object(kit,'eyes_auto_valid',return_value=True), patch.object(kit,'eyes_identity',return_value=identity), patch.object(kit,'eyes_ensure_tab',return_value=True), patch.object(kit,'eyes_verify_tab',return_value=True), patch.object(kit,'eyes_portal_capture',side_effect=[kit.OperationError('CAPTURE_PORTAL','lost'), b'\x89PNG\r\n\x1a\n']), patch.object(kit,'michi25_portal_identity',return_value=(object(),'/org/freedesktop/portal/desktop/session/t/9',9)), patch.object(kit,'michi25_portal_evidence',return_value='initial'), patch.object(kit,'eyes_image',return_value=b'\xff\xd8ok\xff\xd9'), patch.object(kit,'timed_dialog',return_value=True) as dlg, patch.object(kit,'eyes_preview',return_value='auto') as prev, patch.object(kit,'speak'), patch.object(kit,'return_firefox_focus'):
-                kit.eyes_autonomous(test=False)
-                dlg.assert_called_once(); self.assertTrue(dlg.call_args.kwargs['manual']); prev.assert_called_once()
 
     def test_michi30_agent_pr_with_post_creation_admin_commits_k_e019_case(self):
         # Reproduces the exact K-E019 / PR #30 case: main advances with administrative commits after PR creation.
@@ -2129,6 +2135,9 @@ class Michi30Autonomy(unittest.TestCase):
             if args[0]=='fetch': return types.SimpleNamespace(stdout='',returncode=0)
             if args[0]=='merge-base' and len(args)>2 and args[2]==merged_sha: return types.SimpleNamespace(returncode=0)
             if args[0]=='show' and len(args)>3 and args[3]==merged_sha: return types.SimpleNamespace(stdout=current_tip[0]+' '+head+'\n',returncode=0)
+            if args[0]=='rev-parse' and len(args)>1 and args[1]==merged_sha+'^{tree}':
+                et=real_git(repo,'merge-tree','--write-tree',current_tip[0],head).stdout.splitlines()[0].strip()
+                return types.SimpleNamespace(stdout=et+'\n',returncode=0)
             return real_git(cwd,*args,**kw)
         with patch.object(kit,'michi_gh',side_effect=gh), patch.object(kit,'michi_pr_view',side_effect=lambda n: pr_obj()), patch.object(kit,'refresh_agents',side_effect=lambda: (repo, merged_sha if writes else current_tip[0])), patch.object(kit,'git',side_effect=fake_git), patch.object(kit,'flow_gui_free',return_value=True), patch.object(kit,'timed_dialog',return_value=True):
             kit.michi30_agent_pr_review(f'<<<KIT-AGENT-PR-REVIEW 30 {head} {main_tip}>>>', NEW)
@@ -2137,7 +2146,7 @@ class Michi30Autonomy(unittest.TestCase):
             old_digest=row[3]
             review_msg=self.rows("SELECT message FROM jobs WHERE id LIKE 'agent-pr-review-30-%'")[0][0]
             self.assertIn('Ancestro común (merge-base): '+c0, review_msg)
-            self.assertIn('Main actual (base): '+main_tip, review_msg)
+            self.assertIn('Main actual verificado (base): '+main_tip, review_msg)
             # Another admin commit arrives on main -> old merge signature MUST be rejected, demanding fresh review.
             main_tip2=commit_main({'docs/comunicaciones/privado/encargos/activos/K-E020.md':'# K-E020\n'}, [], 'kit: asignar K-E020')
             current_tip[0]=main_tip2
@@ -2420,5 +2429,168 @@ class Michi30Autonomy(unittest.TestCase):
                 self.assertIsNone(kit.michi30_queue_supervise(hdb))
                 clock[0]+=kit.MICHI30_QUEUE_BLOCK_DELAY+10
                 self.assertIsNone(kit.michi30_queue_supervise(hdb))
+
+    def test_michi30_k_e021_real_pr30_reported_base_vs_main_and_merge_tree(self):
+        # Reproduces the exact real GitHub API response observed by Kit for PR #30:
+        # base.sha (61a600ee...) != main actual (bd45e784...), while merge-base == base.sha.
+        branch='ia-ag1/k-e019-cierre-autonomia-30'
+        repo,c0,head=self._make_agent_repo(branch,{'tools/demo.txt':'base\nautonomia-30-k-e021\n'})
+        # Create an earlier commit before c0 to test rejecting stale base.sha older than merge-base,
+        # and an unrelated orphan commit to test rejecting base.sha outside main history.
+        subprocess.run(['git','checkout','--orphan','unrelated-tmp'],cwd=repo,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        (repo/'orphan.txt').write_text('alien\n',encoding='utf-8')
+        subprocess.run(['git','add','-A'],cwd=repo,check=True)
+        subprocess.run(['git','commit','-m','alien'],cwd=repo,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        alien_sha=subprocess.run(['git','rev-parse','HEAD'],cwd=repo,check=True,text=True,stdout=subprocess.PIPE).stdout.strip()
+        subprocess.run(['git','checkout','main'],cwd=repo,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        # Advance main with administrative commits (closing K-E019 and K-E020) while GitHub PR base.sha stays at c0.
+        for rel,content,msg in [
+            ('docs/comunicaciones/privado/encargos/terminados/2026-12/K-E019.md','# K-E019\n','encargo: K-E019 terminado'),
+            ('docs/comunicaciones/privado/encargos/terminados/2026-12/K-E020.md','# K-E020\n','encargo: K-E020 terminado'),
+            ('docs/comunicaciones/privado/tableros/ia-ag1.md','# Tablero libre\n','encargo: tablero actualizado'),
+        ]:
+            p=repo/rel; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(content,encoding='utf-8')
+            subprocess.run(['git','add','-A'],cwd=repo,check=True)
+            subprocess.run(['git','commit','-m',msg],cwd=repo,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        main_tip=subprocess.run(['git','rev-parse','HEAD'],cwd=repo,check=True,text=True,stdout=subprocess.PIPE).stdout.strip()
+        # GitHub API real response: base.sha stays at c0 (like 61a600ee0686b45ab0cc43ef9ab09d068a02bf72),
+        # head.sha is head (like bc29d2322070f83d22a31f2d429d8209476dca5f),
+        # refs/heads/main is main_tip (like bd45e7845bdba390ee4ad2b4249c3c8587233f02).
+        reported_base=[c0]
+        def pr_open():
+            return {'number':30,'state':'open','merged':False,'draft':False,'mergeable':True,'mergeable_state':'clean','changed_files':1,'head':{'repo':{'full_name':kit.MICHI_REPO},'ref':branch,'sha':head},'base':{'repo':{'full_name':kit.MICHI_REPO},'ref':'main','sha':reported_base[0]}}
+        # Strict Michi Build validator MUST still reject base.sha != main_tip.
+        with self.assertRaises(kit.KitError):
+            kit.michi_pr_validate(pr_open(), branch, head, main_tip)
+        real_git=kit.git
+        expected_tree=real_git(repo,'merge-tree','--write-tree',main_tip,head).stdout.splitlines()[0].strip()
+        # Create a real Git merge commit with exact parents [main_tip, head] and expected_tree.
+        real_merged=subprocess.run(['git','commit-tree',expected_tree,'-p',main_tip,'-p',head,'-m','Merge PR #30'],cwd=repo,check=True,text=True,stdout=subprocess.PIPE).stdout.strip()
+        # Also create a tampered merge commit whose tree differs from expected_tree (to test tree_mismatch).
+        wrong_tree=real_git(repo,'rev-parse',main_tip+'^{tree}').stdout.strip()
+        bad_merged=subprocess.run(['git','commit-tree',wrong_tree,'-p',main_tip,'-p',head,'-m','Tampered merge'],cwd=repo,check=True,text=True,stdout=subprocess.PIPE).stdout.strip()
+        merge_result=[real_merged]; writes=[]
+        def gh(*args):
+            if args[:3]==('api','--method','PUT'):
+                writes.append(args); return json.dumps({'merged':True,'sha':merge_result[0]})
+            ep=args[-1]
+            if ep.endswith('/git/ref/heads/main'): return json.dumps({'object':{'sha':main_tip}})
+            if ep.endswith('/files?per_page=100'): return json.dumps([{'filename':'tools/demo.txt','status':'modified'}])
+            if ep.endswith('/check-runs'): return json.dumps({'check_runs':[{'status':'completed','conclusion':'success'}]})
+            if ep.endswith('/status'): return json.dumps({'statuses':[]})
+            raise AssertionError('unexpected gh: '+str(args))
+        def fake_git(cwd,*args,**kw):
+            if args[0]=='ls-remote': return types.SimpleNamespace(stdout=head+'\trefs/heads/'+branch+'\n',returncode=0)
+            if args[0]=='fetch': return types.SimpleNamespace(stdout='',returncode=0)
+            return real_git(cwd,*args,**kw)
+        # 1. Alien base.sha outside main history MUST be rejected as base_outside_history.
+        reported_base[0]=alien_sha
+        with patch.object(kit,'michi_gh',side_effect=gh), patch.object(kit,'michi_pr_view',side_effect=lambda n: pr_open()), patch.object(kit,'refresh_agents',return_value=(repo,main_tip)), patch.object(kit,'git',side_effect=fake_git):
+            kit.michi30_agent_pr_review(f'<<<KIT-AGENT-PR-REVIEW 30 {head} {main_tip}>>>', NEW)
+        diag=json.loads(self.rows('SELECT report FROM michi_diagnostics ORDER BY rowid DESC LIMIT 1')[0][0])
+        self.assertEqual(diag['reason'],'base_outside_history')
+        # 2. Real GitHub response (reported_base == c0 != main_tip) succeeds and separates all three SHAs.
+        reported_base[0]=c0
+        with patch.object(kit,'michi_gh',side_effect=gh), patch.object(kit,'michi_pr_view',side_effect=lambda n: dict(pr_open(),state='closed',merged=True,merge_commit_sha=merge_result[0]) if writes else pr_open()), patch.object(kit,'refresh_agents',side_effect=lambda: (repo, merge_result[0] if writes else main_tip)), patch.object(kit,'git',side_effect=fake_git), patch.object(kit,'flow_gui_free',return_value=True), patch.object(kit,'timed_dialog',return_value=True):
+            kit.michi30_agent_pr_review(f'<<<KIT-AGENT-PR-REVIEW 30 {head} {main_tip}>>>', NEW)
+            row=self.rows('SELECT head,base,merge_base,reported_base,expected_tree,tree_digest,state FROM michi30_agent_pr WHERE number=30')[0]
+            self.assertEqual(row[:5], (head, main_tip, c0, c0, expected_tree))
+            self.assertEqual(row[6], 'reviewed')
+            tdig=row[5]
+            msg=self.rows("SELECT message FROM jobs WHERE id LIKE 'agent-pr-review-30-%' ORDER BY rowid DESC LIMIT 1")[0][0]
+            self.assertIn('Main actual verificado (base): '+main_tip, msg)
+            self.assertIn('Base informada por GitHub (base.sha): '+c0, msg)
+            self.assertIn('Ancestro común (merge-base): '+c0, msg)
+            # 3. Real merge commit passes both parents [main_tip, head] and resulting tree check!
+            kit.michi30_agent_pr_merge(f'<<<KIT-AGENT-PR-MERGE 30 {head} {main_tip} {tdig}>>>', NEW)
+            self.assertEqual(len(writes), 1)
+            self.assertEqual(self.rows('SELECT state,merged FROM michi30_agent_pr WHERE number=30'), [('merged', real_merged)])
+            # 4. Tampered resulting tree is caught as tree_mismatch, stays 'merging' and blocks replay.
+            with contextlib.closing(kit.delivery_db()) as d,d:
+                d.execute("UPDATE michi30_agent_pr SET state='reviewed',merged='' WHERE number=30")
+            writes.clear(); merge_result[0]=bad_merged
+            kit.michi30_agent_pr_merge(f'<<<KIT-AGENT-PR-MERGE 30 {head} {main_tip} {tdig}>>>', NEW)
+            self.assertEqual(len(writes), 1)
+            self.assertEqual(self.rows('SELECT state FROM michi30_agent_pr WHERE number=30'), [('merging',)])
+            diag=json.loads(self.rows('SELECT report FROM michi_diagnostics ORDER BY rowid DESC LIMIT 1')[0][0])
+            self.assertEqual(diag['reason'],'tree_mismatch')
+            # Replay blocked as prior_uncertain without a second PUT.
+            kit.michi30_agent_pr_merge(f'<<<KIT-AGENT-PR-MERGE 30 {head} {main_tip} {tdig}>>>', NEW)
+            self.assertEqual(len(writes), 1)
+
+    def test_michi30_k_e021_eyes_collision_revocation_and_no_dialog_deadlock(self):
+        import fcntl
+        identity=('org.kde.konsole',':1.7','/Sessions/1','/Windows/1')
+        # 1. Collision of mapping_id='0' across two distinct portal sessions MUST NOT be accepted as verifiable identity.
+        _,meta_s1=kit.michi30_window_stream([(101,{'source_type':2,'mapping_id':'0'})],2)
+        _,meta_s2_other_window=kit.michi30_window_stream([(202,{'source_type':2,'mapping_id':'0'})],2)
+        self.assertEqual(meta_s1['stream_id'], meta_s2_other_window['stream_id'])
+        with self.assertRaises(kit.OperationError) as e:
+            kit.michi30_verify_restored_stream(meta_s2_other_window, meta_s1['stream_id'])
+        self.assertEqual(e.exception.code,'RESTORE_UNVERIFIABLE')
+        # 2. Authorized reuse of the SAME live session & PipeWire node continues to work without selector/preview.
+        lease='lease-same-session'
+        bus_live=object()
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('eyes_auto_lease',?)",(lease,))
+        kit.AUTO_EYES.update(
+            portal={'bus':bus_live,'session':'/org/freedesktop/portal/desktop/session/t/1','node':101,'stream_id':'0','restore_token':'tok-s1','source_type':2,'identity_guaranteed':False},
+            identity=identity,scope='scope-1',test=False,target=NEW,lease=lease,deadline=kit.time.monotonic()+600,
+        )
+        with patch.object(kit,'delivery_target',return_value=NEW), patch.object(kit,'eyes_scope',return_value='scope-1'), patch.object(kit,'eyes_identity',return_value=identity), patch.object(kit,'eyes_ensure_tab',return_value=True), patch.object(kit,'eyes_verify_tab',return_value=True), patch.object(kit,'eyes_portal_capture',return_value=b'\x89PNG\r\n\x1a\n'), patch.object(kit,'eyes_image',return_value=b'\xff\xd8ok\xff\xd9'), patch.object(kit,'timed_dialog') as dlg, patch.object(kit,'eyes_preview') as prev, patch.object(kit,'speak'), patch.object(kit,'return_firefox_focus'):
+            kit.eyes_autonomous(test=False)
+            dlg.assert_not_called(); prev.assert_not_called()
+        reused_msg=self.rows("SELECT message FROM jobs WHERE id LIKE 'eyes-%' ORDER BY rowid DESC LIMIT 1")[0][0]
+        self.assertIn('misma sesión y nodo PipeWire reutilizados', reused_msg)
+        # 3. Expiry or revocation during recovery prevents selector fallback and image delivery.
+        kit.AUTO_EYES['deadline']=kit.time.monotonic()+600
+        def fail_and_revoke(source_type=2,retained=None,restore_token=None,expected_stream_id=None):
+            with contextlib.closing(kit.delivery_db()) as d,d:
+                d.execute("DELETE FROM settings WHERE key='eyes_auto_lease'")
+            raise kit.OperationError('CAPTURE_PORTAL','closed during revocation')
+        before_jobs=len(self.rows("SELECT id FROM jobs WHERE id LIKE 'eyes-%'"))
+        with patch.object(kit,'delivery_target',return_value=NEW), patch.object(kit,'eyes_scope',return_value='scope-1'), patch.object(kit,'eyes_identity',return_value=identity), patch.object(kit,'eyes_ensure_tab',return_value=True), patch.object(kit,'eyes_verify_tab',return_value=True), patch.object(kit,'eyes_portal_capture',side_effect=fail_and_revoke), patch.object(kit,'timed_dialog') as dlg, patch.object(kit,'eyes_preview') as prev:
+            with self.assertRaises(kit.OperationError): kit.eyes_autonomous(test=False)
+            dlg.assert_not_called(); prev.assert_not_called()
+        self.assertEqual(kit.AUTO_EYES, {})
+        self.assertEqual(len(self.rows("SELECT id FROM jobs WHERE id LIKE 'eyes-%'")), before_jobs)
+        # 4. Return-to-selector dialogs use real @gui_guard without deadlocking dialog.lock!
+        lease2='lease-no-deadlock'
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('eyes_auto_lease',?)",(lease2,))
+        kit.AUTO_EYES.update(
+            portal={'bus':object(),'session':'/org/freedesktop/portal/desktop/session/t/2','node':102,'stream_id':'0','restore_token':'tok-s2','source_type':2,'identity_guaranteed':False},
+            identity=identity,scope='scope-1',test=False,target=NEW,lease=lease2,deadline=kit.time.monotonic()+600,
+        )
+        lock_checks=[]
+        def assert_lock_free_then_gui(label):
+            # Verify dialog.lock is NOT held before entering @gui_guard (otherwise gui_guard would deadlock!).
+            with (self.data/'dialog.lock').open('a') as probe:
+                fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                lock_checks.append(label)
+        @kit.gui_guard
+        def guarded_dialog(*args, **kwargs):
+            self.assertTrue(kwargs.get('manual'))
+            return True
+        @kit.gui_guard
+        def guarded_preview(*args, **kwargs):
+            return 'auto'
+        def checked_dialog(*args, **kwargs):
+            assert_lock_free_then_gui('timed_dialog')
+            return guarded_dialog(*args, **kwargs)
+        def checked_preview(*args, **kwargs):
+            assert_lock_free_then_gui('eyes_preview')
+            return guarded_preview(*args, **kwargs)
+        cap_calls=[0]
+        def cap_fail_then_manual(source_type=2,retained=None,restore_token=None,expected_stream_id=None):
+            cap_calls[0]+=1
+            if cap_calls[0]==1: raise kit.OperationError('CAPTURE_PORTAL','stream ended')
+            self.assertIsNone(restore_token)
+            retained.update(bus=object(),session='/org/freedesktop/portal/desktop/session/t/3',node=103,stream_id='0',source_type=2,identity_guaranteed=False)
+            return b'\x89PNG\r\n\x1a\n'
+        with patch.object(kit,'delivery_target',return_value=NEW), patch.object(kit,'eyes_scope',return_value='scope-1'), patch.object(kit,'eyes_identity',return_value=identity), patch.object(kit,'eyes_ensure_tab',return_value=True), patch.object(kit,'eyes_verify_tab',return_value=True), patch.object(kit,'eyes_portal_capture',side_effect=cap_fail_then_manual), patch.object(kit,'eyes_image',return_value=b'\xff\xd8ok\xff\xd9'), patch.object(kit,'timed_dialog',side_effect=checked_dialog), patch.object(kit,'eyes_preview',side_effect=checked_preview), patch.object(kit,'speak'), patch.object(kit,'return_firefox_focus'):
+            kit.eyes_autonomous(test=False)
+        self.assertEqual(lock_checks, ['timed_dialog', 'eyes_preview'])
+        self.assertEqual(cap_calls[0], 2)
 
 if __name__=='__main__': unittest.main(verbosity=2)
