@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.35
+# Kit Local 0.3.0-pre2.36.36
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.35.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.36.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.35 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.36 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -315,3 +315,8 @@ Corrige la omisión de la propiedad escribible `workspace.activeWindow` cuando K
 ## .35 — Continuidad Watchdog (candidata)
 
 Desde .35, una actualización gráfica revisada y registrada por Michi Merge puede suspender una autorización Watchdog de desarrollo emitida por Kit, exclusivamente de metadatos, después de detener el monitor. El monitor nuevo acepta un traspaso una sola vez si coincide el SHA256 instalado, versión, vínculo, arranque, autorización y vencimiento. Revoca siempre las autorizaciones activas y los avisos antiguos. Solo reanuda después de instalación y recarga verificadas y recibos entregados, con identidad de lease nueva y vencimiento original. Límite de transición 600 s; cancelación, desvinculación, nueva autorización, fin de sesión, expiración, rollback o reinicio adicional impiden reanudación. No conserva autorizaciones visuales ni modalidad trabajo. .34 no prepara el marcador, por lo que la actualización inicial a .35 aún requiere reactivar Watchdog; la prueba real será .35 a una versión posterior compatible.
+
+
+## .36 — Carril de metadatos independiente (candidata)
+
+Los recibos de texto con identificador exacto queue-report (32 hex), queue-resolution (64 hex) o michi-query (32 hex), sin imagen asociada, no bloquean el orden normal si quedan uncertain o blocked. No se cambian sus estados, contenido ni evidencia; no se reintentan automáticamente. Los nuevos diagnósticos de solo lectura pueden circular por el carril independiente aunque una entrega ordinaria bloquee la cola. Una entrega claimed sigue bloqueando globalmente; las entregas ordinarias inciertas conservan la barrera, orden, revisión explícita y aislamiento entre chats. Se alinea la comprobación pasiva de foco y supervisión de cola; no se amplía la autorización visual. Se conserva el mecanismo de traspaso Watchdog de .35, pendiente de prueba real .35 a .36.

@@ -1554,28 +1554,28 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.35')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.36')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.35')
+        self.assertEqual(manifest['version'],'0.3.36.36')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.36-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.35-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.37-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.36-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.35',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.36',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.36'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.37'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.35','contentVersion':'0.3.36.35'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.36','contentVersion':'0.3.36.36'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps({'target':NEW,'lease':str(uuid.uuid4()),'seconds':30,'boot':'b','expires':9999999999,'mode':'development','scope':None}),))
-            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':35,'expires':9999999999,'remaining':2,'boot':'b'}),))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':36,'expires':9999999999,'remaining':2,'boot':'b'}),))
             d.execute("INSERT OR REPLACE INTO dispatch_review VALUES ('K-E018','ia-ag1','nuevo','0','old',?,'pending',NULL,NULL,NULL)",(NEW,))
         kit.AUTO_EYES.update({'portal':{'restore_token':'secret-token'},'lease':'old-lease'})
         with contextlib.ExitStack() as st:
@@ -2915,6 +2915,50 @@ class Michi35Handoff(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d,d:
             self.assertTrue(self.stage(d));self.startup(d);self.reload(d);self.assertFalse(kit.michi35_tick(d,self.now+301));self.assertIsNone(kit.michi35_get(d))
             self.assertTrue(self.stage(d));self.startup(d);kit.michi27_revoke_watchdog(d,reason='kit_stop');self.assertIsNone(kit.michi35_get(d))
+
+
+
+class Michi36Queue(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        for obj,name,value in ((kit,'DATA',pathlib.Path(self.tmp.name)),(host,'DATA',pathlib.Path(self.tmp.name)),(host,'gui_busy',lambda:False)):
+            p=patch.object(obj,name,value);p.start();self.addCleanup(p.stop)
+        self.call('bind',url=NEW)
+    def call(self,op,**kw):
+        with contextlib.closing(host.db_open()) as d,d:return host.handle(d,dict(op=op,**kw))
+    def add(self,ident,state,target=NEW,image=False):
+        with contextlib.closing(host.db_open()) as d,d:
+            d.execute('INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,?)',(ident,target,'fixture',state))
+            if image:d.execute('INSERT INTO images VALUES (?,?)',(ident,b'fixture'))
+    def rows(self):
+        with contextlib.closing(host.db_open()) as d:return dict(d.execute('SELECT id,state FROM jobs'))
+    def test_michi36_held_metadata_not_blocking_ordered_text(self):
+        for p,n in host.MICHI36_META_IDS:self.add(p+'a'*n,'blocked')
+        self.add('normal','pending');p=self.call('peek');self.assertFalse(p['paused']);self.assertEqual(p['id'],'normal')
+        self.assertTrue(self.call('claim',url=NEW,id='normal')['ok']);self.call('finish',id='normal',state='submitted')
+        for p,n in host.MICHI36_META_IDS:self.assertEqual(self.rows()[p+'a'*n],'blocked')
+    def test_michi36_query_lane_preserves_normal_blocker(self):
+        q='michi-query-'+'a'*32;self.add('normal-old','uncertain');self.add('normal-next','pending');self.add(q,'pending')
+        self.add('other','uncertain',OLD);p=self.call('peek');self.assertTrue(p['paused']);self.assertTrue(p['queueLane']);self.assertEqual(p['id'],q)
+        with self.assertRaises(ValueError):self.call('claim',url=NEW,id='normal-next')
+        self.assertTrue(self.call('claim',url=NEW,id=q)['ok']);self.call('finish',id=q,state='blocked');self.assertIsNone(self.call('peek')['id'])
+        self.assertEqual(self.rows(),{'normal-old':'uncertain','normal-next':'pending',q:'blocked','other':'uncertain'})
+    def test_michi36_image_and_malformed_ids_not_exempt(self):
+        self.add('queue-report-'+'a'*32,'uncertain',image=True);self.add('michi-query-'+'b'*32,'pending',image=True);self.add('michi-query-bad','pending');self.add('normal','pending')
+        p=self.call('peek');self.assertTrue(p['paused']);self.assertIsNone(p['id'])
+        with self.assertRaises(ValueError):self.call('claim',url=NEW,id='michi-query-'+'b'*32)
+    def test_michi36_claimed_global_barrier_unchanged(self):
+        self.add('queue-report-'+'a'*32,'claimed',OLD);self.add('michi-query-'+'b'*32,'pending');p=self.call('peek');self.assertTrue(p['paused']);self.assertIsNone(p['id'])
+    def test_michi36_supervision_and_focus_consistent(self):
+        self.add('michi-query-'+'a'*32,'uncertain');self.add('queue-report-'+'b'*32,'blocked');self.add('normal','pending')
+        self.assertIsNone(kit.michi30_queue_supervise())
+        with contextlib.closing(kit.delivery_db()) as d:
+            self.assertTrue(kit.michi31_activation_allowed(d,NEW,'delivery','normal',('passive',None),True))
+        self.add('normal-old','uncertain')
+        with contextlib.closing(kit.delivery_db()) as d:
+            self.assertFalse(kit.michi31_activation_allowed(d,NEW,'delivery','normal',('passive',None),True))
+    def test_michi36_invalid_metadata_blocker_kept(self):
+        self.add('michi-query-not-a-receipt','blocked');self.add('normal','pending');p=self.call('peek');self.assertTrue(p['paused']);self.assertIsNone(p['id'])
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
