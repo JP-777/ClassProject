@@ -206,7 +206,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.29-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.30-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -232,7 +232,7 @@ function downloadClick(m) {
 
 function michi21Assessment(codes, bodyText='') {
   const raw=codes;
-  const reserved=x=>/^<<<(?:KIT-|COMMIT(?:\s|$)|BASE(?:\s|$)|ARCHIVO(?:\s|$)|MOVER(?:\s|$)|EDIT(?:\s|$))/.test(x);
+  const reserved=x=>/^<<<(?:KIT-|COMMIT(?:\s|$)|BASE(?:\s|$)|ARCHIVO(?:\s|$)|MOVER(?:\s|$)|EDIT(?:\s|$)|INSERTAR(?:\s|$)|ANCLA(?:\s|$)|CONTENIDO(?:\s|$))/.test(x);
   const suspicious=raw.filter(x=>reserved(x.trim()));
   const valid=raw.filter(isAutoBlock);
   if(valid.length>1 || (valid.length===1 && suspicious.some(x=>!isAutoBlock(x)))) return 'AMBIGUOUS_BLOCK';
@@ -277,19 +277,50 @@ function isAutoBlock(s) {
     return new Set(paths).size===paths.length && paths.every(p=>/^docs\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.md(?:#L[1-9][0-9]*-L[1-9][0-9]*)?$/.test(p) && !p.split('#')[0].split('/').some(x=>x==='.' || x==='..' || x==='.git'));
   }
   if (!/^<<<COMMIT kit: \S.*$/.test(lines[0]) || !/^<<<BASE [0-9a-f]{40}$/.test(lines[1] || '')) return false;
-  let inFile=false, count=0;
+  const validDocPath=p=>/^docs\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.md$/.test(p) && !p.split('/').some(x=>x==='.' || x==='..' || x==='.git');
+  let mode='none', count=0, inserts=0, anchorLines=0, anchorNonEmpty=false, contentNonEmpty=false;
   let editHeader=true;
   for (const line of lines.slice(2)) {
-    if(editHeader && /^<<<EDIT docs\/[A-Za-z0-9_./-]+\.md [0-9]{1,6} [0-9]{1,6} [a-f0-9]{64} [a-f0-9]{64}>>>$/.test(line)) continue;
+    if(editHeader && /^<<<EDIT (docs\/[A-Za-z0-9_./-]+\.md) [0-9]{1,6} [0-9]{1,6} [a-f0-9]{64} [a-f0-9]{64}>>>$/.test(line)) {
+      const m=/^<<<EDIT (docs\/[A-Za-z0-9_./-]+\.md) /.exec(line);
+      if (!m || !validDocPath(m[1])) return false;
+      continue;
+    }
     editHeader=false;
-    if (inFile) {
-      if (line.trimEnd()==='>>>FIN') { inFile=false; count++; }
-      else if (/^<<<(?:COMMIT|BASE|ARCHIVO|MOVER) /.test(line)) return false;
-    } else if (/^<<<ARCHIVO docs\/[A-Za-z0-9_.\/-]+\.md$/.test(line)) inFile=true;
-    else if (/^<<<MOVER docs\/comunicaciones\/privado\/encargos\/activos\/[^/\s]+\.md docs\/comunicaciones\/privado\/encargos\/terminados\/\d{4}-(?:0[1-9]|1[0-2])\/[^/\s]+\.md$/.test(line)) count++;
+    if (mode==='file') {
+      if (line.trimEnd()==='>>>FIN') { mode='none'; count++; }
+      else if (/^<<<(?:COMMIT|BASE|ARCHIVO|MOVER|INSERTAR) /.test(line)) return false;
+    } else if (mode==='insert_wait_anchor') {
+      if (line!=='<<<ANCLA') return false;
+      mode='insert_anchor'; anchorLines=0; anchorNonEmpty=false;
+    } else if (mode==='insert_anchor') {
+      if (line.trimEnd()==='>>>FIN-ANCLA') {
+        if (anchorLines<1 || anchorLines>50 || !anchorNonEmpty) return false;
+        mode='insert_wait_content';
+      } else if (/^<<<(?:COMMIT|BASE|ARCHIVO|MOVER|EDIT|INSERTAR) /.test(line) || line==='<<<ANCLA' || line==='<<<CONTENIDO' || line.trimEnd()==='>>>FIN') return false;
+      else { anchorLines++; if (line.trim()) anchorNonEmpty=true; }
+    } else if (mode==='insert_wait_content') {
+      if (line!=='<<<CONTENIDO') return false;
+      mode='insert_content'; contentNonEmpty=false;
+    } else if (mode==='insert_content') {
+      if (line.trimEnd()==='>>>FIN') {
+        if (!contentNonEmpty) return false;
+        mode='none'; count++; inserts++;
+        if (inserts>20) return false;
+      } else if (/^<<<(?:COMMIT|BASE|ARCHIVO|MOVER|EDIT|INSERTAR) /.test(line) || line==='<<<ANCLA' || line==='<<<CONTENIDO' || line.trimEnd()==='>>>FIN-ANCLA') return false;
+      else if (line.trim()) contentNonEmpty=true;
+    } else if (/^<<<ARCHIVO (docs\/[A-Za-z0-9_./-]+\.md)$/.test(line)) {
+      const m=/^<<<ARCHIVO (docs\/[A-Za-z0-9_./-]+\.md)$/.exec(line);
+      if (!m || !validDocPath(m[1])) return false;
+      mode='file';
+    } else if (/^<<<INSERTAR (docs\/[A-Za-z0-9_./-]+\.md) [a-f0-9]{64} (?:ANTES|DESPUES)$/.test(line)) {
+      const m=/^<<<INSERTAR (docs\/[A-Za-z0-9_./-]+\.md) /.exec(line);
+      if (!m || !validDocPath(m[1])) return false;
+      mode='insert_wait_anchor';
+    } else if (/^<<<MOVER docs\/comunicaciones\/privado\/encargos\/activos\/[^/\s]+\.md docs\/comunicaciones\/privado\/encargos\/terminados\/\d{4}-(?:0[1-9]|1[0-2])\/[^/\s]+\.md$/.test(line)) count++;
     else if (line.trim()) return false;
   }
-  return !inFile && count>0;
+  return mode==='none' && count>0;
 }
 function lastUser() { return [...document.querySelectorAll(userActions)].filter(visible).at(-1) || null; }
 function latestAssistantCodes(user) {
@@ -518,7 +549,7 @@ async function autoScan(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.28'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.29'});
   if (m.op === 'watchdogProbe') return Promise.resolve(michi26Probe(m));
   if (m.op === 'autoScan') return autoScan(m);
   if (m.op === 'downloadClick') return Promise.resolve(downloadClick(m));
