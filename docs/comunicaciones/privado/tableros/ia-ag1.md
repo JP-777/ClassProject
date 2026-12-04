@@ -2,11 +2,11 @@
 
 ## En curso
 
-(nada)
+- [K-E019](../encargos/activos/K-E019-cierre-autonomia-30.md) · Kit Local · Cierre de autonomía .30 · alta
 
 ## Pendientes
 
-- [K-E019](../encargos/activos/K-E019-cierre-autonomia-30.md) · Kit Local · Cierre de autonomía .30 · alta
+(nada)
 
 ## Bloqueados
 
