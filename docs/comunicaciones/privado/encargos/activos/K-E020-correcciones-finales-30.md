@@ -3,7 +3,7 @@ id: K-E020
 titulo: Kit Local · Correcciones finales de autonomía .30
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: alta
 contexto: nuevo
 creado: 2026-12-04
