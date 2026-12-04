@@ -3,7 +3,7 @@ id: K-E018
 titulo: Kit Local · Inserciones documentales verificables
 para: ia-ag1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: alta
 contexto: nuevo
 creado: 2026-12-03

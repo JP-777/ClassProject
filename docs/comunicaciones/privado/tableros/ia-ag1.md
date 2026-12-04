@@ -2,11 +2,11 @@
 
 ## En curso
 
-(nada)
+- [K-E018](../encargos/activos/K-E018-inserciones-documentales.md) · Kit Local · Inserciones documentales verificables · alta
 
 ## Pendientes
 
-- [K-E018](../encargos/activos/K-E018-inserciones-documentales.md) · Kit Local · Inserciones documentales verificables · alta
+(nada)
 
 ## Bloqueados
 
