@@ -1554,28 +1554,28 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.37')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.38')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.37')
+        self.assertEqual(manifest['version'],'0.3.36.38')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.38-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.37-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.39-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.38-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.37',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.38',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.38'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.39'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.37','contentVersion':'0.3.36.37'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.38','contentVersion':'0.3.36.38'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps({'target':NEW,'lease':str(uuid.uuid4()),'seconds':30,'boot':'b','expires':9999999999,'mode':'development','scope':None}),))
-            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':37,'expires':9999999999,'remaining':2,'boot':'b'}),))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':38,'expires':9999999999,'remaining':2,'boot':'b'}),))
             d.execute("INSERT OR REPLACE INTO dispatch_review VALUES ('K-E018','ia-ag1','nuevo','0','old',?,'pending',NULL,NULL,NULL)",(NEW,))
         kit.AUTO_EYES.update({'portal':{'restore_token':'secret-token'},'lease':'old-lease'})
         with contextlib.ExitStack() as st:
@@ -2593,6 +2593,67 @@ class Michi30Autonomy(unittest.TestCase):
         self.assertEqual(lock_checks, ['timed_dialog', 'eyes_preview'])
         self.assertEqual(cap_calls[0], 2)
 
+
+
+    def test_michi38_retry_same_session_and_node(self):
+        identity=('org.kde.konsole',':1.7','/Sessions/1','/Windows/1')
+        counts=[0,0];select=[]
+        def fail_open(): counts[0]+=1;return False
+        def no_sample(): counts[1]+=1;return counts[1]==1
+        mods,make_bus=self._fake_portal_modules(fail_open=fail_open,sample_none=no_sample,observed_select=select)
+        bus=make_bus();retained={'bus':bus,'session':'/org/freedesktop/portal/desktop/session/1_99/live','node':12,'source_type':2,'identity_guaranteed':False}
+        kit.AUTO_EYES.update(portal=retained,identity=identity)
+        previous=kit.michi25_portal_identity(retained)
+        with patch.dict(sys.modules,mods),patch.object(kit,'eyes_auto_valid',return_value=True),patch.object(kit,'eyes_identity',return_value=identity),patch.object(kit,'eyes_verify_tab',return_value=True):
+            png=kit.eyes_portal_capture(retained=retained)
+        self.assertTrue(png.startswith(b'\x89PNG'));self.assertEqual(counts,[2,2]);self.assertEqual(select,[])
+        self.assertFalse(bus.closed);self.assertEqual(bus.created,[]);self.assertEqual(kit.michi25_portal_identity(retained),previous)
+        self.assertEqual(kit.michi25_portal_evidence(retained,previous),'recovered');self.assertIn('reintento',kit.michi25_capture_note('recovered','lease',False))
+
+    def test_michi38_no_retry_without_bound_authorization(self):
+        counts=[0]
+        def no_sample(): counts[0]+=1;return True
+        mods,make_bus=self._fake_portal_modules(fail_open=lambda:False,sample_none=no_sample)
+        bus=make_bus();retained={'bus':bus,'session':'/org/freedesktop/portal/desktop/session/1_99/live','node':12}
+        with patch.dict(sys.modules,mods),patch.object(kit,'eyes_auto_valid',return_value=True):
+            with self.assertRaises(kit.OperationError) as e: kit.eyes_portal_capture(retained=retained)
+        self.assertEqual(e.exception.code,'CAPTURE_PORTAL');self.assertEqual(counts,[1]);self.assertTrue(bus.closed)
+
+    def test_michi38_retry_exhausted_preserves_restore_evidence(self):
+        identity=('org.kde.konsole',':1.7','/Sessions/1','/Windows/1');counts=[0]
+        def no_sample(): counts[0]+=1;return True
+        mods,make_bus=self._fake_portal_modules(fail_open=lambda:False,sample_none=no_sample)
+        bus=make_bus();retained={'bus':bus,'session':'/org/freedesktop/portal/desktop/session/1_99/live','node':12,'restore_token':'tok','stream_id':'win','portal_version':6}
+        kit.AUTO_EYES.update(portal=retained,identity=identity)
+        with patch.dict(sys.modules,mods),patch.object(kit,'eyes_auto_valid',return_value=True),patch.object(kit,'eyes_identity',return_value=identity),patch.object(kit,'eyes_verify_tab',return_value=True):
+            with self.assertRaises(kit.OperationError) as e: kit.eyes_portal_capture(retained=retained)
+        self.assertEqual(e.exception.code,'CAPTURE_PORTAL');self.assertEqual(counts,[2]);self.assertTrue(bus.closed);self.assertEqual(retained['restore_token'],'tok');self.assertNotIn('session',retained)
+
+    def test_michi38_revocation_before_retry_prevents_second_open(self):
+        counts=[0]
+        def fail_open(): counts[0]+=1;return False
+        mods,make_bus=self._fake_portal_modules(fail_open=fail_open,sample_none=lambda:True)
+        bus=make_bus();retained={'bus':bus,'session':'/org/freedesktop/portal/desktop/session/1_99/live','node':12}
+        with patch.dict(sys.modules,mods),patch.object(kit,'michi38_retry_allowed',side_effect=[True,False]):
+            with self.assertRaises(kit.OperationError) as e: kit.eyes_portal_capture(retained=retained)
+        self.assertEqual(e.exception.code,'AGENT_TAB_UNVERIFIED');self.assertEqual(counts,[1]);self.assertTrue(bus.closed)
+
+    def test_michi38_revocation_during_retry_prevents_image(self):
+        counts=[0]
+        def no_sample(): counts[0]+=1;return counts[0]==1
+        mods,make_bus=self._fake_portal_modules(fail_open=lambda:False,sample_none=no_sample)
+        bus=make_bus();retained={'bus':bus,'session':'/org/freedesktop/portal/desktop/session/1_99/live','node':12}
+        with patch.dict(sys.modules,mods),patch.object(kit,'michi38_retry_allowed',side_effect=[True,True,False]):
+            with self.assertRaises(kit.OperationError) as e: kit.eyes_portal_capture(retained=retained)
+        self.assertEqual(e.exception.code,'AGENT_TAB_UNVERIFIED');self.assertEqual(counts,[2]);self.assertTrue(bus.closed);self.assertEqual(retained,{})
+
+    def test_michi38_new_selection_never_retries(self):
+        counts=[0]
+        def no_sample(): counts[0]+=1;return True
+        mods,_=self._fake_portal_modules(fail_open=lambda:False,sample_none=no_sample)
+        with patch.dict(sys.modules,mods),patch.object(kit,'michi38_retry_allowed',return_value=True) as guard:
+            with self.assertRaises(kit.KitError): kit.eyes_portal_capture()
+        self.assertEqual(counts,[1]);guard.assert_not_called()
 
 
 class Michi31Voice(unittest.TestCase):

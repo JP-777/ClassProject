@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.37
+# Kit Local 0.3.0-pre2.36.38
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.37.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.38.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.37 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.38 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -325,3 +325,8 @@ Los recibos de texto con identificador exacto queue-report (32 hex), queue-resol
 ## .37 — Diagnóstico y arranque acotado de audio (candidata)
 
 KIT-DIAG-LOCAL añade conectividad del núcleo PipeWire y servidor Pulse mediante pw-cli info 0 y pactl info, exclusivamente si el servicio correspondiente está activo. Devuelve solo categorías; descarta salidas. No demuestra que un flujo de captura concreto funcione. KIT-AUDIO-START SERVICIO NONCE admite únicamente pipewire, pipewire-pulse o wireplumber. Transporte nativo vinculado, nonce de un solo uso, guardas de Doctor/Eyes/dispatch/entregas y flujo, confirmación cancelable de 15 s, relectura de estado y LoadState=loaded. Solo solicita start de una unidad inactiva o fallida, con job-mode=fail; nunca restart, stop, reset-failed, root o cambio de configuración. systemd puede iniciar dependencias. Un servicio activo produce no_change. Verifica is-active después; timeout o resultado dudoso se conserva como unconfirmed, sin reintento automático. No autoriza captura ni repara por sí solo un flujo roto de Eyes. No se provocará una caída real para probarlo.
+
+
+## .38 — Reintento acotado del flujo PipeWire de Eyes (candidata)
+
+Si una captura de ventana retenida no inicia GStreamer o no entrega una muestra, se permite un único reintento con nuevo descriptor remoto y pipeline en la misma sesión y nodo del portal. Solo si es el objeto de la autorización Eyes vigente, coinciden identidad de Konsole y pestaña verificada y se vuelve a comprobar antes y después. No se reintentan errores D-Bus, primeras capturas, captura de pantalla ni restauraciones entre sesiones. No se abre selector ni se reinicia servicio por el reintento. Si falla, se conserva la ruta previa de restauración verificable o selección manual, sin entregar imagen tras revocación. El recibo de captura distingue reintento exitoso. Las pruebas simuladas no certifican recuperación en KDE real.
