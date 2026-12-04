@@ -1184,4 +1184,270 @@ class Michi28PR(unittest.TestCase):
                 gh.assert_called_once();self.assertIn('POST',gh.call_args.args)
                 with contextlib.closing(kit.delivery_db()) as d:self.assertEqual(d.execute('SELECT state FROM michi21_build WHERE head=?',(head,)).fetchone(),('creating' if fail else 'registered',))
 
+
+class Michi29Inserts(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.root=pathlib.Path(self.tmp.name)
+        self.engine=HERE.parent/'kit-aplicar.py'
+        self.decision_doc=(
+            '# Registro de decisiones\n\n'
+            '| Fecha | Tema | Decisión | Estado |\n'
+            '|---|---|---|---|\n'
+            '| 2026-12-03 | Publicación de encargos en Kit Local | automática con cuenta regresiva | Decidida |\n'
+        )
+    def make_repo(self, files, symlinks=()):
+        origin=self.root/('origin-'+uuid.uuid4().hex[:8])
+        origin.mkdir()
+        subprocess.run(['git','init','--initial-branch=main',str(origin)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        for k,v in [('user.name','Test'),('user.email','test@classproject.invalid')]:
+            subprocess.run(['git','config',k,v],cwd=origin,check=True)
+        eng=origin/'tools/kit-aplicar.py'; eng.parent.mkdir(parents=True,exist_ok=True); eng.write_bytes(self.engine.read_bytes())
+        for rel,content in files.items():
+            p=origin/rel; p.parent.mkdir(parents=True,exist_ok=True)
+            if isinstance(content,bytes): p.write_bytes(content)
+            else: p.write_text(content,encoding='utf-8',newline='')
+        for rel,target in symlinks:
+            p=origin/rel; p.parent.mkdir(parents=True,exist_ok=True); p.symlink_to(target)
+        subprocess.run(['git','add','-A'],cwd=origin,check=True)
+        subprocess.run(['git','commit','-m','base'],cwd=origin,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        sha=subprocess.run(['git','rev-parse','HEAD'],cwd=origin,check=True,text=True,stdout=subprocess.PIPE).stdout.strip()
+        return origin,sha
+    def insert_block(self, sha, path, orig_bytes, position, anchor, content, msg='insercion verificable', extra=''):
+        digest=hashlib.sha256(orig_bytes if isinstance(orig_bytes,bytes) else orig_bytes.encode('utf-8')).hexdigest()
+        return (
+            f'<<<COMMIT kit: {msg}\n'
+            f'<<<BASE {sha}\n'
+            f'<<<INSERTAR {path} {digest} {position}\n'
+            f'<<<ANCLA\n{anchor}\n>>>FIN-ANCLA\n'
+            f'<<<CONTENIDO\n{content}\n>>>FIN\n'
+            + extra
+        )
+    def test_michi29_large_document_before_and_after_preserves_all_lines(self):
+        large=''.join(['# Guía extensa\n\n']+[f'## Sección {i:04d}\n\nContenido estable de la sección {i:04d}.\n\n' for i in range(1,625)]+['## Cierre\nFin del documento.\n'])
+        orig_lines=large.splitlines(keepends=True)
+        self.assertGreater(len(orig_lines),2400)
+        origin,sha=self.make_repo({'docs/guia-extensa.md':large,'docs/03-registro-de-decisiones.md':self.decision_doc})
+        snap=kit.read_snapshot(origin,['docs/guia-extensa.md#L1-L10'],fetch=str(origin))
+        self.assertIn('Base: '+sha,snap)
+        self.assertIn('SHA256: '+hashlib.sha256(large.encode('utf-8')).hexdigest(),snap)
+        raw_before=self.insert_block(sha,'docs/guia-extensa.md',large,'ANTES','## Sección 0300\n\nContenido estable de la sección 0300.','## Sección 0299B\n\nTexto nuevo verificado.\n')
+        parsed=kit.michi21_parse(raw_before)
+        with tempfile.TemporaryDirectory() as td:
+            work,base_sha,new_sha,diff,forced=kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,parsed,lambda *_:False)
+            self.assertEqual(base_sha,sha); self.assertNotEqual(new_sha,sha); self.assertFalse(forced)
+            self.assertEqual(parsed.validated,{'explicit':True,'history':False})
+            reconstructed=(work/'docs/guia-extensa.md').read_text(encoding='utf-8')
+            new_lines=reconstructed.splitlines(keepends=True)
+            self.assertEqual(len(new_lines),len(orig_lines)+4)
+            idx=orig_lines.index('## Sección 0300\n')
+            self.assertEqual(new_lines[:idx]+new_lines[idx+4:],orig_lines)
+            self.assertIn('+Texto nuevo verificado.',diff)
+            self.assertFalse(any(l.startswith('-') and not l.startswith('---') for l in diff.splitlines()))
+        raw_after=self.insert_block(sha,'docs/guia-extensa.md',large,'DESPUES','## Cierre\nFin del documento.','\n## Anexo final\nAgregado al cierre.')
+        parsed_after=kit.michi21_parse(raw_after)
+        with tempfile.TemporaryDirectory() as td:
+            work,_,new_sha,diff,forced=kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,parsed_after,lambda *_:False)
+            self.assertFalse(forced)
+            reconstructed=(work/'docs/guia-extensa.md').read_text(encoding='utf-8')
+            self.assertTrue(reconstructed.startswith(large))
+            self.assertTrue(reconstructed.endswith('\n## Anexo final\nAgregado al cierre.\n'))
+    def test_michi29_protected_history_implicit_vs_middle(self):
+        canal='# Canal Cat-Kit\n\n## Abiertos\n\n### K-011 · Kit → Cat · aviso · abierto\n2026-12-03\nResumen previo.\n'
+        bitacora='# Bitácora\n\n> Actualizado: 2026-12-03\n\n## Entradas\n\n### 2026-12-03 · Kit\n\n- Decidido: cierre .28.\n\n### 2026-12-02 · Cat\n\n- Decidido: base previa.\n'
+        origin,sha=self.make_repo({
+            'docs/comunicaciones/privado/canales/cat-kit.md':canal,
+            'docs/04-bitacora-y-traspaso.md':bitacora,
+            'docs/03-registro-de-decisiones.md':self.decision_doc,
+        })
+        # Top boundary insertion in protected channel is implicit (not history rewrite)
+        raw_top=self.insert_block(sha,'docs/comunicaciones/privado/canales/cat-kit.md',canal,'ANTES','### K-011 · Kit → Cat · aviso · abierto','### K-012 · Kit → Cat · aviso · abierto\n2026-12-03\nNueva entrada.\n')
+        p_top=kit.michi21_parse(raw_top)
+        with tempfile.TemporaryDirectory() as td:
+            work,_,_,_,forced=kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,p_top,lambda *_:False)
+            self.assertFalse(forced)
+            self.assertEqual(p_top.validated,{'explicit':False,'history':False})
+            manual,seconds,_=kit.publication_policy(work,sha,p_top.effective,False)
+            self.assertFalse(manual); self.assertEqual(seconds,15)
+        # Middle insertion in protected log triggers HISTORIAL PROTEGIDO (history=True -> 30 s)
+        raw_mid=self.insert_block(sha,'docs/04-bitacora-y-traspaso.md',bitacora,'DESPUES','- Decidido: base previa.','- Nota histórica intercalada.')
+        p_mid=kit.michi21_parse(raw_mid)
+        with tempfile.TemporaryDirectory() as td:
+            work,_,_,_,forced=kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,p_mid,lambda *_:False)
+            self.assertFalse(forced)
+            self.assertEqual(p_mid.validated,{'explicit':True,'history':True})
+        # New row at top of decision table is implicit
+        raw_dec=self.insert_block(sha,'docs/03-registro-de-decisiones.md',self.decision_doc,'ANTES','| 2026-12-03 | Publicación de encargos en Kit Local | automática con cuenta regresiva | Decidida |','| 2026-12-04 | Inserciones verificables | Aprobado en pruebas | Pendiente |')
+        p_dec=kit.michi21_parse(raw_dec)
+        with tempfile.TemporaryDirectory() as td:
+            kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,p_dec,lambda *_:False)
+            self.assertEqual(p_dec.validated,{'explicit':False,'history':False})
+    def test_michi29_rejects_old_base_hash_mismatch_and_missing_file(self):
+        doc='# Doc\n\n## Sección A\nContenido.\n'
+        origin,sha=self.make_repo({'docs/doc.md':doc,'docs/03-registro-de-decisiones.md':self.decision_doc})
+        # Stale base
+        raw_old=self.insert_block('0'*40,'docs/doc.md',doc,'DESPUES','## Sección A','Nuevo párrafo.')
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(kit.OperationError) as e:
+                kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,kit.michi21_parse(raw_old),lambda *_:False)
+            self.assertEqual(e.exception.code,'BASE_MISMATCH')
+        # Wrong original SHA-256
+        raw_hash=self.insert_block(sha,'docs/doc.md','otro contenido distinto','DESPUES','## Sección A','Nuevo párrafo.')
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(kit.Michi21ValidationError) as e:
+                kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,kit.michi21_parse(raw_hash),lambda *_:False)
+            self.assertEqual(e.exception.validator_code,'INSERT_HASH_MISMATCH')
+            self.assertNotIn('Contenido.',kit.michi21_validation_report(e.exception))
+        # Missing file in base
+        raw_missing=self.insert_block(sha,'docs/no-existe.md',doc,'DESPUES','## Sección A','Nuevo párrafo.')
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(kit.Michi21ValidationError) as e:
+                kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,kit.michi21_parse(raw_missing),lambda *_:False)
+            self.assertEqual(e.exception.validator_code,'INSERT_MISSING_FILE')
+    def test_michi29_rejects_ambiguous_missing_and_invalid_anchors(self):
+        doc='# Doc\n\n## Parte 1\n---\nTexto 1.\n\n## Parte 2\n---\nTexto 2.\n'
+        origin,sha=self.make_repo({'docs/doc.md':doc,'docs/03-registro-de-decisiones.md':self.decision_doc})
+        # Ambiguous single-line anchor ('---' appears twice)
+        raw_amb=self.insert_block(sha,'docs/doc.md',doc,'DESPUES','---','Nuevo bloque.')
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(kit.Michi21ValidationError) as e:
+                kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,kit.michi21_parse(raw_amb),lambda *_:False)
+            self.assertEqual(e.exception.validator_code,'AMBIGUOUS_ANCHOR')
+            self.assertEqual(e.exception.details[0]['matches'],2)
+        # Missing anchor
+        raw_miss=self.insert_block(sha,'docs/doc.md',doc,'DESPUES','## Parte inexistente','Nuevo bloque.')
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(kit.Michi21ValidationError) as e:
+                kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,kit.michi21_parse(raw_miss),lambda *_:False)
+            self.assertEqual(e.exception.validator_code,'ANCHOR_NOT_FOUND')
+        # Multi-line anchor disambiguates cleanly
+        raw_unique=self.insert_block(sha,'docs/doc.md',doc,'DESPUES','## Parte 2\n---','Nuevo bloque en parte 2.')
+        with tempfile.TemporaryDirectory() as td:
+            work,_,_,_,forced=kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,kit.michi21_parse(raw_unique),lambda *_:False)
+            self.assertFalse(forced)
+            self.assertIn('## Parte 2\n---\nNuevo bloque en parte 2.\nTexto 2.\n',(work/'docs/doc.md').read_text(encoding='utf-8'))
+        # Empty / whitespace-only / oversized anchor rejected at parse
+        for bad_anchor in ('','   ','\n'.join(f'linea {i}' for i in range(51))):
+            raw_bad=self.insert_block(sha,'docs/doc.md',doc,'DESPUES',bad_anchor,'Texto.')
+            with self.assertRaises(kit.Michi21ValidationError): kit.michi21_parse(raw_bad)
+    def test_michi29_rejects_duplicates_and_conflicting_targets(self):
+        doc='# Doc\n\n## Sección 1\nElemento existente.\n\n## Sección 2\nOtro.\n'
+        origin,sha=self.make_repo({'docs/doc.md':doc,'docs/03-registro-de-decisiones.md':self.decision_doc})
+        digest=hashlib.sha256(doc.encode('utf-8')).hexdigest()
+        # Duplicate content already present in document
+        raw_dup_content=self.insert_block(sha,'docs/doc.md',doc,'DESPUES','## Sección 2','Elemento existente.')
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(kit.Michi21ValidationError) as e:
+                kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,kit.michi21_parse(raw_dup_content),lambda *_:False)
+            self.assertEqual(e.exception.validator_code,'DUPLICATE_INSERTION')
+        # Duplicate target path across two <<<INSERTAR blocks
+        raw_dup_target=self.insert_block(sha,'docs/doc.md',doc,'DESPUES','## Sección 1','Uno.',extra=f'<<<INSERTAR docs/doc.md {digest} DESPUES\n<<<ANCLA\n## Sección 2\n>>>FIN-ANCLA\n<<<CONTENIDO\nDos.\n>>>FIN\n')
+        with self.assertRaises(kit.Michi21ValidationError) as e: kit.michi21_parse(raw_dup_target)
+        self.assertEqual(e.exception.validator_code,'DUPLICATE_TARGET')
+        # Conflicting <<<INSERTAR + <<<ARCHIVO on same path
+        raw_conflict=self.insert_block(sha,'docs/doc.md',doc,'DESPUES','## Sección 1','Uno.',extra='<<<ARCHIVO docs/doc.md\n# Otro\n>>>FIN\n')
+        with self.assertRaises(kit.Michi21ValidationError) as e: kit.michi21_parse(raw_conflict)
+        self.assertEqual(e.exception.validator_code,'DUPLICATE_TARGET')
+        # Conflicting <<<EDIT on <<<INSERTAR target
+        raw_edit_conflict=f'<<<COMMIT kit: bad\n<<<BASE {sha}\n<<<EDIT docs/doc.md 0 0 {"a"*64} {"b"*64}>>>\n<<<INSERTAR docs/doc.md {digest} DESPUES\n<<<ANCLA\n## Sección 1\n>>>FIN-ANCLA\n<<<CONTENIDO\nUno.\n>>>FIN\n'
+        with self.assertRaises(kit.Michi21ValidationError) as e: kit.michi21_parse(raw_edit_conflict)
+        self.assertEqual(e.exception.validator_code,'INVALID_INTENT')
+        # Conflicting <<<MOVER + <<<INSERTAR on same path
+        act='docs/comunicaciones/privado/encargos/activos/K-E099-test.md'
+        done='docs/comunicaciones/privado/encargos/terminados/2026-12/K-E099-test.md'
+        raw_move_conflict=f'<<<COMMIT kit: bad\n<<<BASE {sha}\n<<<MOVER {act} {done}\n<<<INSERTAR {done} {digest} DESPUES\n<<<ANCLA\n## Sección 1\n>>>FIN-ANCLA\n<<<CONTENIDO\nUno.\n>>>FIN\n'
+        with self.assertRaises(kit.Michi21ValidationError) as e: kit.michi21_parse(raw_move_conflict)
+        self.assertEqual(e.exception.validator_code,'DUPLICATE_TARGET')
+    def test_michi29_rejects_forbidden_routes_and_symlinks(self):
+        sha='a'*40; h='b'*64
+        for bad_path in ('tools/kit-local/kit-local.py','.github/workflows/ci.yml','docs/../AGENTS.md','docs/.git/config','docs/a/./b.md','docs/script.py','/etc/passwd'):
+            raw=f'<<<COMMIT kit: bad route\n<<<BASE {sha}\n<<<INSERTAR {bad_path} {h} DESPUES\n<<<ANCLA\nlinea\n>>>FIN-ANCLA\n<<<CONTENIDO\nnueva\n>>>FIN\n'
+            with self.assertRaises(kit.Michi21ValidationError) as e: kit.michi21_parse(raw)
+            self.assertEqual(e.exception.validator_code,'INVALID_ROUTE')
+            self.assertNotIn(bad_path,kit.michi21_validation_report(e.exception))
+        # Symlink stored in Git is rejected
+        origin,sha_sym=self.make_repo({'docs/real.md':'# Real\n','docs/03-registro-de-decisiones.md':self.decision_doc},symlinks=[('docs/link.md','real.md')])
+        raw_sym=self.insert_block(sha_sym,'docs/link.md','# Real\n','DESPUES','# Real','Nuevo.')
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(kit.Michi21ValidationError) as e:
+                kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,kit.michi21_parse(raw_sym),lambda *_:False)
+            self.assertEqual(e.exception.validator_code,'INSERT_FORMAT_UNSUPPORTED')
+    def test_michi29_rejects_unsupported_formats_and_size_limits(self):
+        for name,raw_bytes in [
+            ('crlf',b'# Doc\r\nLinea.\r\n'),
+            ('no_eof_nl',b'# Doc\nLinea.'),
+            ('trailing_blank',b'# Doc\nLinea.\n\n'),
+            ('contains_fin',b'# Doc\n>>>FIN\nLinea.\n'),
+        ]:
+            origin,sha=self.make_repo({'docs/doc.md':raw_bytes,'docs/03-registro-de-decisiones.md':self.decision_doc})
+            raw=self.insert_block(sha,'docs/doc.md',raw_bytes,'DESPUES','# Doc','Nuevo.')
+            with tempfile.TemporaryDirectory() as td:
+                with self.assertRaises(kit.Michi21ValidationError,msg=name) as e:
+                    kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,kit.michi21_parse(raw),lambda *_:False)
+                self.assertEqual(e.exception.validator_code,'INSERT_FORMAT_UNSUPPORTED')
+        # Trailing blank line when inserting at EOF is rejected to prevent silent stripping by kit-aplicar.py
+        doc='# Doc\nFin.\n'
+        origin,sha=self.make_repo({'docs/doc.md':doc,'docs/03-registro-de-decisiones.md':self.decision_doc})
+        raw_eof_blank=self.insert_block(sha,'docs/doc.md',doc,'DESPUES','Fin.','Nuevo.\n')
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(kit.Michi21ValidationError) as e:
+                kit.prepare(pathlib.Path(td),str(origin),('Test','test@classproject.invalid'),self.engine,kit.michi21_parse(raw_eof_blank),lambda *_:False)
+            self.assertEqual(e.exception.validator_code,'INSERT_FORMAT_UNSUPPORTED')
+        # Document exceeding 6000 lines is rejected with CONTENT_LIMIT
+        huge=''.join(f'Linea {i}\n' for i in range(6005))
+        origin_h,sha_h=self.make_repo({'docs/huge.md':huge,'docs/03-registro-de-decisiones.md':self.decision_doc})
+        raw_huge=self.insert_block(sha_h,'docs/huge.md',huge,'DESPUES','Linea 1','Extra.')
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(kit.Michi21ValidationError) as e:
+                kit.prepare(pathlib.Path(td),str(origin_h),('Test','test@classproject.invalid'),self.engine,kit.michi21_parse(raw_huge),lambda *_:False)
+            self.assertEqual(e.exception.validator_code,'CONTENT_LIMIT')
+    def test_michi29_combined_insert_and_new_file_preserves_diff_and_timers(self):
+        doc='# Informe\n\n## Sección 1\nTexto original.\n'
+        origin,sha=self.make_repo({'docs/informe.md':doc,'docs/03-registro-de-decisiones.md':self.decision_doc})
+        raw=self.insert_block(sha,'docs/informe.md',doc,'DESPUES','Texto original.','\n## Sección 2\nInsertado.',extra='<<<ARCHIVO docs/nuevo.md\n# Nuevo\nContenido.\n>>>FIN\n')
+        seen={}
+        def fake_confirm(preview,manual,seconds,reason,approval):
+            seen['text']=preview.read_text(encoding='utf-8'); seen['manual']=manual; seen['seconds']=seconds; seen['reason']=reason
+            return False  # Cancel before push to verify preview & timer without touching remotes
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)),patch.object(kit,'log'),patch.object(kit,'notify'),patch.object(kit,'speak'),patch.object(kit,'repo_info',return_value=(str(origin),str(origin),('Test','test@classproject.invalid'),self.engine)),patch.object(kit,'sync_checkout',return_value='ok'),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'queue_delivery'),patch.object(kit,'confirm_publication',side_effect=fake_confirm):
+            with contextlib.closing(kit.history()) as db:
+                kit.handle(raw,hashlib.sha256(raw.encode()).hexdigest(),db,native_target=NEW)
+        self.assertFalse(seen['manual']); self.assertEqual(seen['seconds'],30)
+        self.assertIn('diff --git a/docs/informe.md b/docs/informe.md',seen['text'])
+        self.assertIn('+Insertado.',seen['text'])
+        self.assertIn('diff --git a/docs/nuevo.md b/docs/nuevo.md',seen['text'])
+    def test_michi29_browser_validator_and_permissions_unchanged(self):
+        import shutil
+        manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
+        self.assertEqual(manifest['permissions'],['nativeMessaging','https://chatgpt.com/*','clipboardWrite','idle','activeTab','menus'])
+        for name,content in kit.FIREFOX_FILES.items():
+            self.assertEqual((HERE/name).read_text(encoding='utf-8'),content)
+        if not shutil.which('node'): self.skipTest('node no disponible')
+        js=kit.FIREFOX_FILES['content.js']
+        a=js.index('const autoTests ='); b=js.index('function lastUser()',a)
+        snippet=js[a:b]
+        script=(
+            "const assert=require('node:assert/strict');\n"
+            +snippet+
+            "\nconst sha='a'.repeat(40), h='b'.repeat(64);\n"
+            "const ok=`<<<COMMIT kit: ins\\n<<<BASE ${sha}\\n<<<INSERTAR docs/a.md ${h} ANTES\\n<<<ANCLA\\n# Titulo\\n>>>FIN-ANCLA\\n<<<CONTENIDO\\nNuevo.\\n>>>FIN`;\n"
+            "assert.equal(isAutoBlock(ok),true);\n"
+            "assert.equal(michi21Assessment([ok]),null);\n"
+            "const badRoute=ok.replace('docs/a.md','tools/kit-local/kit-local.py');\n"
+            "assert.equal(isAutoBlock(badRoute),false);\n"
+            "assert.equal(michi21Assessment([badRoute]),'BLOCK_FRAGMENTED');\n"
+            "const badTraversal=ok.replace('docs/a.md','docs/../AGENTS.md');\n"
+            "assert.equal(isAutoBlock(badTraversal),false);\n"
+            "const badPos=ok.replace(' ANTES',' MEDIO');\n"
+            "assert.equal(isAutoBlock(badPos),false);\n"
+            "const missingFin=ok.replace(/\\n>>>FIN$/,'');\n"
+            "assert.equal(isAutoBlock(missingFin),false);\n"
+            "assert.equal(michi21Assessment([missingFin]),'MISSING_FIN');\n"
+            "const emptyAnchor=ok.replace('# Titulo','   ');\n"
+            "assert.equal(isAutoBlock(emptyAnchor),false);\n"
+            "const missingAnchorEnd=ok.replace('>>>FIN-ANCLA\\n','');\n"
+            "assert.equal(isAutoBlock(missingAnchorEnd),false);\n"
+        )
+        subprocess.run(['node','-e',script],check=True,timeout=15)
+
 if __name__=='__main__': unittest.main(verbosity=2)
