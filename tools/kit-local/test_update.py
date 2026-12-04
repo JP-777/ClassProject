@@ -2694,4 +2694,75 @@ w.fullScreen=false;workspace.activeWindow={...w,resourceClass:'konsole'};assert.
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES ('blocked-test',?,'test','blocked')",(NEW,))
         self.assertFalse(self.call('desktopProbe',**req,activate=True,autoMode=False,editorReady=True)['ok'])
 
+
+
+class Michi31Revision(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.data=pathlib.Path(self.tmp.name)
+        for obj,name,value in ((kit,'DATA',self.data),(host,'DATA',self.data),(kit,'log',lambda *a:None),(host,'gui_busy',lambda:False)):
+            p=patch.object(obj,name,value);p.start();self.addCleanup(p.stop)
+        self.generator='f'*64; self.head='a'*40; self.base='b'*40; self.digest='c'*64
+        self.branch='kit-local/pre2.36.'+str(kit.update_version_number(kit.UPDATE_VERSION)+1)
+        self.name=kit.michi19_next_generator()
+        self.raw=f'<<<KIT-REVISION-PREPARE 32 {self.head} {self.base} {self.digest} {self.generator}>>>'
+        with contextlib.closing(host.db_open()) as d,d: host.handle(d,{'op':'bind','url':NEW})
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            kit.michi31_revision_tables(d);kit.michi_tables(d);kit.michi21_tables(d);kit.flow_tables(d)
+            d.execute("INSERT INTO michi_pr(number,target,branch,head,base,digest,state) VALUES (32,?,?,?,?,?,'review')",(NEW,self.branch,self.head,self.base,self.digest))
+            d.execute("INSERT INTO michi21_build VALUES (?,?,?,?,?,'registered')",(self.head,NEW,self.branch,self.base,self.digest))
+            self.boot=pathlib.Path('/proc/sys/kernel/random/boot_id').read_text().strip();self.expires=kit.time.time()+600
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':kit.update_version_number(kit.UPDATE_VERSION)+1,'boot':self.boot,'expires':self.expires,'remaining':3}),))
+    def seed(self,state='planned'):
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("INSERT INTO michi31_revisions VALUES (?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)",(self.generator,NEW,32,self.branch,self.head,self.base,self.digest,self.boot,self.expires,self.expires,state))
+    def test_michi31_revision_exact_grammar_and_native_only(self):
+        self.assertIsNotNone(kit.MICHI31_REVISION_RE.fullmatch(self.raw))
+        self.assertFalse(kit.allowed_request(self.raw))
+        self.assertIsNone(host.MICHI31_REVISION_RE.fullmatch(self.raw+';ls'))
+        with self.assertRaises(kit.KitError): kit.michi31_revision_handle(self.raw,OLD)
+        with contextlib.closing(host.db_open()) as d,d:
+            self.assertTrue(host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':self.raw})['ok'])
+    def test_michi31_revision_download_exact_hash(self):
+        self.seed()
+        # Home is mocked so a real Downloads file cannot influence the test.
+        with patch.object(host.Path,'home',return_value=self.data):
+            with contextlib.closing(host.db_open()) as d,d:
+                bad=host.handle(d,{'op':'downloadClaim','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':f'<<<KIT-DOWNLOAD {self.name} '+('e'*64)+'>>>'})
+                self.assertFalse(bad['ok'])
+                good=host.handle(d,{'op':'downloadClaim','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':f'<<<KIT-DOWNLOAD {self.name} {self.generator}>>>'})
+                self.assertTrue(good['ok'])
+    def test_michi31_revision_begin_one_shot_revoked(self):
+        self.seed()
+        with patch.object(kit,'michi31_revision_verify',return_value=True):
+            p=kit.michi31_revision_begin(NEW,self.branch,self.head,self.generator)
+            self.assertEqual(p['head'],self.head)
+            kit.michi31_revision_guard(p)
+            with self.assertRaises(kit.KitError): kit.michi31_revision_begin(NEW,self.branch,self.head,self.generator)
+            with contextlib.closing(kit.delivery_db()) as d,d: d.execute("DELETE FROM settings WHERE key='download_cycle'")
+            with self.assertRaises(kit.KitError): kit.michi31_revision_guard(p)
+    def test_michi31_revision_reconcile_never_push_and_replaces_review(self):
+        self.seed()
+        new='d'*40; sha='e'*64
+        with patch.object(kit,'michi31_revision_verify',return_value=True) as verify,patch.object(kit,'michi_gh') as gh,patch.object(kit,'git') as git:
+            p=kit.michi31_revision_begin(NEW,self.branch,self.head,self.generator)
+            kit.michi31_revision_intent(p,new,sha)
+            kit.michi31_revision_finalize(NEW,self.generator)
+            gh.assert_not_called();git.assert_not_called()
+            self.assertTrue(verify.call_args.kwargs['new'])
+            with contextlib.closing(kit.delivery_db()) as d:
+                self.assertEqual(d.execute('SELECT head,digest,state FROM michi_pr WHERE number=32').fetchone(),(new,sha,'review'))
+                self.assertEqual(d.execute('SELECT state FROM michi21_build WHERE head=?',(self.head,)).fetchone(),('superseded',))
+                self.assertEqual(d.execute('SELECT state FROM michi31_revisions WHERE generator=?',(self.generator,)).fetchone(),('published',))
+            with self.assertRaises(kit.KitError): kit.michi31_revision_finalize(NEW,self.generator)
+    def test_michi31_revision_chain_scope(self):
+        a=self.head; b=self.base; c='d'*40
+        def result(stdout): return types.SimpleNamespace(stdout=stdout)
+        with patch.object(kit,'git',side_effect=[result(a+' '+b+'\n'+c+' '+a+'\n'),result('M\ttools/kit-local/kit-local.py\n'),result('M\ttools/kit-local/test_update.py\n')]):
+            kit.michi31_revision_scope(self.data,b,c)
+        with patch.object(kit,'git',side_effect=[result(a+' '+b+'\n'),result('M\tdocs/03-registro-de-decisiones.md\n')]):
+            with self.assertRaises(kit.KitError): kit.michi31_revision_scope(self.data,b,a)
+        with patch.object(kit,'git',return_value=result(a+' '+b+' '+c+'\n')):
+            with self.assertRaises(kit.KitError): kit.michi31_revision_scope(self.data,b,a)
+
 if __name__=='__main__': unittest.main(verbosity=2)

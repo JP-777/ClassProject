@@ -261,6 +261,7 @@ function michi21Alert(a,m,s,code) {
 }
 
 function isAutoBlock(s) {
+  if (s==='<<<KIT-REVISION-STATUS>>>' || /^<<<KIT-REVISION-PREPARE [1-9][0-9]{0,8} [a-f0-9]{40} [a-f0-9]{40} [a-f0-9]{64} [a-f0-9]{64}>>>$/.test(s) || /^<<<KIT-REVISION-RECONCILE [a-f0-9]{64}>>>$/.test(s)) return true;
   if (s==='<<<KIT-EXEC-STATUS>>>' || /^<<<KIT-EXEC-PLAN PR-RECOVER [a-f0-9]{40}>>>$/.test(s) || /^<<<KIT-EXEC-APPLY [a-f0-9]{64}>>>$/.test(s)) return true;
   if (/^<<<KIT-RECOVER-DOWNLOAD op-[a-f0-9-]{36} [a-f0-9]{64}>>>$/.test(s)) return true;
   if (/^<<<KIT-MERGE [1-9][0-9]{0,8} [a-f0-9]{40} [a-f0-9]{40} [a-f0-9]{64}>>>$/.test(s)) return true;
