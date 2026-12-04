@@ -12,7 +12,7 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.36-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.37-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -175,8 +175,12 @@ def gui_busy():
 # Images and poll notices are independent of ordered project messages.
 AUX = "((id GLOB 'eyes-*' AND id NOT GLOB 'eyes-stop-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]') OR id GLOB 'poll-error-*' OR id GLOB 'poll-recovered-*' OR id GLOB 'diag-error-*' OR id GLOB 'check-agent-*' OR id GLOB 'watchdog-*')"
 
+# .36: these read-only metadata receipts are independent of ordered deliveries.
+MICHI36_META_IDS = (('queue-report-',32),('queue-resolution-',64),('michi-query-',32))
+MICHI36_META_SQL = "((" + " OR ".join("id GLOB '"+p+"[0-9a-f]"*n+"'" for p,n in MICHI36_META_IDS) + ") AND NOT EXISTS (SELECT 1 FROM images WHERE images.id=jobs.id))"
+
 def paused(db, target):
-    return bool(db.execute("SELECT 1 FROM jobs WHERE state='claimed' OR (target=? AND state IN ('uncertain','blocked') AND NOT "+AUX+") LIMIT 1", (target,)).fetchone())
+    return bool(db.execute("SELECT 1 FROM jobs WHERE state='claimed' OR (target=? AND state IN ('uncertain','blocked') AND NOT "+AUX+" AND NOT "+MICHI36_META_SQL+") LIMIT 1", (target,)).fetchone())
 
 def revoke_stale_eyes(db):
     lease=db.execute("SELECT value FROM settings WHERE key='eyes_auto_lease'").fetchone()
@@ -190,7 +194,7 @@ def revoke_stale_eyes(db):
 
 def queue_lane(db,target):
     if db.execute("SELECT 1 FROM jobs WHERE state='claimed'").fetchone(): return None
-    return db.execute("SELECT id FROM jobs WHERE target=? AND state='pending' AND (((id GLOB 'queue-report-*' OR id GLOB 'queue-resolution-*' OR id GLOB 'watchdog-status-*') AND NOT EXISTS (SELECT 1 FROM images WHERE images.id=jobs.id)) OR id IN (SELECT job FROM michi26_watchdog_events WHERE target=jobs.target)) ORDER BY rowid LIMIT 1",(target,)).fetchone()
+    return db.execute("SELECT id FROM jobs WHERE target=? AND state='pending' AND (((id GLOB 'queue-report-*' OR id GLOB 'queue-resolution-*' OR id GLOB 'watchdog-status-*') AND NOT EXISTS (SELECT 1 FROM images WHERE images.id=jobs.id)) OR "+MICHI36_META_SQL+" OR id IN (SELECT job FROM michi26_watchdog_events WHERE target=jobs.target)) ORDER BY rowid LIMIT 1",(target,)).fetchone()
 
 
 def next_job(db, target):
