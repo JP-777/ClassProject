@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E020](../encargos/activos/K-E020-correcciones-finales-30.md) · Kit Local · Correcciones finales de autonomía .30 · alta
 
 ## Bloqueados
 
