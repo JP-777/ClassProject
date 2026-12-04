@@ -12,7 +12,7 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.35-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.36-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -298,6 +298,7 @@ def michi26_watchdog(db,target,m):
     if not target or canonical(m.get('url'))!=target: return {'ok':False}
     op=m['op']; x=michi26_cleanup(db,target)
     if op=='watchdogStop':
+        db.execute("DELETE FROM settings WHERE key='michi35_watchdog_handoff'")
         if x:
             ev={'event':'deactivated','reason':'local_cancel','mode':x.get('mode'),'seconds':x.get('seconds',0),'source':x.get('source','local_menu'),'capture_allowed':False,'target':target,'lease':x.get('lease',''),'expires_at':datetime.fromtimestamp(x['expires']).astimezone().isoformat(timespec='seconds') if isinstance(x.get('expires'),(int,float)) else None,'at':time.time(),'notified':False}
             db.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_last_event',?)",(json.dumps(ev),))
@@ -309,6 +310,7 @@ def michi26_watchdog(db,target,m):
         scope=db.execute("SELECT value FROM settings WHERE key='doctor_session'").fetchone() if doctor_active(db) else None
         now=time.time()
         x={'target':target,'lease':lease,'seconds':seconds,'boot':boot_id(),'started_at':now,'expires':now+3600,'mode':'work' if scope else 'development','scope':scope[0] if scope else None,'source':'local_menu','capture_allowed':True}
+        db.execute("DELETE FROM settings WHERE key='michi35_watchdog_handoff'")
         db.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps(x),))
         return {'ok':True,'mode':x['mode']}
     turn=m.get('turn'); reason=m.get('reason')
@@ -455,13 +457,13 @@ def handle(db, m):
     if op == 'bind':
         db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Vinculación cambiada' WHERE state='pending'")
         url = canonical(m.get('url'))
-        db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe','watchdog_board','watchdog_last_event')")
+        db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe','watchdog_board','watchdog_last_event','michi35_watchdog_handoff')")
         michi26_cleanup(db,target)
         db.execute("DELETE FROM settings WHERE key IN ('focus_request','download_arm','download_cycle','reload_pending','michi31_desktop_request','michi31_desktop_result','michi31_voice_episode')")
         db.execute("INSERT OR REPLACE INTO settings VALUES ('target',?)", (url,))
         return {'ok': True, 'target': url}
     if op == 'unbind':
-        db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe','watchdog_board','watchdog_last_event')")
+        db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe','watchdog_board','watchdog_last_event','michi35_watchdog_handoff')")
         michi26_cleanup(db,target)
         db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Chat desvinculado' WHERE state='pending'")
         db.execute("DELETE FROM settings WHERE key IN ('target','focus_request','download_arm','download_cycle','reload_pending','michi31_desktop_request','michi31_desktop_result','michi31_voice_episode')")
