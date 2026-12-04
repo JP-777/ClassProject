@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.30
+# Kit Local 0.3.0-pre2.36.31
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.30.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.31.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.30 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.31 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -283,3 +283,8 @@ Las pruebas automatizadas (en repositorio completo y en paquete aislado de 3 arc
 1. Revisar y fusionar la PR #30 (sin fusionar desde el agente).
 2. Instalar `.30` directamente desde `.28` mediante `update-install` / `update-install-gui` y comprobar `desktop-check`, versión `0.3.36.30` en Firefox y `<<<KIT-ROUNDTRIP-TEST>>>`.
 3. Verificar en KDE/Firefox real: reutilización de `ia-ag1` libre con un plan nuevo, recuperación real de `persist_mode=1` / `restore_token` ante cierre del stream PipeWire en portal KDE v6 (y retorno al selector si no es verificable), revisión y fusión real de una PR de agente con commits administrativos posteriores en `main`, activación/desactivación de Watchdog en modalidades `desarrollo`/`trabajo` sin captura visual y entrega/resolución real de un informe de cola automático en `queue_lane`.
+
+
+## .31: Michi Voice entre escritorios virtuales
+
+Con comunicaciones pendientes en el chat vinculado, la extensión pide una comprobación acotada a KWin. Solo si una única ventana normal de Firefox está comprobablemente en otro escritorio virtual, el monitor solicita la frase fija «Kit Local tiene comunicaciones pendientes. Cambia a su escritorio cuando puedas», usando la voz y volumen existentes (sin abrir diálogos). No transmite títulos, capturas ni identificadores de escritorios. Una entrega/episodio no repite el aviso mientras siga fuera; existe además un intervalo mínimo global de 120 s. Sin trabajo pendiente, ante pantalla bloqueada o identidad ambigua no se fuerza el foco ni se anuncia un escritorio no comprobado. La entrega conserva la comprobación de foco real y de editor. Dentro del mismo escritorio se conservan los umbrales de inactividad de 15/30 s; KWin verifica nuevamente escritorio y actividad antes de activar la única ventana Firefox, sin cambiar de escritorio ni mover ventanas. Si hay varias ventanas Firefox o la API no es verificable, el usuario debe volver al chat. La prueba de JavaScript usa objetos simulados, no certifica la respuesta real de KWin/DBus ni la reproducción audible. Validar en KDE real con dos escritorios, sin comunicaciones pendientes, con entrega pendiente, retorno al mismo escritorio, pantalla bloqueada, varias ventanas y voz desactivada. No se implementa autonomía completa entre escritorios, cierre de agentes ni selección automática KDE en esta versión.

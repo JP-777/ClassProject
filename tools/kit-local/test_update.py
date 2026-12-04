@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.30')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.31')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.30')
+        self.assertEqual(manifest['version'],'0.3.36.31')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.31-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.30-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.32-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.31-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.30',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.31',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.31'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.32'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.30','contentVersion':'0.3.36.30'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.31','contentVersion':'0.3.36.31'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -2592,5 +2592,71 @@ class Michi30Autonomy(unittest.TestCase):
             kit.eyes_autonomous(test=False)
         self.assertEqual(lock_checks, ['timed_dialog', 'eyes_preview'])
         self.assertEqual(cap_calls[0], 2)
+
+
+
+class Michi31Voice(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.data=pathlib.Path(self.tmp.name)
+        for obj,name,value in ((kit,'DATA',self.data),(host,'DATA',self.data),(kit,'log',lambda *a:None),(host,'gui_busy',lambda:False),(kit,'flow_gui_free',lambda:True)):
+            p=patch.object(obj,name,value);p.start();self.addCleanup(p.stop)
+        self.call('bind',url=NEW)
+    def call(self,op,**kw):
+        with contextlib.closing(host.db_open()) as d,d: return host.handle(d,dict(op=op,**kw))
+    def pending(self,ident='voice-test'):
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'pending')",(ident,NEW,'test'))
+    def test_michi31_voice_only_other_and_deduplicated(self):
+        self.pending()
+        req=dict(url=NEW,kind='delivery',id='voice-test')
+        with patch.object(kit,'michi31_query_desktop',return_value='other') as query,patch.object(kit,'speak',return_value=True) as voice:
+            for _ in range(3):
+                self.assertTrue(self.call('desktopProbe',**req)['ok']); self.assertTrue(kit.michi31_desktop_tick())
+                with contextlib.closing(kit.delivery_db()) as d,d:
+                    d.execute("DELETE FROM settings WHERE key='michi31_desktop_result'")
+            voice.assert_called_once_with('Kit Local tiene comunicaciones pendientes. Cambia a su escritorio cuando puedas.')
+            self.assertEqual(query.call_count,3)
+            self.call('desktopProbe',**req); kit.michi31_desktop_tick()
+            self.assertFalse(self.call('desktopProbe',**req,activate=True)['ok'])
+        self.call('desktopClear',url=NEW)
+        with patch.object(kit,'michi31_query_desktop',return_value='same'),patch.object(kit,'speak') as voice:
+            self.call('desktopProbe',**req); kit.michi31_desktop_tick(); voice.assert_not_called()
+            self.assertTrue(self.call('desktopProbe',**req,activate=True)['ok'])
+        with patch.object(kit,'michi31_query_desktop',return_value='unknown') as query,patch.object(kit,'speak') as voice:
+            kit.michi31_desktop_tick(); voice.assert_not_called(); self.assertTrue(query.call_args.kwargs['activate'])
+    def test_michi31_rejects_wrong_chat_stale_and_absent_work(self):
+        req=dict(url=NEW,kind='delivery',id='voice-test')
+        self.assertFalse(self.call('desktopProbe',**req)['ok']); self.pending()
+        self.assertFalse(self.call('desktopProbe',url=OLD,kind='delivery',id='voice-test')['ok'])
+        self.call('desktopProbe',**req)
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            r=json.loads(d.execute("SELECT value FROM settings WHERE key='michi31_desktop_request'").fetchone()[0]);r['at']-=60
+            d.execute("UPDATE settings SET value=? WHERE key='michi31_desktop_request'",(json.dumps(r),))
+        with patch.object(kit,'michi31_query_desktop') as q,patch.object(kit,'speak') as voice:
+            self.assertFalse(kit.michi31_desktop_tick());q.assert_not_called();voice.assert_not_called()
+            self.call('desktopProbe',**req); self.call('bind',url=OLD)
+            self.assertFalse(kit.michi31_desktop_tick());q.assert_not_called()
+    def test_michi31_kwin_guards_same_desktop_and_no_voice_on_unknown(self):
+        script=kit.michi31_kwin_script(':1.42','/ClassProject/MichiVoice/'+'a'*32,True,kit.time.time()+60)
+        # Execute the actual fixed KWin JavaScript with simulated compositor objects.
+        pre=r"""const assert=require('assert');let focused=0,result=null;
+const w={normalWindow:true,deleted:false,specialWindow:false,transient:false,resourceClass:'firefox',onAllDesktops:false,desktops:[{id:'one'}],activities:[]};
+const workspace={stackingOrder:[w],currentDesktop:{id:'one'},currentActivity:'work',activateWindow(x){assert.equal(x,w);focused++}};
+function callDBus(s,p,i,m,r){result=r}
+function probe(){focused=0;result=null;eval(SCRIPT);return [result,focused]}
+assert.deepEqual(probe(),['same',1]);
+w.desktops=[{id:'two'}];assert.deepEqual(probe(),['other',0]);
+w.desktops=[];assert.deepEqual(probe(),['unknown',0]);
+w.onAllDesktops=true;assert.deepEqual(probe(),['same',1]);
+w.activities=['personal'];assert.deepEqual(probe(),['unknown',0]);
+w.activities=[];workspace.stackingOrder=[w,{...w}];assert.deepEqual(probe(),['unknown',0]);
+workspace.stackingOrder=[w];workspace.currentDesktop=null;assert.deepEqual(probe(),['unknown',0]);
+"""
+        subprocess.run(['node','-e',pre.replace('SCRIPT',json.dumps(script))],check=True,timeout=10,capture_output=True)
+        bg=kit.FIREFOX_FILES['background.js']
+        self.assertNotIn('browser.windows.update(tab.windowId,{focused:true})',bg)
+        self.assertIn("desk.state!=='same'",bg)
+        self.assertIn('michi31SameDesktop(f[0])===true',pathlib.Path(HERE/'kit-local.py').read_text())
 
 if __name__=='__main__': unittest.main(verbosity=2)

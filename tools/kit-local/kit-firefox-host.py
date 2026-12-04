@@ -12,7 +12,7 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.31-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.32-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -337,28 +337,89 @@ def michi26_watchdog(db,target,m):
         db.execute('INSERT INTO image_approvals VALUES (?,?)',(job,int(min(x['expires'],now+120))))
     return {'ok':True,'emitted':True}
 
+
+def michi31_pending(db, target, kind, ident):
+    if not target or db.execute("SELECT value FROM settings WHERE key='target'").fetchone() != (target,):
+        return False
+    if kind == 'delivery':
+        return bool(isinstance(ident, str) and 0 < len(ident) <= 180 and db.execute(
+            "SELECT 1 FROM jobs WHERE target=? AND id=? AND state='pending'", (target, ident)).fetchone())
+    if ident is not None:
+        return False
+    if kind == 'review':
+        return bool(db.execute("SELECT 1 FROM jobs WHERE target=? AND state='uncertain' LIMIT 1", (target,)).fetchone())
+    if kind == 'capture':
+        return bool(db.execute("SELECT 1 FROM dispatch_review WHERE target=? AND state='pending' LIMIT 1", (target,)).fetchone())
+    # Only the installed extension attests a verified completed DOM block that
+    # needs focus. No text is passed. This is not authorization to execute it.
+    return kind == 'outgoing'
+
+def michi31_desktop_probe(db, target, m):
+    if not target or canonical(m.get('url')) != target:
+        return {'ok': False, 'state': 'unknown'}
+    if m['op'] == 'desktopClear':
+        db.execute("DELETE FROM settings WHERE key IN ('michi31_desktop_request','michi31_desktop_result')")
+        return {'ok': True}
+    kind, ident = m.get('kind'), m.get('id')
+    if gui_busy() or not michi31_pending(db, target, kind, ident):
+        return {'ok': False, 'state': 'unknown'}
+    if kind == 'delivery':
+        # Preserve the host's actual lane and ordinary delivery ordering.
+        row = queue_lane(db, target) if paused(db, target) else next_job(db, target)
+        if row != (ident,): return {'ok': False, 'state': 'unknown'}
+    if kind == 'outgoing' and paused(db, target): return {'ok': False, 'state': 'unknown'}
+    now = time.time()
+    state = 'unknown'
+    cached = False
+    try:
+        result = json.loads(db.execute("SELECT value FROM settings WHERE key='michi31_desktop_result'").fetchone()[0])
+        if (result['target'] == target and 0 <= now-result['at'] <= 5 and
+                result['state'] in ('same','other','unknown')):
+            state = result['state']; cached = True
+    except (TypeError, ValueError, KeyError, IndexError):
+        pass
+    activate = m.get('activate') is True
+    if activate and (state != 'same' or db.execute("SELECT value FROM settings WHERE key='auto_focus'").fetchone() == ('0',)):
+        return {'ok': False, 'state': state}
+    if cached and not activate:
+        return {'ok': True, 'state': state}
+    # One bounded request slot, not a growing queue; do not replace a still
+    # valid activation request with a read-only observation on the next tick.
+    try:
+        old = json.loads(db.execute("SELECT value FROM settings WHERE key='michi31_desktop_request'").fetchone()[0])
+        if (old['target'] == target and old.get('activate') is True and
+                0 <= now-old['at'] <= 4 and not activate):
+            return {'ok': True, 'state': state}
+    except (TypeError, ValueError, KeyError, IndexError):
+        pass
+    req = {'target': target, 'kind': kind, 'id': ident, 'at': now, 'activate': activate}
+    db.execute("INSERT OR REPLACE INTO settings VALUES ('michi31_desktop_request',?)", (json.dumps(req),))
+    return {'ok': True, 'state': state}
+
+
 def handle(db, m):
     op = m.get('op')
     if op in ('watchdogStart','watchdogStop','watchdogObserve','watchdogEmit') and not db.in_transaction:
         db.execute('BEGIN IMMEDIATE')
-    if op in ('claim','finish','confirmSeen','bind','unbind','focusRequest','submitBlock','validatorError','captureReady','downloadClaim','reloadPoll','reloadClaim','reloadConfirm') and not db.in_transaction:
+    if op in ('claim','finish','confirmSeen','bind','unbind','focusRequest','submitBlock','validatorError','captureReady','desktopProbe','desktopClear','downloadClaim','reloadPoll','reloadClaim','reloadConfirm') and not db.in_transaction:
         db.execute('BEGIN IMMEDIATE')
     target = db.execute("SELECT value FROM settings WHERE key='target'").fetchone()
     target = target[0] if target else None
     if op in ('watchdogStart','watchdogStop','watchdogObserve','watchdogEmit'): return michi26_watchdog(db,target,m)
+    if op in ('desktopProbe','desktopClear'): return michi31_desktop_probe(db,target,m)
     if op == 'bind':
         db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Vinculación cambiada' WHERE state='pending'")
         url = canonical(m.get('url'))
         db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe','watchdog_board','watchdog_last_event')")
         michi26_cleanup(db,target)
-        db.execute("DELETE FROM settings WHERE key IN ('focus_request','download_arm','download_cycle','reload_pending')")
+        db.execute("DELETE FROM settings WHERE key IN ('focus_request','download_arm','download_cycle','reload_pending','michi31_desktop_request','michi31_desktop_result','michi31_voice_episode')")
         db.execute("INSERT OR REPLACE INTO settings VALUES ('target',?)", (url,))
         return {'ok': True, 'target': url}
     if op == 'unbind':
         db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe','watchdog_board','watchdog_last_event')")
         michi26_cleanup(db,target)
         db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Chat desvinculado' WHERE state='pending'")
-        db.execute("DELETE FROM settings WHERE key IN ('target','focus_request','download_arm','download_cycle','reload_pending')")
+        db.execute("DELETE FROM settings WHERE key IN ('target','focus_request','download_arm','download_cycle','reload_pending','michi31_desktop_request','michi31_desktop_result','michi31_voice_episode')")
         return {'ok': True}
     if op in ('reloadPoll','reloadClaim','reloadConfirm'):
         return reload_handshake(db,target,m)
