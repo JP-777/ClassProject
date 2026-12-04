@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E021](../encargos/activos/K-E021-correccion-residual-30.md) · Kit Local · Corrección residual de seguridad .30 · alta
 
 ## Bloqueados
 
