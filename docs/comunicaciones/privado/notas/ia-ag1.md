@@ -6,25 +6,26 @@
 
 - **Nombre de instancia:** `ia-ag1` (`basename "$PWD"` en `~/ClassProject/agentes/ia-ag1`)
 - **Rol:** IA y contenido · **Carpetas:** `services/motor/`, `tools/`, `content/`
-- **Herramienta y versión:** Antigravity CLI (`agy --version` → `1.5.19`) · Python `3.14.10` · `gh 2.105.0`
+- **Herramienta y versión:** Antigravity CLI · Python `3.14.10` · Node `26.13.1` · `gh 2.105.0`
 - **Autor Git local:** `ia-ag1 <ia-ag1@classproject.invalid>`
 
 ## Estado
 
 - Fase 0 (validación): solo trabaja `ia-ag1`, sin llamadas a APIs de IA de pago ni ejecución del benchmark todavía.
-- Simulaciones previas (`2026-11-29` a `2026-12-03`): completadas `S1`–`S5`, `S7`–`S8` y `S13`–`S17` (`K-E005`–`K-E016`).
-- Simulación `2026-12-03` (`2026-12-03-simulacion-2.md`): completado `S18`/`K-E017` (creado y verificado `docs/comunicaciones/privado/pruebas/simulacion-integral-pre2.36.25.md` con `# Simulación integral .25` y `S18: OK`). Tablero libre.
+- Encargo `K-E018` terminado (`2026-12-03`): implementada capacidad de inserciones documentales verificables en `tools/kit-local/` para **Kit Local `0.3.0-pre2.36.29`** / extensión `0.3.36.29` (16/16 `test_stability.py`, 135/135 `test_update.py`, `node --check` OK). Tablero libre.
 - PRs abiertas pendientes de revisión por Cat y JP (no fusionar):
   - PR #1 (`K-E003`, rama `ia-ag1/k-e003-benchmark-en-repo`): `https://github.com/JP-777/ClassProject/pull/1`
   - PR #2 (`K-E004`, rama `ia-ag1/k-e004-temas-benchmark`): `https://github.com/JP-777/ClassProject/pull/2`
+  - PR #29 (`K-E018`, rama `ia-ag1/k-e018-inserciones-documentales`, head `3404580`): `https://github.com/JP-777/ClassProject/pull/29`
 
 ## Decisiones y trampas
 
-- Para esperas largas en Antigravity usar la herramienta `schedule` (no `sleep` en shell) y hacer `git pull` antes de tocar el tablero al finalizar para no pisar pendientes agregados mientras se ejecuta el encargo.
-- `tools/benchmark/precios.json` (PR #1, `2026-11-28`): `gemini-4-hydrogen` `1.50/7.50`, `gemini-4-carbon` `4.00/20.00`, `gemini-3.8-flash` `0.75/3.75` (intro hasta `2026-12-31`, luego `1.50/7.50`), `gemini-3.5-flash-lite` `0.30/2.50` USD/1M tokens.
-- `tools/benchmark/medir_clases.py` (PR #1): `--temas` (`dest="archivo_temas"`) lee UTF-8 con/sin BOM, ignora líneas vacías y `#`; `costo_usd` queda vacío (`""`) si falta tarifa o tokens.
-- `content/benchmark/` (PR #2): 20 temas (8 primaria + 8 secundaria + 4 universitarios), correspondencia 1 a 1; en CNEB Primaria Ciencias Sociales corresponde a **Personal Social**.
-- Comandos útiles: `python3 -m unittest discover -s tools/benchmark -v` y `python3 tools/benchmark/medir_clases.py --temas content/benchmark/temas.txt` (solo con autorización de Dirección).
+- En `tools/kit-local/`: `FIREFOX_FILES` embebido en `kit-local.py` debe coincidir byte a byte con `manifest.json`, `background.js`, `content.js` y `kit-firefox-host.py` del nivel raíz de `tools/kit-local/` (no tocar `tools/kit-local/firefox/` legado). Verificar siempre con `update_inspect(bytes, version)`.
+- `kit-aplicar.py` normaliza archivos con `"\n".join(lineas).rstrip("\n") + "\n"` y corta en cualquier línea con `rstrip() == '>>>FIN'`: `michi29_reconstruct_inserts` rechaza `\r`, `\x00`, falta de `\n` final, líneas vacías finales extra y `>>>FIN`, y verifica byte a byte los archivos escritos en `work` tras `kit-aplicar.py --sin-push`.
+- `read_snapshot` (`<<<KIT-READ>>>`) emite `SHA256: <64hex>` del blob completo en `main` incluso con rangos `#L1-L40`.
+- Para esperas largas en Antigravity usar `schedule` (no `sleep`) y hacer `git pull` antes de tocar el tablero al finalizar.
+- `tools/benchmark/` (PR #1) y `content/benchmark/` (PR #2): 20 temas (8 primaria + 8 secundaria + 4 universitarios); en CNEB Primaria Ciencias Sociales es **Personal Social**.
+- Comandos útiles: `python3 tools/kit-local/test_stability.py`, `python3 tools/kit-local/test_update.py`, `node --check tools/kit-local/content.js`.
 
 ## Reglas operativas
 
@@ -35,10 +36,9 @@
 
 - `docs/comunicaciones/privado/tableros/ia-ag1.md`
 - `docs/comunicaciones/privado/notas/ia-ag1.md`
-- `docs/comunicaciones/publico/avisos.md`
-- `docs/comunicaciones/privado/pruebas/simulacion-integral-pre2.36.25.md`
+- `tools/kit-local/` (PR #29: `kit-local.py`, `content.js`, `kit-firefox-host.py`, `manifest.json`, `README.md`, `test_update.py`)
 - `tools/benchmark/` (PR #1) · `content/benchmark/` (PR #2)
 
 ## Siguiente paso
 
-- Esperar el cierre de la sesión `2026-12-03-simulacion-2` por Kit y el próximo encargo (benchmark de fase 0 sujeto a revisión de PR #1/#2 y autorización de Dirección).
+- Esperar revisión/fusión de PR #29 (`K-E018`) y el próximo encargo en el tablero (benchmark oficial sujeto a revisión de PR #1/#2 y autorización de Dirección).
