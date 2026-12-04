@@ -12,20 +12,20 @@
 ## Estado
 
 - Fase 0 (validación): solo trabaja `ia-ag1`, sin llamadas a APIs de IA de pago ni ejecución del benchmark todavía.
-- Encargo `K-E020` terminado (`2026-12-04`): PR #30 actualizada sin incrementar versión (**Kit Local `0.3.0-pre2.36.30`** / extensión `0.3.36.30`, head `bc29d2322070f83d22a31f2d429d8209476dca5f`, SHA256 instalador `4614dd4b4876d11fe3aec981b51fa95dd42d8990fd237500c52092fa4bf20857`). Pruebas **16/16** `test_stability.py` + **152/152** `test_update.py` OK en repo completo y en paquete aislado de 3 archivos del actualizador `.28` bajo `bwrap`. Tablero libre.
+- Encargo `K-E021` terminado (`2026-12-04`): PR #30 actualizada sin incrementar versión (**Kit Local `0.3.0-pre2.36.30`** / extensión `0.3.36.30`, head `2ba5ae5b6587ebd61e4a26001cc577850c3c51a0`, SHA256 instalador `e2b10f6e0e92146591cdb24c09936d8c853e6ab850e66177bd728fc631d85837`). Pruebas **16/16** `test_stability.py` + **154/154** `test_update.py` OK en repo completo y en paquete aislado de 3 archivos del actualizador `.28` bajo `bwrap`. Tablero libre.
 - PRs abiertas pendientes de revisión por Cat y JP (no fusionar):
   - PR #1 (`K-E003`, rama `ia-ag1/k-e003-benchmark-en-repo`): `https://github.com/JP-777/ClassProject/pull/1`
   - PR #2 (`K-E004`, rama `ia-ag1/k-e004-temas-benchmark`): `https://github.com/JP-777/ClassProject/pull/2`
-  - PR #30 (`K-E019` + `K-E020`, rama `ia-ag1/k-e019-cierre-autonomia-30`, head `bc29d2322070f83d22a31f2d429d8209476dca5f`): `https://github.com/JP-777/ClassProject/pull/30`
+  - PR #30 (`K-E019` + `K-E020` + `K-E021`, rama `ia-ag1/k-e019-cierre-autonomia-30`, head `2ba5ae5b6587ebd61e4a26001cc577850c3c51a0`): `https://github.com/JP-777/ClassProject/pull/30`
 
 ## Decisiones y trampas
 
 - El actualizador `.28` extrae solo 3 archivos (`kit-local.py`, `test_stability.py`, `test_update.py`) en `bwrap` sin red, sin `HOME` ni repo anfitrión: todo test en `test_update.py` debe correr en ese paquete sin omitir pruebas.
-- En `tools/kit-local/`: `FIREFOX_FILES` embebido en `kit-local.py` debe coincidir byte a byte con `manifest.json`, `background.js`, `content.js` y `kit-firefox-host.py`; `MICHI_KNOWN_TESTS` debe listar los 168 `test_*`. Verificar siempre con `update_inspect(bytes, version)`.
-- Michi Eyes (`eyes_portal_capture`): ante `CAPTURE_PORTAL` en sesión retenida, cierra handle D-Bus y preserva solo `{restore_token, stream_id, portal_version, source_type}` en memoria; ante fallo de restauración o no recuperable limpia `retained` entero.
-- PR de agentes (`michi30_verify_agent_pr`): distingue `head`, `base` (SHA actual de `main`) y `merge-base`; admite avance administrativo en `docs/comunicaciones/privado/` y `docs/04-bitacora-y-traspaso.md` verificado con `git merge-tree --write-tree`; rechaza cambios relevantes (`main_non_admin_changes`) o conflictos (`merge_conflict`).
-- Watchdog autónomo: `<<<KIT-WATCHDOG-START desarrollo|trabajo 30|60>>>` y `<<<KIT-WATCHDOG-STOP>>>` (solo transporte nativo vinculado, `source='kit'`, `capture_allowed=false`). `watchdogStop` y `doctor_session_end` registran `watchdog_last_event` (`notified=false`) sin insertar en `jobs` para preservar contratos de `.26`/`.27`; `michi30_watchdog_tick` emite el aviso único.
-- Cola bloqueada (`michi30_queue_supervise`): corre en `watch()` sin Doctor/Eyes/red; emite `queue-report-*` en `queue_lane` tras 20 s, caducidad 15 min, cooldown 900 s, máx 3 informes por firma; excluye `queue-report-*`/`queue-resolution-*`/`watchdog-status-*` para evitar bucles.
+- En `tools/kit-local/`: `FIREFOX_FILES` embebido en `kit-local.py` debe coincidir byte a byte con `manifest.json`, `background.js`, `content.js` y `kit-firefox-host.py`; `MICHI_KNOWN_TESTS` debe listar los 170 `test_*`. Verificar siempre con `update_inspect(bytes, version)`.
+- Michi Eyes: reutiliza misma sesión/nodo PipeWire (`reused`), preserva token solo en memoria dentro de autorización vigente, pero NO acepta `id`/`mapping_id` de ScreenCast como identidad persistente entre sesiones (`identity_guaranteed=False` -> `RESTORE_UNVERIFIABLE` -> selector manual + `eyes_preview`). En `eyes_autonomous`, `dialog.lock` se libera siempre antes de llamar a `timed_dialog`/`eyes_preview` (`@gui_guard`) para evitar deadlock.
+- PR de agentes (`michi30_verify_agent_pr`): usa `michi30_validate_agent_pr_meta` (dejando `michi_pr_validate` estricto para Michi Build), separa `reported_base` (`p.base.sha`), `merge-base` y `main` actual (`base`), exige `merge-base <= reported_base <= base` (`base_outside_history`), verifica `expected_tree` con `git merge-tree --write-tree`, y tras el merge valida padres `[base, head]` y `merged^{tree} == expected_tree` (`tree_mismatch`). Límite documentado: GitHub no fija `main` atómicamente en `PUT /merge`.
+- Watchdog autónomo: `<<<KIT-WATCHDOG-START desarrollo|trabajo 30|60>>>` y `<<<KIT-WATCHDOG-STOP>>>` (solo transporte nativo vinculado, `source='kit'`, `capture_allowed=false`). `michi30_watchdog_tick` emite avisos únicos de desactivación.
+- Cola bloqueada (`michi30_queue_supervise`): corre en `watch()` sin Doctor/Eyes/red; emite `queue-report-*` en `queue_lane` tras 20 s, caducidad 15 min, cooldown 900 s, máx 3 informes por firma.
 - Comandos útiles: `python3 tools/kit-local/test_stability.py`, `python3 tools/kit-local/test_update.py`, `node --check tools/kit-local/content.js && node --check tools/kit-local/background.js`.
 
 ## Reglas operativas
@@ -42,4 +42,4 @@
 
 ## Siguiente paso
 
-- Esperar revisión/fusión de PR #30 (`K-E019` + `K-E020`) y el próximo encargo en el tablero (validación real `.28 → .30` en KDE/Firefox o benchmark oficial tras autorización de Dirección).
+- Esperar revisión/fusión de PR #30 (`K-E019` + `K-E020` + `K-E021`) y el próximo encargo en el tablero (validación real `.28 → .30` en KDE/Firefox o benchmark oficial tras autorización de Dirección).
