@@ -4,6 +4,7 @@ const native = m => browser.runtime.sendNativeMessage(host, m);
 let running = false;
 const reloadInjected = new Set();
 let lastFocus = 0;
+let michi31DesktopPending = false;
 function canonical(value) {
   try { const u = new URL(value); if (u.origin === 'https://chatgpt.com' && /^\/(?:g\/[A-Za-z0-9_-]+\/)?c\/[A-Za-z0-9_-]{8,128}\/?$/.test(u.pathname)) return u.origin + u.pathname.replace(/\/$/, ''); } catch (_) {}
   return null;
@@ -152,7 +153,24 @@ async function tick() {
         try { probe=await browser.tabs.sendMessage(tab.id,{op:'autoScan',target:status.target,allowCopy:true,probeOnly:true}); } catch (_) {}
       }
       const reconcilePending=!!status.review?.length || !!status.captureReview;
-      if (!status.id && !probe?.needsFocus && !reconcilePending) return;
+      if (!status.id && !probe?.needsFocus && !reconcilePending) {
+        if (michi31DesktopPending) {await native({op:'desktopClear',url:status.target});michi31DesktopPending=false;}
+        return;
+      }
+      // .31: verify a single Firefox window and ask KWin about its desktop.
+      // No browser.windows.update({focused:true}) across a desktop boundary.
+      const normal=await browser.windows.getAll({windowTypes:['normal']});
+      if (normal.length!==1 || normal[0].id!==tab.windowId) {
+        await badge('...', 'Michi Voice: ventana de Firefox no inequívoca; vuelve al chat vinculado'); return;
+      }
+      const reason=status.id?'delivery':(status.review?.length?'review':(status.captureReview?'capture':'outgoing'));
+      const deskRequest={op:'desktopProbe',url:status.target,kind:reason,id:status.id||null};
+      if (status.guiBusy) return;
+      michi31DesktopPending=true;
+      const desk=await native(deskRequest);
+      if (!desk.ok || desk.state!=='same') {
+        await badge('...',desk.state==='other'?'Comunicaciones pendientes en el escritorio de Kit Local':'Comprobando escritorio virtual; no se fuerza el foco'); return;
+      }
       const idleSeconds=status.autoMode ? 15 : 30;
       if (!status.autoFocus || status.guiBusy || Date.now()-lastFocus < 15000 || await browser.idle.queryState(idleSeconds) !== 'idle') {
         await badge('...', 'Pendiente: esperando '+idleSeconds+' s de inactividad y sin diálogo local'); return;
@@ -164,31 +182,46 @@ async function tick() {
         const again=await browser.tabs.sendMessage(tab.id,{op:'autoScan',target:fresh.target,allowCopy:true,probeOnly:true});
         if (!again?.needsFocus) return;
       }
+      // Before any passive focus change, verify that the composer is empty,
+      // idle and still belongs to the exact linked chat. No delivery authority
+      // follows from this probe.
+      if (!fresh.autoMode) {
+        if (fresh.paused || (reason!=='delivery' && reason!=='outgoing')) return;
+        const ready=await browser.tabs.sendMessage(tab.id,{op:'focusProbe',target:fresh.target});
+        if (!ready?.ok || await browser.idle.queryState(idleSeconds)!=='idle') return;
+      }
+      const sameWork=(s)=>s.ok && s.target===fresh.target && s.id===fresh.id &&
+        !!s.autoMode===!!fresh.autoMode && s.paused===fresh.paused &&
+        s.captureReview===fresh.captureReview && JSON.stringify((s.review||[]).map(x=>x.id))===JSON.stringify((fresh.review||[]).map(x=>x.id)) &&
+        s.autoFocus && !s.guiBusy;
+      const latest=await browser.tabs.get(tab.id);
+      const normals=await browser.windows.getAll({windowTypes:['normal']});
+      const unique=(await browser.tabs.query({url:'https://chatgpt.com/*'})).filter(t=>canonical(t.url)===fresh.target);
+      if (canonical(latest.url)!==fresh.target || latest.windowId!==tab.windowId || normals.length!==1 || normals[0].id!==tab.windowId || unique.length!==1 || unique[0].id!==tab.id || !sameWork(await native({op:'peek'}))) return;
+      if (await browser.idle.queryState(idleSeconds)!=='idle') return;
       lastFocus=Date.now();
       await browser.tabs.update(tab.id,{active:true});
-      try { await browser.windows.update(tab.windowId,{focused:true}); } catch (_) {}
       const verified=await browser.windows.get(tab.windowId);
-      if (!verified.focused && (fresh.autoMode || fresh.id) && await browser.idle.queryState(idleSeconds)==='idle') {
-        // Only one browser window; the monitor limits handoff to registered Konsole.
-        const normal=await browser.windows.getAll({windowTypes:['normal']});
-        if (normal.length!==1 || normal[0].id!==tab.windowId) {
-          await badge('...', 'KWin: retorno omitido; deja una única ventana normal de Firefox'); return;
+      if (!verified.focused) {
+        if (reason==='outgoing') {
+          const again=await browser.tabs.sendMessage(tab.id,{op:'autoScan',target:fresh.target,allowCopy:true,probeOnly:true});
+          if (!again?.needsFocus) return;
         }
-        const current=await native({op:'peek'});
-        if (current.target===fresh.target && current.id===fresh.id && !!current.autoMode===!!fresh.autoMode && current.autoFocus && !current.guiBusy && (current.autoMode || !current.paused) && await browser.idle.queryState(idleSeconds)==='idle') {
-          // Outside Doctor, only a specific pending text delivery can request focus.
-          if (!current.autoMode) {
-            const ready=await browser.tabs.sendMessage(tab.id,{op:'focusProbe',target:current.target});
-            if (!ready?.ok || await browser.idle.queryState(idleSeconds)!=='idle') {await badge('...', 'KWin: '+(ready?.reason||'editor no verificable o actividad reciente')); return;}
-          }
-          const r=await native({op:'focusRequest',url:fresh.target,id:current.id||null,passive:!current.autoMode});
-          if (r.ok) {await badge('...', 'KWin: retorno al chat solicitado; esperando foco real'); return;}
-          await badge('...', 'KWin: solicitud de retorno rechazada por el host'); return;
+        let editorReady=false;
+        if (!fresh.autoMode) {
+          const ready=await browser.tabs.sendMessage(tab.id,{op:'focusProbe',target:fresh.target});
+          if (!ready?.ok) return;
+          editorReady=true;
         }
-      }
-      await badge('...', verified.focused ? 'Firefox activado; se verificará el foco del editor' : 'El escritorio no concedió foco a Firefox; se reintentará si sigue inactivo');
+        const nowTab=await browser.tabs.get(tab.id);
+        const nowWindows=await browser.windows.getAll({windowTypes:['normal']});
+        if (canonical(nowTab.url)!==fresh.target || nowTab.windowId!==tab.windowId || !nowTab.active || nowWindows.length!==1 || nowWindows[0].id!==tab.windowId || !sameWork(await native({op:'peek'})) || await browser.idle.queryState(idleSeconds)!=='idle') return;
+        const requested=await native({...deskRequest,activate:true,autoMode:!!fresh.autoMode,editorReady});
+        await badge('...',requested.ok?'KWin: retorno al mismo escritorio solicitado; esperando foco real':'KWin: retorno no autorizado; esperando foco real');
+      } else await badge('...', 'Firefox activado; se verificará el foco del editor');
       return;
     }
+    if (michi31DesktopPending) {await native({op:'desktopClear',url:status.target});michi31DesktopPending=false;}
     if (status.guiBusy) return;
     if (status.review?.length) {
       try {

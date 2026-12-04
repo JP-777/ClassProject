@@ -12,7 +12,7 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.31-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.32-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -90,6 +90,11 @@ def reload_handshake(db,target,m):
 
 MICHI_RECOVER_RE = re.compile('<<<KIT-RECOVER-DOWNLOAD (op-[a-f0-9-]{36}) ([a-f0-9]{64})>>>')
 
+MICHI31_REVISION_RE = re.compile(r'<<<KIT-REVISION-PREPARE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64}) ([a-f0-9]{64})>>>')
+MICHI31_RECONCILE_RE = re.compile(r'<<<KIT-REVISION-RECONCILE ([a-f0-9]{64})>>>')
+MICHI31_REVISION_STATUS = '<<<KIT-REVISION-STATUS>>>'
+
+
 def download_claim(db,target,m):
     if not target or canonical(m.get('url'))!=target or gui_busy() or paused(db,target): return {'ok':False}
     raw=m.get('payload'); match=DOWNLOAD_RE.fullmatch(raw) if isinstance(raw,str) else None
@@ -99,6 +104,15 @@ def download_claim(db,target,m):
     try: arm=json.loads(row[0]); valid=arm['target']==target and time.time()<arm['expires']
     except (TypeError,ValueError,KeyError,IndexError): valid=False
     name,sha=match.groups()
+    # A registered revision grants only the exact next generator hash and
+    # consumes the existing cycle slot; an independent download arm cannot override it.
+    if name.startswith('kit-local-pre2.36.') and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='michi31_revisions'").fetchone():
+        branch='kit-local/pre2.36.'+name.split('-')[2].split('.')[-1]
+        plan=db.execute("SELECT generator,boot,cycle_expires,expires FROM michi31_revisions WHERE target=? AND branch=? AND state='planned' ORDER BY rowid DESC LIMIT 1",(target,branch)).fetchone()
+        if plan:
+            grant=cycle_claim(db,target,name)
+            if not grant or sha!=plan[0] or boot_id()!=plan[1] or grant['expires']!=plan[2] or time.time()>=plan[3]: return {'ok':False,'error':'Generador de revisión distinto o permiso vencido'}
+            valid=False
     cycle=None if valid else cycle_claim(db,target,name)
     if not valid and not cycle: return {'ok':False,'error':'Descarga no autorizada localmente'}
     if db.execute('SELECT 1 FROM download_attempt WHERE id=?',(id_,)).fetchone(): return {'ok':False}
@@ -337,28 +351,120 @@ def michi26_watchdog(db,target,m):
         db.execute('INSERT INTO image_approvals VALUES (?,?)',(job,int(min(x['expires'],now+120))))
     return {'ok':True,'emitted':True}
 
+
+def michi31_pending(db, target, kind, ident):
+    if not target or db.execute("SELECT value FROM settings WHERE key='target'").fetchone() != (target,):
+        return False
+    if kind == 'delivery':
+        return bool(isinstance(ident, str) and 0 < len(ident) <= 180 and db.execute(
+            "SELECT 1 FROM jobs WHERE target=? AND id=? AND state='pending'", (target, ident)).fetchone())
+    if ident is not None:
+        return False
+    if kind == 'review':
+        return bool(db.execute("SELECT 1 FROM jobs WHERE target=? AND state='uncertain' LIMIT 1", (target,)).fetchone())
+    if kind == 'capture':
+        return bool(db.execute("SELECT 1 FROM dispatch_review WHERE target=? AND state='pending' LIMIT 1", (target,)).fetchone())
+    # Only the installed extension attests a verified completed DOM block that
+    # needs focus. No text is passed. This is not authorization to execute it.
+    return kind == 'outgoing'
+
+
+def michi31_scope(db):
+    if doctor_active(db):
+        return ('doctor', db.execute("SELECT value FROM settings WHERE key='doctor_session'").fetchone()[0])
+    row=db.execute("SELECT value FROM settings WHERE key='eyes_auto_lease'").fetchone()
+    return ('eyes',row[0]) if row else ('passive',None)
+
+
+def michi31_aux_job(ident):
+    return ((ident.startswith('eyes-') and re.fullmatch(r'eyes-stop-[a-f0-9]{32}',ident) is None) or
+            ident.startswith(('poll-error-','poll-recovered-','diag-error-','check-agent-','watchdog-')))
+
+
+def michi31_activation_allowed(db,target,kind,ident,scope,editor_ready):
+    if not michi31_pending(db,target,kind,ident) or tuple(scope or ())!=michi31_scope(db): return False
+    if db.execute("SELECT value FROM settings WHERE key='auto_focus'").fetchone()==('0',): return False
+    if db.execute("SELECT 1 FROM jobs WHERE state='claimed' LIMIT 1").fetchone(): return False
+    if db.execute("SELECT 1 FROM outgoing WHERE target=? AND state IN ('pending','processing') LIMIT 1",(target,)).fetchone(): return False
+    # The old passive fallback was restricted to pending text with a verified
+    # empty editor. Completed DOM blocks also retain the primary browser path,
+    # but only with a fresh focusProbe and no paused queue.
+    if scope[0]=='passive':
+        if editor_ready is not True or kind not in ('delivery','outgoing'): return False
+        if any(not michi31_aux_job(row[0]) for row in db.execute("SELECT id FROM jobs WHERE target=? AND state IN ('uncertain','blocked')",(target,))): return False
+        if kind=='delivery' and ((ident.startswith('eyes-') and re.fullmatch(r'eyes-stop-[a-f0-9]{32}',ident) is None) or db.execute('SELECT 1 FROM images WHERE id=?',(ident,)).fetchone()): return False
+    return True
+
+
+def michi31_desktop_probe(db, target, m):
+    if not target or canonical(m.get('url')) != target:
+        return {'ok': False, 'state': 'unknown'}
+    if m['op'] == 'desktopClear':
+        db.execute("DELETE FROM settings WHERE key IN ('michi31_desktop_request','michi31_desktop_result')")
+        return {'ok': True}
+    kind, ident = m.get('kind'), m.get('id')
+    if gui_busy() or not michi31_pending(db, target, kind, ident):
+        return {'ok': False, 'state': 'unknown'}
+    if kind == 'delivery':
+        # Preserve the host's actual lane and ordinary delivery ordering.
+        row = queue_lane(db, target) if paused(db, target) else next_job(db, target)
+        if row != (ident,): return {'ok': False, 'state': 'unknown'}
+    if kind == 'outgoing' and paused(db, target): return {'ok': False, 'state': 'unknown'}
+    now = time.time()
+    state = 'unknown'
+    cached = False
+    try:
+        result = json.loads(db.execute("SELECT value FROM settings WHERE key='michi31_desktop_result'").fetchone()[0])
+        if (result['target'] == target and 0 <= now-result['at'] <= 5 and
+                result['state'] in ('same','other','unknown')):
+            state = result['state']; cached = True
+    except (TypeError, ValueError, KeyError, IndexError):
+        pass
+    activate = m.get('activate') is True
+    revoke_stale_eyes(db)
+    scope=michi31_scope(db)
+    editor_ready=m.get('editorReady') is True
+    if activate and (state != 'same' or m.get('autoMode') is not (scope[0]!='passive') or not michi31_activation_allowed(db,target,kind,ident,scope,editor_ready)):
+        return {'ok': False, 'state': state}
+    if cached and not activate:
+        return {'ok': True, 'state': state}
+    # One bounded request slot, not a growing queue; do not replace a still
+    # valid activation request with a read-only observation on the next tick.
+    try:
+        old = json.loads(db.execute("SELECT value FROM settings WHERE key='michi31_desktop_request'").fetchone()[0])
+        if (old['target'] == target and old.get('activate') is True and
+                0 <= now-old['at'] <= 4 and not activate):
+            return {'ok': True, 'state': state}
+    except (TypeError, ValueError, KeyError, IndexError):
+        pass
+    req = {'target': target, 'kind': kind, 'id': ident, 'at': now, 'activate': activate, 'scope': scope, 'editor_ready': editor_ready}
+    db.execute("INSERT OR REPLACE INTO settings VALUES ('michi31_desktop_request',?)", (json.dumps(req),))
+    return {'ok': True, 'state': state}
+
+
 def handle(db, m):
     op = m.get('op')
     if op in ('watchdogStart','watchdogStop','watchdogObserve','watchdogEmit') and not db.in_transaction:
         db.execute('BEGIN IMMEDIATE')
-    if op in ('claim','finish','confirmSeen','bind','unbind','focusRequest','submitBlock','validatorError','captureReady','downloadClaim','reloadPoll','reloadClaim','reloadConfirm') and not db.in_transaction:
+    if op in ('claim','finish','confirmSeen','bind','unbind','focusRequest','submitBlock','validatorError','captureReady','desktopProbe','desktopClear','downloadClaim','reloadPoll','reloadClaim','reloadConfirm') and not db.in_transaction:
         db.execute('BEGIN IMMEDIATE')
     target = db.execute("SELECT value FROM settings WHERE key='target'").fetchone()
     target = target[0] if target else None
     if op in ('watchdogStart','watchdogStop','watchdogObserve','watchdogEmit'): return michi26_watchdog(db,target,m)
+    if op in ('desktopProbe','desktopClear'): return michi31_desktop_probe(db,target,m)
     if op == 'bind':
         db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Vinculación cambiada' WHERE state='pending'")
         url = canonical(m.get('url'))
         db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe','watchdog_board','watchdog_last_event')")
         michi26_cleanup(db,target)
-        db.execute("DELETE FROM settings WHERE key IN ('focus_request','download_arm','download_cycle','reload_pending')")
+        db.execute("DELETE FROM settings WHERE key IN ('focus_request','download_arm','download_cycle','reload_pending','michi31_desktop_request','michi31_desktop_result','michi31_voice_episode')")
         db.execute("INSERT OR REPLACE INTO settings VALUES ('target',?)", (url,))
         return {'ok': True, 'target': url}
     if op == 'unbind':
         db.execute("DELETE FROM settings WHERE key IN ('watchdog_session','watchdog_observe','watchdog_board','watchdog_last_event')")
         michi26_cleanup(db,target)
         db.execute("UPDATE outgoing SET state='cancelled',payload='',note='Chat desvinculado' WHERE state='pending'")
-        db.execute("DELETE FROM settings WHERE key IN ('target','focus_request','download_arm','download_cycle','reload_pending')")
+        db.execute("DELETE FROM settings WHERE key IN ('target','focus_request','download_arm','download_cycle','reload_pending','michi31_desktop_request','michi31_desktop_result','michi31_voice_episode')")
         return {'ok': True}
     if op in ('reloadPoll','reloadClaim','reloadConfirm'):
         return reload_handshake(db,target,m)
@@ -382,7 +488,7 @@ def handle(db, m):
         if not target or canonical(m.get('url'))!=target: raise ValueError('Chat distinto')
         id_,raw=m.get('id'),m.get('payload')
         if not isinstance(id_,str) or not re.fullmatch(r'op-[a-f0-9-]{36}',id_) or not isinstance(raw,str) or not 0<len(raw.encode())<=2*1024*1024 or '\x00' in raw: raise ValueError('Solicitud inválida')
-        if not (raw in REMOTE_COMMANDS or raw=='<<<KIT-EXEC-STATUS>>>' or re.fullmatch(r'<<<KIT-EXEC-PLAN PR-RECOVER [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-APPLY [a-f0-9]{64}>>>',raw) or raw == "<<<KIT-DOWNLOAD-ARM>>>" or raw == "<<<KIT-WATCHDOG-STOP>>>" or WATCHDOG_START_RE.fullmatch(raw) or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or MICHI_MERGE_RE.fullmatch(raw) or AGENT_PR_REVIEW_RE.fullmatch(raw) or AGENT_PR_MERGE_RE.fullmatch(raw) or RECOVER_FLOW_RE.fullmatch(raw) or MICHI_RECOVER_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
+        if not (raw in REMOTE_COMMANDS or raw==MICHI31_REVISION_STATUS or MICHI31_REVISION_RE.fullmatch(raw) or MICHI31_RECONCILE_RE.fullmatch(raw) or raw=='<<<KIT-EXEC-STATUS>>>' or re.fullmatch(r'<<<KIT-EXEC-PLAN PR-RECOVER [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-APPLY [a-f0-9]{64}>>>',raw) or raw == "<<<KIT-DOWNLOAD-ARM>>>" or raw == "<<<KIT-WATCHDOG-STOP>>>" or WATCHDOG_START_RE.fullmatch(raw) or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or MICHI_MERGE_RE.fullmatch(raw) or AGENT_PR_REVIEW_RE.fullmatch(raw) or AGENT_PR_MERGE_RE.fullmatch(raw) or RECOVER_FLOW_RE.fullmatch(raw) or MICHI_RECOVER_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
         old=db.execute('SELECT target,payload,state FROM outgoing WHERE id=?',(id_,)).fetchone()
         if old:
             if old[0]!=target or (old[1] and old[1]!=raw): raise ValueError('ID reutilizado')
