@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E018](../encargos/activos/K-E018-inserciones-documentales.md) · Kit Local · Inserciones documentales verificables · alta
 
 ## Bloqueados
 
