@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.62')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.63')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.62')
+        self.assertEqual(manifest['version'],'0.3.36.63')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.63-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.62-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.64-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.63-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.62',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.63',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.63'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.64'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.62','contentVersion':'0.3.36.62'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.63','contentVersion':'0.3.36.63'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -4186,6 +4186,55 @@ class Michi62ForegroundDiagnostic(unittest.TestCase):
             with patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'refresh_agents',return_value=(None,COMMIT)),patch.object(kit,'phase0',return_value={'ia-ag1'}),patch.object(kit,'blob',return_value=board),patch.object(kit,'eyes_identity',return_value=self.identity),patch.object(kit,'michi53_process_capability',return_value={'konsole':'verified','foreground_pid_method':'advertised'}),patch.object(kit,'michi62_foreground_kind',return_value='agy_name'),patch.object(kit,'delivery_db',return_value=d),patch.object(kit,'michi13_guards',return_value={}):
                 result=kit.michi53_close_status(NEW)
         self.assertEqual(result['foreground_kind'],'agy_name');self.assertFalse(result['close_eligible']);self.assertEqual(result['agent_idle'],'unknown');self.assertEqual(result['context_saved'],'unknown');self.assertEqual(result['local_work_saved'],'unknown')
+
+
+class Michi63InterfaceGate(unittest.TestCase):
+    identity=('org.kde.konsole',':1.42','/Sessions/3','/Windows/1')
+    def test_shell_blocks_manual_and_visual_dispatch(self):
+        with patch.object(kit,'michi63_interface_kind',return_value='shell_name'):
+            for visual in (False,True):
+                with self.assertRaises(kit.OperationError) as e: kit.michi63_require_interface('ia-ag1',visual)
+                self.assertEqual(e.exception.code,'AGENT_INTERFACE_SHELL')
+    def test_ambiguous_auto_fails_and_manual_review_remains(self):
+        for kind in ('other','unknown'):
+            with patch.object(kit,'michi63_interface_kind',return_value=kind):
+                kit.michi63_require_interface('ia-ag1',False)
+                with self.assertRaises(kit.OperationError) as e: kit.michi63_require_interface('ia-ag1',True)
+                self.assertEqual(e.exception.code,'AGENT_INTERFACE_UNKNOWN')
+    def test_identity_change_blocks_both_paths(self):
+        with patch.object(kit,'eyes_identity',side_effect=[self.identity,self.identity,('org.kde.konsole',':1.43','/Sessions/3','/Windows/1')]),patch.object(kit,'michi53_process_capability',return_value={'konsole':'verified','foreground_pid_method':'advertised'}),patch.object(kit,'michi62_foreground_kind',return_value='agy_name'):
+            self.assertEqual(kit.michi63_interface_kind('ia-ag1'),'identity_unknown')
+        with patch.object(kit,'michi63_interface_kind',return_value='identity_unknown'):
+            for visual in (False,True):
+                with self.assertRaises(kit.OperationError) as e: kit.michi63_require_interface('ia-ag1',visual)
+                self.assertEqual(e.exception.code,'AGENT_TAB_UNVERIFIED')
+    def test_name_hint_is_not_readiness_and_other_agents_unchanged(self):
+        with patch.object(kit,'michi63_interface_kind',return_value='agy_name') as probe:
+            kit.michi63_require_interface('ia-ag1',True)
+            kit.michi63_require_interface('app-cx1',False)
+            probe.assert_called_once_with('ia-ag1')
+    def test_dispatch_rechecks_before_any_reservation_or_send(self):
+        task=('K-E099','nuevo')
+        with contextlib.closing(sqlite3.connect(':memory:')) as db,contextlib.ExitStack() as st:
+            db.execute('CREATE TABLE dispatched(agent TEXT, task TEXT)')
+            mocks={n:st.enter_context(patch.object(kit,n,**kw)) for n,kw in {
+                'michi55_task_allowed':{'return_value':True},'next_task':{'return_value':task},
+                'open_tabs':{'return_value':{'ia-ag1'}},'active_scope':{'return_value':None},
+                'select_agent_tab':{'return_value':True},'dialog':{'return_value':True},
+                'refresh_agents':{'return_value':('repo',COMMIT)},'checked_script':{'return_value':'test-script'},
+                'michi63_interface_kind':{'side_effect':['agy_name','shell_name']},'run':{},'speak':{},
+            }.items()}
+            with self.assertRaises(kit.OperationError) as e: kit.dispatch_pending(db,'repo',COMMIT,'ia-ag1',task)
+            self.assertEqual(e.exception.code,'AGENT_INTERFACE_SHELL')
+            self.assertEqual(mocks['michi63_interface_kind'].call_count,2)
+            mocks['dialog'].assert_called_once();mocks['run'].assert_not_called();mocks['speak'].assert_not_called()
+            self.assertEqual(db.execute('SELECT * FROM dispatched').fetchall(),[])
+    def test_shell_reuse_is_not_session_unknown(self):
+        with patch.object(kit,'phase0',return_value={'ia-ag1'}),patch.object(kit,'board',return_value=(False,[])),patch.object(kit,'eyes_identity',return_value=self.identity),patch.object(kit.shutil,'which',return_value='/usr/bin/qdbus6'),patch.object(kit,'run',return_value=types.SimpleNamespace(returncode=0,stdout='42')),patch.object(kit.Path,'read_text',return_value='konsole'),patch.object(kit,'michi62_foreground_kind',return_value='shell_name'):
+            with self.assertRaises(kit.OperationError) as e: kit.michi30_verify_reusable_agent('repo',COMMIT,{'ia-ag1':'nuevo'})
+            self.assertEqual(e.exception.code,'SESSION_AGENT_SHELL')
+            e.exception.michi42_stage='identity'
+            self.assertIn('Código: SESSION_AGENT_SHELL.',kit.michi22_session_failure(e.exception))
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
