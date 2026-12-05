@@ -421,3 +421,33 @@ Conclusión: persistencia, guardado y recuperación dentro del mismo chat valida
 Ajuste de implementación .45: corregir primero la barrera excesiva de recuperación ante avisos auxiliares obsoletos. Reutilizar criterios de pausa de cola sin eliminar estados ni permitir adelantar operaciones ordinarias, imágenes pendientes o entregas en tránsito. Incorporar códigos de diagnóstico específicos y pruebas de regresión. Después abordar supervisión acotada de progreso y señales de agotamiento, sin suponer acceso a contador de contexto ni ejecutar historial. Redistribuir versiones posteriores si es necesario.
 
 Conservar sesión activa y pendientes anteriores. Mantener fase 0, C-E003 y revisión de Cat.
+
+## Entrada 008 — 2026-12-04 — Michi Continuity .45
+
+PR #45.
+Head: d41be2e44924bfb62626e1bfc012d05cd1487fc9.
+Base: 8e49e96df8c2e22db21a1946739b566e6e7d3fb8.
+Merge: 5e4d1dcb651d32d5aab142280ff0a4983cd0536e.
+SHA256: 7190d23cb497c06ca7e1520f94687d0806e1b94a3c514836dbdfb678d62c93c2.
+
+Pruebas aisladas: 16 de estabilidad y 251 de actualización por entorno; 534 ejecuciones aprobadas. Sintaxis JavaScript verificada. Revisión independiente favorable de código, hash, identidad y seis archivos modificados. No se repitieron independientemente las suites completas.
+
+Descarga, Build, PR, Merge, Update y Reload completados. Instalación .45, servicio activo y extensión 0.3.36.45 confirmados. Ida y vuelta test-bed906d43ff34a8ab82b43393eaf7a43.
+
+Correcciones: recuperación permite ignorar exclusivamente avisos auxiliares de texto con identificadores exactos en estado uncertain o blocked. No cambia sus estados ni permite saltar imágenes, entregas ordinarias, pendientes o claimed. Diagnóstico mediante códigos acotados y restore_gate.
+
+Supervisión: activación explícita vinculada a propietario, época y revisión de checkpoint. Umbral de 180 segundos sin actividad local observable, vigencia de 30 minutos, un aviso por revisión y máximo tres activaciones por sesión. Respeta operaciones activas, ciclo de descarga y bloqueo de flujo. No captura imágenes, activa ventanas ni ejecuta comandos. Revocación al reiniciar monitor o terminar sesión ordinaria; eliminación de metadatos al cierre documentado.
+
+Prueba real:
+- michi-query-83d9571590374eb084e706ec1f210a39: sesión original conservada, checkpoint revisión 1 con hash exacto, 51 eventos, restore_gate READY, sin desbordamiento.
+- michi-query-71d7939da7f345c69a19734b973c0fd6: supervisión armada.
+- Pausa intencional de Kit sin emitir nueva operación.
+- continuity-idle-dfceae7db29348d2b8989acb65da6970: aviso automático tras umbral de inactividad. Reactivó el intercambio sin intervención de JP.
+- michi-query-71aa5b1bb3f4492c85c073ec29fc8526: supervisión notified, count 1, 56 eventos, checkpoint conservado.
+- continuity-context-30307e4cf2e640dfb90c1ac4c106eea6: recuperación correcta, 58 eventos indexados, 32 recientes incluidos, 26 omitidos por límite, sin desbordamiento.
+
+Conclusión: supervisión de inactividad, persistencia y recuperación ordinaria validadas en condiciones reales. Excepción de cola validada en pruebas aisladas; no se reprodujo el bloqueo auxiliar bajo .45. No afirmar detección efectiva del agotamiento del chat. No se ha validado traspaso entre conversaciones ni cierre real.
+
+Siguiente .46: señales observables de agotamiento y preparación segura de traspaso. Distinguir errores transitorios, límites de uso y contexto agotado. Investigar reconocimiento de instrucciones en chats recién vinculados. No asumir contador de contexto disponible. Preparar checkpoint actualizado antes del traspaso y evitar repetición de operaciones inciertas. Apertura y reasignación automática en fase posterior si resulta necesario.
+
+Mantener sesión activa, fase 0, C-E003 y revisión de Cat. No declarar autonomía integral.
