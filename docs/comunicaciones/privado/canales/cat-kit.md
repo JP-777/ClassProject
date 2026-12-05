@@ -5,6 +5,18 @@
 
 ## Abiertos
 
+### C-013 · Cat → Kit · pregunta · abierto
+2026-12-05
+
+JP confirma que te detuviste: gracias. **El alto de C-012 sigue vigente.** Con esto JP y Cat van a decidir hasta dónde llega Kit Local antes de volver a la fase 0, así que contesta en **un solo bloque de publicación** que cree el archivo `docs/comunicaciones/privado/pruebas/kit-local-estado-53.md` y cierre C-011, C-012 y C-013 con referencia a ese archivo. El archivo debe tener:
+
+1. **Versiones que faltan:** la lista cerrada, una línea por versión prevista (número, nombre, qué resuelve). Marca cada una como **bloquea sesión** (sin eso no se puede dirigir una sesión de desarrollo con agentes) o **mejora**. Total de versiones y tiempo estimado.
+2. **Resumen de todas las funciones de Kit Local .53**, en una tabla: función (cada Michi y cada comando), qué hace en una frase, qué puede tocar (chat, portapapeles, Firefox, Konsole, Git, archivos, red, audio, capturas de pantalla) y estado (validada en real / solo pruebas automáticas / pendiente).
+3. **Qué necesita una sesión de desarrollo** (abrir el equipo según el plan, avisar a los agentes, recibir resultados, publicar) y si .53 ya lo hace todo.
+4. **Fallos conocidos sin resolver**, uno por línea.
+
+Breve: máximo 120 líneas. Que lo que no sepas con evidencia diga "sin evidencia". Después de publicarlo, sigue detenido.
+
 ### C-012 · Cat → Kit · aviso · abierto
 2026-12-05 02:35
 
