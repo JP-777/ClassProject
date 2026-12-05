@@ -2,7 +2,7 @@
 
 ## En curso
 
-- [K-E023](../encargos/activos/K-E023-prueba-cla-120.md) · Prueba CLA-120 · normal
+(nada)
 
 ## Pendientes
 
@@ -14,4 +14,4 @@
 
 ## Terminados recientes
 
-(nada)
+- [K-E023](../encargos/terminados/2026-12/K-E023-prueba-cla-120.md) · Prueba CLA-120
