@@ -1554,28 +1554,28 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.49')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.50')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.49')
+        self.assertEqual(manifest['version'],'0.3.36.50')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.50-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.49-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.51-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.50-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.49',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.50',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.50'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.51'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.49','contentVersion':'0.3.36.49'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.50','contentVersion':'0.3.36.50'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps({'target':NEW,'lease':str(uuid.uuid4()),'seconds':30,'boot':'b','expires':9999999999,'mode':'development','scope':None}),))
-            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':49,'expires':9999999999,'remaining':2,'boot':'b'}),))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':50,'expires':9999999999,'remaining':2,'boot':'b'}),))
             d.execute("INSERT OR REPLACE INTO dispatch_review VALUES ('K-E018','ia-ag1','nuevo','0','old',?,'pending',NULL,NULL,NULL)",(NEW,))
         kit.AUTO_EYES.update({'portal':{'restore_token':'secret-token'},'lease':'old-lease'})
         with contextlib.ExitStack() as st:
@@ -3719,5 +3719,14 @@ class Michi49Composer(unittest.TestCase):
         with patch.object(kit,'michi13_guard',return_value=None):kit.michi47_tick()
         self.assertEqual(self.rows('SELECT state,code FROM michi47_open'),[('stopped','PROBE_NO_TRANSFER')])
         self.assertEqual(self.rows('SELECT target FROM michi43_session'),[(NEW,)])
+
+
+class Michi50LandingComposer(unittest.TestCase):
+    def test_structural_landing_composer_guards(self):
+        import shutil
+        if not shutil.which('node'):self.skipTest('Node no disponible')
+        js=kit.FIREFOX_FILES['content.js']
+        helper=js[js.index('const editorSelector ='):js.index('function composer()')]
+        subprocess.run(['node','-e', 'const assert=require(\'node:assert/strict\');\nconst location={origin:\'https://chatgpt.com\',pathname:\'/g/project-test/project\'};\nconst canonical=()=>location.origin+location.pathname;\nconst visible=e=>!!e&&!e.hidden;\nclass HTMLTextAreaElement {}\nlet editors=[],buttons=[],root;\nfunction makeButton(name,disabled=false,testid=\'\') {return {disabled,hidden:false,ancestorDisabled:false,getAttribute(k){return k===\'aria-label\'?name:k===\'data-testid\'?testid:null;},closest(s){return this.ancestorDisabled?{}:null;}};}\nfunction makeEditor(){return {isContentEditable:true,hidden:false,disabled:false,readOnly:false,hasAttribute(k){return k===\'contenteditable\'||k===\'data-composer-markdown\';},matches(s){return s===\'[data-composer-markdown][role="textbox"]\';},closest(s){return s===\'fieldset\'?root:null;},contains(){return false;}};}\nconst document={querySelector(s){return this.querySelectorAll(s)[0]||null;},querySelectorAll(s){if(s===editorSelector||s===\'[data-composer-markdown][role="textbox"]\')return editors;return [];}};\nfunction reset(){root={hidden:false,querySelector(){return null;},querySelectorAll(s){return s===editorSelector?editors:buttons;}};editors=[makeEditor()];buttons=[makeButton(\'Adjuntar archivos y más\'),makeButton(\'Dictar\'),makeButton(\'Iniciar voz\')];location.pathname=\'/g/project-test/project\';return editors[0];}\n'+helper+"let p=reset();assert.equal(composerInfo().p,p);assert.equal(fieldRoot(p),root);assert.equal(modernIdle(p),true);assert.deepEqual(sendButtons(p),[]);\nbuttons=[buttons[0],makeButton('Enviar mensaje')];assert.equal(composerInfo().p,p);assert.equal(fieldRoot(p),root);assert.equal(modernIdle(p),false);assert.equal(sendButtons(p).length,1);\nbuttons[1].ancestorDisabled=true;assert.equal(sendButtons(p).length,0);buttons[1].ancestorDisabled=false;\nbuttons.push(makeButton('Enviar mensaje',true));assert.equal(composerInfo().p,null);assert.deepEqual(sendButtons(p),[]);\np=reset();editors.push(makeEditor());assert.equal(composerInfo().p,null);assert.equal(fieldRoot(p),null);\np=reset();p.disabled=true;assert.equal(composerInfo().p,null);\np=reset();buttons[2].disabled=true;assert.equal(modernIdle(p),false);\np=reset();buttons[0].hidden=true;assert.equal(composerInfo().p,null);\np=reset();buttons.push(makeButton('Dictar'));assert.equal(composerInfo().p,null);\np=reset();location.pathname='/g/project-test/c/old-chat-1234';assert.equal(michi50Root(p),null);assert.equal(composerInfo().p,null);\np=reset();p.hasAttribute=()=>false;assert.equal(composerInfo().p,null);\n"],check=True,timeout=15)
 
 if __name__=='__main__': unittest.main(verbosity=2)
