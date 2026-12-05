@@ -159,7 +159,7 @@ function michi57SemanticReceiptCount(message,marker,exact=false) {
   if(roots.length!==1 || !visible(roots[0])) return 2;
   const root=roots[0], want=norm(message);
   const prefix=e=>[e.innerText,e.textContent].some(v=>markerPrefix(v,marker));
-  const full=e=>[e.innerText,e.textContent].some(v=>norm(v||'')===want);
+  const full=e=>[e.innerText,e.textContent].some(v=>norm(v||'')===want) || michi59RenderedText(e,want);
   const users=[...root.querySelectorAll(semanticUserSelector)];
   const matched=new Set(); let complete=0;
   for(const user of users) {
@@ -180,6 +180,33 @@ function michi57SemanticReceiptCount(message,marker,exact=false) {
   // A duplicate marker, including a partial duplicate, cannot certify receipt.
   if(matched.size>1) return matched.size;
   return exact?complete:matched.size;
+}
+// .59: recover only an exact full text from the identified semantic user unit.
+// Preserve all text, except a native button whose complete text and label are
+// a known expand/collapse control. No prefix-only or fuzzy receipt.
+function michi59RenderedText(user,want) {
+  if (!user?.childNodes?.length) return false;
+  const expansion=/^(show more|show less|read more|read less|mostrar m[aá]s|mostrar menos|ver m[aá]s|ver menos|leer m[aá]s|leer menos)$/i;
+  const block=new Set(['DIV','P','LI','UL','OL','PRE','BLOCKQUOTE','SECTION','ARTICLE','H1','H2','H3','H4','H5','H6']);
+  let count=0, invalid=false; const plain=[], spaced=[];
+  function visit(n,depth) {
+    if (++count>20000 || depth>100) {invalid=true;return;}
+    if(n.nodeType===3) {const v=n.nodeValue||'';plain.push(v);spaced.push(v);return;}
+    if(n.nodeType!==1) {if(n.nodeType!==8) invalid=true;return;}
+    const tag=n.tagName;
+    if(tag==='BUTTON') {
+      const body=norm(n.textContent||''), label=norm(n.getAttribute('aria-label')||'');
+      if (expansion.test(body) && (!label || expansion.test(label)) && !n.querySelector('input,textarea,[contenteditable="true"],a')) return;
+      invalid=true;return;
+    }
+    if(['INPUT','TEXTAREA','SELECT','IFRAME','SCRIPT','STYLE','IMG','VIDEO','AUDIO','OBJECT','EMBED','SVG','MATH'].includes(tag) || n.getAttribute('contenteditable')==='true') {invalid=true;return;}
+    if(tag==='BR') {plain.push('\n');spaced.push('\n');return;}
+    if(block.has(tag)) spaced.push('\n');
+    for(const c of n.childNodes) {if(invalid) break;visit(c,depth+1);}
+    if(block.has(tag)) spaced.push('\n');
+  }
+  for(const c of user.childNodes) {if(invalid) break;visit(c,0);}
+  return !invalid && [plain,spaced].some(parts=>norm(parts.join(''))===want);
 }
 function matchingUserCount(message, marker, exact=false) {
   const semantic=michi57SemanticReceiptCount(message,marker,exact);
@@ -323,7 +350,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.59-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.60-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -814,7 +841,7 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.58'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.59'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
   if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));
