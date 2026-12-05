@@ -25,7 +25,7 @@ No hace falta explicarle nada más a un agente: su identidad, sus reglas y su pr
 
 ## Una sesión, paso a paso
 
-1. **Plan (Cat, 10 minutos):** JP le dice a Cat "Plan de sesión". Cat revisa el estado y escribe el plan del día con la línea `equipo:` (qué agentes y con qué contexto). JP lo aprueba.
+1. **Plan (Cat, 10 minutos):** JP le dice a Cat "Plan de sesión". Cat toma el siguiente módulo de `06-hoja-de-ruta.md`, revisa el estado y escribe el plan del día con la línea `equipo:` (qué agentes y con qué contexto). JP lo aprueba.
 2. **Arranque (Kit y Kit Local):** JP le dice a Kit "Inicio de sesión". Kit entrega los encargos del primer trabajo de cada agente; JP los publica con Kit Local. Kit Local abre el equipo según el plan (`abrir-equipo.sh --plan`) y escribe "encargo nuevo" en la pestaña de cada agente.
 3. **Trabajo:** los agentes trabajan solos. JP responde solo si preguntan algo y avanza en lo suyo.
 4. **Cuando un agente termina:** Kit Local avisa a JP. Con un clic, el resultado le llega a Kit, que crea el siguiente encargo de ese agente según el plan. JP lo publica y Kit Local se lo avisa al agente. Si fue código, el siguiente paso es la revisión de Calidad y la PR que JP aprueba y fusiona en GitHub.
