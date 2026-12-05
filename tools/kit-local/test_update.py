@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.54')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.55')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.54')
+        self.assertEqual(manifest['version'],'0.3.36.55')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.55-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.54-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.56-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.55-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.54',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.55',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.55'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.56'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.54','contentVersion':'0.3.36.54'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.55','contentVersion':'0.3.36.55'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -3900,5 +3900,38 @@ for(const [p,e,want] of [[0,0,false],[1,0,false],[1,1,true],[2,1,false],[2,2,fal
         self.assertNotIn('matchingUserCount(m.message, marker) > previous',after)
         self.assertIn("state:'uncertain'",after)
         self.assertIn('no repetir',after)
+
+
+
+class Michi55ThreeAgentSimulation(unittest.TestCase):
+    def test_plan_exact_and_expiring(self):
+        from datetime import date
+        day=date.today().isoformat(); tasks={'app-cx1':'K-E901','plat-cl1':'K-E902','ia-ag1':'K-E903'}
+        plan='---\nsesion: '+day+'\nfase: 0\ntipo: simulacion\nexcepcion: recepcion-tres-agentes\nequipo: app-cx1:nuevo plat-cl1:nuevo ia-ag1:nuevo\nencargos: app-cx1=K-E901 plat-cl1=K-E902 ia-ag1=K-E903\n---\n## Trabajo por agente\n'+''.join('### '+n+'\n1. **Prueba '+n+'**. Espera y registra. `contexto: nuevo`\n' for n in tasks)
+        notice='## Vigentes\n- JP autoriza exclusivamente la simulación de recepción de tres agentes del '+day+'; no cambia la fase 0.\n## Archivados\n'
+        with patch.object(kit,'phase0',return_value={'ia-ag1'}),patch.object(kit,'instances',return_value=kit.MICHI55_TEAM),patch.object(kit,'blob',return_value=notice):
+            self.assertEqual(kit.michi55_plan_tasks(None,None,day,plan),tasks)
+            for bad in (plan.replace('K-E903','K-E902'),plan.replace('ia-ag1:nuevo','cal-cl1:nuevo'),plan.replace('tipo: simulacion','tipo: ordinario'),plan.replace('excepcion: recepcion-tres-agentes','excepcion: otra')):
+                self.assertIsNone(kit.michi55_plan_tasks(None,None,day,bad))
+            self.assertIsNone(kit.michi55_plan_tasks(None,None,'2000-01-01',plan))
+        with patch.object(kit,'phase0',return_value={'ia-ag1'}),patch.object(kit,'instances',return_value=kit.MICHI55_TEAM),patch.object(kit,'blob',return_value='## Vigentes\n'):
+            self.assertIsNone(kit.michi55_plan_tasks(None,None,day,plan))
+    def test_no_scope_does_not_widen(self):
+        with patch.object(kit,'phase0',return_value={'ia-ag1'}),patch.object(kit,'active_scope',return_value=None):
+            self.assertEqual(kit.michi55_coord_agents(None,None),{'ia-ag1'})
+            self.assertFalse(kit.michi55_task_allowed(None,None,'app-cx1',('K-E901','nuevo')))
+    def test_wrong_id_and_context_rejected(self):
+        scope=('p','plan',{'app-cx1':'K-E901','plat-cl1':'K-E902','ia-ag1':'K-E903'})
+        with patch.object(kit,'michi55_scope',return_value=scope),patch.object(kit,'board') as board:
+            self.assertFalse(kit.michi55_task_allowed(None,None,'app-cx1',('K-E902','nuevo')))
+            self.assertFalse(kit.michi55_task_allowed(None,None,'app-cx1',('K-E901','continuar')))
+            self.assertFalse(kit.michi55_task_allowed(None,None,'cal-cl1',('K-E901','nuevo')))
+            board.assert_not_called()
+    def test_event_exact_author_and_id(self):
+        scope=('p','plan',{'app-cx1':'K-E901','plat-cl1':'K-E902','ia-ag1':'K-E903'})
+        with patch.object(kit,'git') as git:
+            for header,expected in [('app-cx1@classproject.invalid\nencargo: K-E901 terminado',{'app-cx1'}),('plat-cl1@classproject.invalid\nencargo: K-E901 terminado',set()),('app-cx1@other.invalid\nencargo: K-E901 terminado',set()),('cal-cl1@classproject.invalid\nencargo: K-E901 terminado',set())]:
+                git.return_value.stdout=header
+                self.assertEqual(kit.michi55_event_agents(None,'commit',{'ia-ag1'},scope),expected)
 
 if __name__=='__main__': unittest.main(verbosity=2)
