@@ -12,7 +12,7 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.48-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.49-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -488,7 +488,7 @@ def michi47_browser(db,target,m):
             a,b=re.fullmatch(pattern,source),re.fullmatch(pattern,dest)
             if not a or not b or a[1]!=b[1] or source==dest:return {'ok':False}
             db.execute("UPDATE michi47_open SET state='candidate',dest=?,code='VERIFIED' WHERE slot=1",(dest,))
-        elif code in ('PROJECT_LINK_UNKNOWN','CREATE_UNCONFIRMED','BOOTSTRAP_UNCONFIRMED','DESTINATION_UNVERIFIED','SOURCE_CHANGED','FOCUS_LOST'):
+        elif code in ('PROJECT_LINK_UNKNOWN', 'CREATE_UNCONFIRMED', 'BOOTSTRAP_UNCONFIRMED', 'DESTINATION_UNVERIFIED', 'SOURCE_CHANGED', 'FOCUS_LOST', 'PROJECT_ID_INVALID', 'SOURCE_BUSY', 'SOURCE_EDITOR', 'SOURCE_DRAFT', 'SOURCE_ATTACHMENTS', 'SOURCE_NOT_READY', 'LANDING_ROUTE_UNKNOWN', 'LANDING_HAS_TURNS', 'LANDING_BUSY', 'LANDING_EDITOR', 'LANDING_DRAFT', 'LANDING_ATTACHMENTS', 'LANDING_NOT_READY'):
             db.execute("UPDATE michi47_open SET state='failed',code=? WHERE slot=1",(code,))
         else:return {'ok':False}
         return {'ok':True}

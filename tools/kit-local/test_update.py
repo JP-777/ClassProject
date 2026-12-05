@@ -1554,28 +1554,28 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.47')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.48')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.47')
+        self.assertEqual(manifest['version'],'0.3.36.48')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.48-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.47-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.49-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.48-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.47',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.48',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.48'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.49'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.47','contentVersion':'0.3.36.47'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.48','contentVersion':'0.3.36.48'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps({'target':NEW,'lease':str(uuid.uuid4()),'seconds':30,'boot':'b','expires':9999999999,'mode':'development','scope':None}),))
-            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':47,'expires':9999999999,'remaining':2,'boot':'b'}),))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':48,'expires':9999999999,'remaining':2,'boot':'b'}),))
             d.execute("INSERT OR REPLACE INTO dispatch_review VALUES ('K-E018','ia-ag1','nuevo','0','old',?,'pending',NULL,NULL,NULL)",(NEW,))
         kit.AUTO_EYES.update({'portal':{'restore_token':'secret-token'},'lease':'old-lease'})
         with contextlib.ExitStack() as st:
@@ -3636,5 +3636,43 @@ class Michi47Opening(unittest.TestCase):
         raw='<<<KIT-CONTINUITY-OPEN '+self.ident+' '+p['nonce']+'>>>'
         self.assertTrue(kit.michi44_request(raw));self.assertFalse(kit.allowed_request(raw))
         with contextlib.closing(host.db_open()) as d,d:self.assertTrue(host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':raw})['ok'])
+
+
+class Michi48Opening(unittest.TestCase):
+    setUp=Michi43Continuity.setUp
+    bind=Michi43Continuity.bind
+    rows=Michi43Continuity.rows
+    clear=Michi46Handoff.clear
+    checkpoint=Michi46Handoff.checkpoint
+    prepare=Michi46Handoff.prepare
+    plan=Michi47Opening.plan
+    claim=Michi47Opening.claim
+    browser=Michi47Opening.browser
+    def meta(self):
+        with contextlib.closing(kit.delivery_db()) as d,d:return kit.michi46_meta(d,NEW,self.ident)['handoff']
+    def current_cp(self,p):return {'sha256':p['sha256']}
+    def test_consumed_plan_not_prepared_and_new_nonce(self):
+        p,raw=self.plan();self.assertEqual(self.meta(),{'state':'in_use'});self.assertTrue(self.claim(p)['ok'])
+        self.assertTrue(self.browser('continuityOpenResult',p,code='SOURCE_EDITOR')['ok'])
+        kit.michi47_tick();self.assertEqual(self.meta(),{'state':'consumed'});self.clear()
+        with self.assertRaises(kit.Michi45Error):kit.michi47_open(NEW,self.ident,p['nonce'],raw)
+        p2=self.prepare(self.current_cp(p));self.assertNotEqual(p['nonce'],p2['nonce']);self.assertEqual(self.meta()['state'],'prepared');self.clear()
+        with self.assertRaises(kit.Michi45Error):kit.michi47_open(NEW,self.ident,p['nonce'],raw)
+        self.assertEqual(self.rows('SELECT target FROM michi43_session'),[(NEW,)])
+    def test_no_reprepare_while_open(self):
+        p,_=self.plan()
+        with self.assertRaises(kit.Michi45Error) as e:self.prepare(self.current_cp(p))
+        self.assertEqual(e.exception.code,'OPEN_ALREADY_ATTEMPTED')
+        self.assertEqual(self.meta(),{'state':'in_use'})
+    def test_precise_landing_failure(self):
+        p,_=self.plan();self.assertTrue(self.claim(p)['ok'])
+        self.assertFalse(self.browser('continuityOpenResult',p,code='arbitrary-text')['ok'])
+        self.assertTrue(self.browser('continuityOpenResult',p,code='LANDING_HAS_TURNS')['ok'])
+        kit.michi47_tick();self.assertEqual(self.rows('SELECT state,code FROM michi47_open'),[('stopped','LANDING_HAS_TURNS')]);self.assertEqual(self.meta(),{'state':'consumed'})
+        self.assertEqual(self.rows('SELECT target FROM michi43_session'),[(NEW,)])
+    def test_expired_consumed_plan_stays_unusable(self):
+        p,_=self.plan();self.assertTrue(self.claim(p)['ok']);kit.michi47_tick(now=p['expires']+1)
+        self.assertEqual(self.meta(),{'state':'consumed'});self.clear()
+        p2=self.prepare(self.current_cp(p));self.assertNotEqual(p['nonce'],p2['nonce'])
 
 if __name__=='__main__': unittest.main(verbosity=2)

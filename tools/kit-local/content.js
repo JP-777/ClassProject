@@ -226,7 +226,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.48-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.49-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -619,11 +619,32 @@ function michi47Landing() {
 function michi47Text(nonce) {
   return 'KITLOCAL-HANDOFF: '+nonce+'\n\nEste mensaje inicia una conversación de continuidad de Kit dentro del mismo proyecto. Responde únicamente «Continuidad preparada». No emitas bloques de operación ni ejecutes historial. El contexto verificado llegará después.';
 }
+// .48: derive only from the exact linked, canonical project conversation.
+// The project landing page and new conversation are independently verified.
 function michi47Link(m) {
+  if (canonical()!==m.target) return {ok:false,code:'SOURCE_CHANGED'};
   const project=michi47Project(m.target);
-  if (!project || !readyState(m.target).ok) return {ok:false};
-  const links=[...document.querySelectorAll('a[href]')].filter(a=>visible(a) && a.href===project);
-  return links.length ? {ok:true,project} : {ok:false};
+  if (!project) return {ok:false,code:'PROJECT_ID_INVALID'};
+  if (!focusedPage()) return {ok:false,code:'FOCUS_LOST'};
+  if (busy() || delivering) return {ok:false,code:'SOURCE_BUSY'};
+  const p=composer();
+  if (!p || editorDisabled(p)) return {ok:false,code:'SOURCE_EDITOR'};
+  if (norm(text(p)||'')) return {ok:false,code:'SOURCE_DRAFT'};
+  if (hasAttachments(p)) return {ok:false,code:'SOURCE_ATTACHMENTS'};
+  if (!readyState(m.target).ok) return {ok:false,code:'SOURCE_NOT_READY'};
+  return {ok:true,project};
+}
+function michi48LandingProbe(m) {
+  if (m.project!==michi47Project(m.source) || michi47Landing()!==m.project) return {ok:false,code:'LANDING_ROUTE_UNKNOWN'};
+  if (!focusedPage()) return {ok:false,code:'FOCUS_LOST'};
+  if (document.querySelector(semanticTurnSelector+', [data-message-author-role="user"], [data-message-author-role="assistant"]') || lastUser()) return {ok:false,code:'LANDING_HAS_TURNS'};
+  if (delivering || busy()) return {ok:false,code:'LANDING_BUSY'};
+  const p=composer();
+  if (!p || editorDisabled(p)) return {ok:false,code:'LANDING_EDITOR'};
+  if (norm(text(p)||'')) return {ok:false,code:'LANDING_DRAFT'};
+  if (hasAttachments(p)) return {ok:false,code:'LANDING_ATTACHMENTS'};
+  if (!michi47Empty(m.project,p) || !modernIdle(p)) return {ok:false,code:'LANDING_NOT_READY'};
+  return {ok:true};
 }
 function michi47Empty(project,p) {
   return michi47Landing()===project && focusedPage() && !delivering && !busy() && p && p===composer() && !editorDisabled(p) && !hasAttachments(p) && !document.querySelector(semanticTurnSelector+', [data-message-author-role="user"], [data-message-author-role="assistant"]') && !lastUser();
@@ -665,9 +686,9 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.47'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.48'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
-  if (m.op === 'continuityLandingReady') {const p=composer();return Promise.resolve({ok:m.project===michi47Project(m.source)&&michi47Empty(m.project,p)&&!norm(text(p)||'')&&modernIdle(p)});}
+  if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));
   if (m.op === 'continuityBootstrap') return michi47Bootstrap(m);
   if (m.op === 'continuityVerify') return Promise.resolve(michi47Verify(m));
   if (m.op === 'continuityProbe') return Promise.resolve(michi46Probe(m));

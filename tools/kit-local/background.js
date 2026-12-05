@@ -133,7 +133,7 @@ async function michi47OpenStep(status,tab,win) {
     try {
       const link=await browser.tabs.sendMessage(tab.id,{op:'continuityProjectLink',target:source});
       const project=source.replace(/\/c\/[A-Za-z0-9_-]{8,128}$/,'/project');
-      if(!link?.ok||link.project!==project){await report('PROJECT_LINK_UNKNOWN');return true;}
+      if(!link?.ok||link.project!==project){await report(['PROJECT_ID_INVALID', 'SOURCE_BUSY', 'SOURCE_EDITOR', 'SOURCE_DRAFT', 'SOURCE_ATTACHMENTS', 'SOURCE_NOT_READY', 'SOURCE_CHANGED', 'FOCUS_LOST'].includes(link?.code)?link.code:'PROJECT_ID_INVALID');return true;}
       const old=(await browser.tabs.query({url:'https://chatgpt.com/*'})).map(t=>({id:t.id,url:canonical(t.url)}));
       const fresh=await browser.tabs.get(tab.id), w=await browser.windows.get(tab.windowId);
       const permit=await native({op:'continuityOpenPermit',url:source,nonce});
@@ -147,16 +147,21 @@ async function michi47OpenStep(status,tab,win) {
   const a=michi47Attempt;
   if(!a||a.nonce!==nonce||a.source!==source)return true; // no re-creation after restart
   try {
-    if(Date.now()>=a.deadline){await report(a.stage==='landing'?'CREATE_UNCONFIRMED':'DESTINATION_UNVERIFIED');return true;}
+    if(Date.now()>=a.deadline){await report(a.stage==='landing'?(a.lastLanding||'CREATE_UNCONFIRMED'):'DESTINATION_UNVERIFIED');return true;}
     const t=await browser.tabs.get(a.id), original=await browser.tabs.get(a.sourceId), w=await browser.windows.get(a.windowId);
     if(canonical(original.url)!==source||t.windowId!==a.windowId){await report('SOURCE_CHANGED');return true;}
     if(!t.active||!w.focused){await report('FOCUS_LOST');return true;}
     if(a.stage==='landing') {
-      if(t.status!=='complete'||t.url?.replace(/\/$/,'')!==a.project)return true;
+      if(t.status!=='complete')return true;
+      if(t.url?.replace(/\/$/,'')!==a.project){a.lastLanding='LANDING_ROUTE_UNKNOWN';return true;}
       // Let document_idle load. A readiness probe never inserts or clicks.
       let ready;
       try{ready=await browser.tabs.sendMessage(a.id,{op:'continuityLandingReady',source,project:a.project});}catch(_){return true;}
-      if(!ready?.ok)return true;
+      if(!ready?.ok){
+        a.lastLanding=['LANDING_ROUTE_UNKNOWN', 'LANDING_HAS_TURNS', 'LANDING_BUSY', 'LANDING_EDITOR', 'LANDING_DRAFT', 'LANDING_ATTACHMENTS', 'LANDING_NOT_READY', 'FOCUS_LOST'].includes(ready?.code)?ready.code:'LANDING_NOT_READY';
+        if(['LANDING_HAS_TURNS','LANDING_DRAFT','LANDING_ATTACHMENTS','FOCUS_LOST'].includes(a.lastLanding))await report(a.lastLanding);
+        return true;
+      }
       const permit=await native({op:'continuityOpenPermit',url:source,nonce});
       if(!permit?.ok){await report('SOURCE_CHANGED');return true;}
       a.stage='sent'; // before send; never retry even if its promise rejects

@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.47
+# Kit Local 0.3.0-pre2.36.48
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.47.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.48.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.47 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.48 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -395,3 +395,10 @@ STATUS del propietario incluye metadatos recientes del navegador: estado semánt
 `KIT-CONTINUITY-OPEN SESSION NONCE` usa un plan PREPARE vigente del propietario. Solo una apertura por nonce, máximo 240 s y dentro de su caducidad. Bloquea operaciones o entregas inciertas, leases activos y desbordamiento. No reintenta una apertura ambigua ni usa APIs privadas. Firefox necesita pestaña original única, enfocada, libre, y un enlace visible exacto al proyecto `/g/ID/project`. Abre otra pestaña en la misma ventana; conserva la original. Solo en el proyecto exacto y con editor vacío envía una marca de inicio única; no envía checkpoint a la página de creación. Exige conversación canónica nueva del mismo proyecto, una única primera vuelta semántica completa y marca exacta en el mensaje de usuario. Si no se cumplen las condiciones, conserva propietario y vínculo originales y emite diagnóstico; puede quedar una pestaña nueva. No se cierra ninguna pestaña.
 
 El monitor revalida el plan, la época, checkpoint y colas antes de cambiar vínculo y propietario atómicamente, crea nueva época, retira permisos temporales, conserva registros originales e introduce una entrega de contexto temporal en el nuevo chat. Se mantiene el mismo índice de sesión. No se ejecutan bloques históricos ni se traslada autorización. STATUS informa `opening` con estado y código. Reinicio o fin de sesión revoca aperturas pendientes. Un fallo no autoriza reintentos con el mismo nonce. El límite de contexto sigue desconocido; no se usa para eludir límites de uso. La compatibilidad con la interfaz real y el traspaso efectivo requieren prueba real.
+
+
+## .48 — Continuity: diagnóstico y corrección de apertura
+
+Sustituye la dependencia de un enlace visible exacto en .47 por una derivación acotada de `/g/ID/project` desde la URL canónica de la conversación vinculada. Se mantiene la verificación independiente de la página de proyecto, editor vacío, foco real, ausencia de vueltas previas, marca única y destino nuevo del mismo proyecto. No se envía contexto antes de verificar el destino. No se usan APIs privadas ni se eluden límites. La ruta derivada requiere validación real de interfaz.
+
+Los fallos de origen y de destino inicial se distinguen mediante códigos fijos, sin capturar texto ni borradores. El plan ya asociado a una apertura aparece `in_use` o `consumed` y no ofrece nonce reutilizable. Una nueva preparación explícita, solo tras resolver todas las barreras y sin apertura activa, genera otro nonce incluso con el mismo checkpoint. No hay reintento automático ni cierre de pestañas.
