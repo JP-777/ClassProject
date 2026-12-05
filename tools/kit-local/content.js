@@ -131,6 +131,27 @@ function reconcile(m) {
   return {ids:jobs.filter(j=>j.image!==true && (!j.id.startsWith('eyes-') || /^eyes-stop-[a-f0-9]{32}$/.test(j.id)) && matchingUserCount('KITLOCAL-ID: '+j.id+'\n\n'+j.message,'KITLOCAL-ID: '+j.id,true)===1).map(j=>j.id),imageIds:jobs.filter(j=>j.image===true && /^eyes-[a-f0-9]{32}$/.test(j.id) && imageReceipt('KITLOCAL-ID: '+j.id+'\n\n'+j.message,j.id+'.jpg')).map(j=>j.id)};
 }
 let delivering = false;
+// .42: wait for a stable, unique send control without relaxing any guard.
+// The caller owns the delivery lock. Never paste again, refocus, or click here.
+function michi42_sendGuard(m,p,marker) {
+  if (canonical()!==m.target || !focusedEditor(p) || p!==composer() || busy() || editorDisabled(p) || hasAttachments(p)) return 'context';
+  if (norm(text(p)||'')!==norm(m.message)) return 'draft';
+  if (matchingUserCount(m.message,marker)!==0) return 'marker';
+  return '';
+}
+async function michi42_waitSend(m,p,marker) {
+  let last=null;
+  for (let i=0;i<50;i++) {
+    const reason=michi42_sendGuard(m,p,marker);
+    if (reason) return {reason};
+    const buttons=sendButtons(p);
+    const candidate=buttons.length===1?buttons[0]:null;
+    if (candidate && candidate===last) return {button:candidate};
+    last=candidate;
+    if (i<49) await sleep(120);
+  }
+  return {reason:'control'};
+}
 async function deliver(m) {
   if (delivering || !ready(m.target) || typeof m.message !== 'string' || !m.message || m.message.length > 30000) return {state:'blocked',note:'Editor no disponible, ocupado o mensaje demasiado largo'};
   if (typeof m.id !== 'string' || !/^[A-Za-z0-9_-]{1,180}$/.test(m.id)) return {state:'blocked',note:'ID de entrega inválido; no se envió'};
@@ -138,6 +159,7 @@ async function deliver(m) {
   // Do not alter the persistent payload or the read/commit delimiters inside it.
   m = {...m, message: marker + '\n\n' + m.message};
   delivering = true;
+  let clicked=false;
   try {
     const p = composer();
     const previous = matchingUserCount(m.message, marker);
@@ -171,14 +193,12 @@ async function deliver(m) {
       await sleep(100);
     }
     if (norm(text(p) || '') !== norm(m.message)) return {state:'uncertain',note:'insertText retornó '+inserted+' sin insertar el texto; no se pulsó Enviar'};
-    let button;
-    for (let i=0;i<25;i++) {
-      if (canonical() !== m.target || !focusedEditor(p) || busy() || p !== composer() || norm(text(p)) !== norm(m.message)) return {state:'uncertain',note:'Cambió el chat o el texto; no se pulsó Enviar'};
-      const unique = sendButtons(p);
-      if (unique.length === 1) { button = unique[0]; break; }
-      await sleep(120);
-    }
-    if (!button || canonical() !== m.target || !focusedEditor(p) || p !== composer() || norm(text(p)) !== norm(m.message) || busy() || hasAttachments(p) || sendButtons(p).length !== 1 || sendButtons(p)[0] !== button) return {state:'uncertain',note:'Borrador conservado; botón de envío no inequívoco'};
+    const result=await michi42_waitSend(m,p,marker);
+    const button=result.button;
+    const reason=result.reason || michi42_sendGuard(m,p,marker);
+    const controls=reason?[]:sendButtons(p);
+    if (reason || !button || controls.length!==1 || controls[0]!==button) return {state:'uncertain',note:'PRECLICK '+(reason||'control')+': no se pulsó Enviar; comprobar borrador y cola'};
+    clicked=true; // Set before click: exceptions after this point are ambiguous.
     button.click();
     for (let i=0;i<160;i++) {
       await sleep(250);
@@ -187,7 +207,7 @@ async function deliver(m) {
       if (found && (!composer() || !norm(text(composer()) || ''))) return {state:'submitted',note:'Nuevo mensaje de usuario visible con ID de entrega'};
     }
     return {state:'uncertain',note:'Se pulsó Enviar, pero no se confirmó visualmente; no repetir'};
-  } catch (_) { return {state:'uncertain',note:'Error en la interfaz; no repetir automáticamente'}; }
+  } catch (_) { return {state:'uncertain',note:clicked?'POSTCLICK error: envío no confirmado; no repetir automáticamente':'PRECLICK error: no se pulsó Enviar; comprobar borrador y cola'}; }
   finally { delivering = false; }
 }
 
@@ -206,7 +226,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.42-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.43-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -560,7 +580,7 @@ async function autoScan(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.41'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.42'});
   if (m.op === 'watchdogProbe') return Promise.resolve(michi26Probe(m));
   if (m.op === 'autoScan') return autoScan(m);
   if (m.op === 'downloadClick') return Promise.resolve(downloadClick(m));

@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.41
+# Kit Local 0.3.0-pre2.36.42
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.41.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.42.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.41 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.42 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -351,3 +351,10 @@ La recuperación requiere estado `review` de PR y `registered` de Build, ausenci
 `KIT-PR-RECOVERY-STATUS` añade `pending_reconciliation`, metadatos acotados de reservas pendientes correspondientes a candidatas locales recuperables de la siguiente versión del mismo proyecto. No muestra URLs ni contenido de otros chats, no garantiza estado remoto y no autoriza escrituras. `KIT-PR-RECOVERY-RECONCILE NONCE` acepta solo un nonce hexadecimal exacto de 32 caracteres. No modifica una recuperación completada, fallida o cancelada ni una candidata ya fusionada, revisada de nuevo o de otro proyecto.
 
 La conciliación toma el mismo bloqueo de flujo que Recovery, comprueba que la reserva pendiente es única y que PR/Build conservan el propietario, estado e identidad originales, sin recibo de transferencia completada ni otra operación incompatible. Verifica el remoto y la candidata mediante las comprobaciones existentes antes y después de una nueva confirmación cancelable de 30 s con foco requerido. Revalida época de vínculo y evidencia local dentro de una transacción; marca exclusivamente el intento histórico como `interrupted` y añade auditoría y recibo atómicos. No reasigna candidata, no modifica entregas anteriores, no cancela operaciones ajenas, no recupera permisos, no escribe Git ni ejecuta un reintento. Una recuperación posterior exige un nonce y autorización nuevos. Si la conciliación se interrumpe, la transacción permanece intacta o completa, sin reserva adicional. Los casos ambiguos se rechazan. Pruebas con SQLite temporal no sustituyen la validación real entre chats.
+
+
+## .42 — Evidencia de sesión y entrega de texto
+
+Los fallos de Michi Session añaden una etapa acotada (guard, refresh, plan, team, review, recheck, resume, identity, activate, script, launch, select o receipt) y la categoría de excepción existente, sin texto crudo, argumentos, URLs ni datos del plan. Los códigos previos, autorización y controles de apertura/reutilización permanecen intactos. No se reintenta una sesión incierta. La etapa es orientativa: no certifica ausencia de efectos ni identifica por sí sola la causa de SESSION_UNKNOWN.
+
+La entrega de texto espera hasta 50 observaciones separadas por 120 ms (antes 25) de un botón único, habilitado, estable durante dos observaciones consecutivas. Comprueba chat, editor, foco, contenido exacto, adjuntos, ocupación y ausencia del marcador antes y después de la espera. No cambia foco, no reinserta texto, no usa otros botones ni pulsa Enviar más de una vez. Si falla antes del clic, anota PRECLICK y una categoría acotada; una excepción a partir del clic queda como POSTCLICK y resultado incierto. Se conserva el borrador y no se repite automáticamente. No cambia el envío de imágenes ni la conciliación existente. Las pruebas con DOM simulado no demuestran que las incidencias reales estén resueltas.
