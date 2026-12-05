@@ -1,5 +1,18 @@
 # Notas de contexto de Kit
 
+## Actualización de continuidad — Kit Local .46
+- .46 instalada y comunicación confirmada. PR #46 merge db93222324125ea02a45eaf2a1bb8dc9d18bea13.
+- SHA256 231f101d0eabf35cb3c5a65aa6f71b4cac81b0037aac2a81bfa8fc242aa0898c.
+- 546 ejecuciones de prueba aprobadas.
+- Observación semántica y preparación preventiva del traspaso validadas realmente.
+- Sesión activa 949f083a60e34bfeb75d9a40701ab8b7, 81 eventos sin desbordamiento.
+- Checkpoint revisión 2, hash b3f2c2084d4a4cc46ad324f8b251df523c81172e51174d8b63dfc36b1538f544.
+- Plan temporal preparado; verificar vigencia antes de cualquier uso. No reutilizar nonce caducado.
+- Leer entrada 009 de kit-bitacora.md.
+- .47: apertura y vinculación segura de otra conversación del mismo proyecto, manteniendo sesión y checkpoint sin transferir permisos.
+- Pendientes: detección inequívoca de agotamiento, reconocimiento intermitente, recuperación entre chats y cierre documentado.
+- Mantener fase 0, C-E003 y revisión de Cat.
+
 ## Actualización de continuidad — Kit Local .45
 - .45 instalada y comunicación confirmada. PR #45 merge 5e4d1dcb651d32d5aab142280ff0a4983cd0536e.
 - SHA256 7190d23cb497c06ca7e1520f94687d0806e1b94a3c514836dbdfb678d62c93c2.

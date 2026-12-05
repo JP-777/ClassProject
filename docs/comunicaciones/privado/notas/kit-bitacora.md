@@ -451,3 +451,31 @@ Conclusión: supervisión de inactividad, persistencia y recuperación ordinaria
 Siguiente .46: señales observables de agotamiento y preparación segura de traspaso. Distinguir errores transitorios, límites de uso y contexto agotado. Investigar reconocimiento de instrucciones en chats recién vinculados. No asumir contador de contexto disponible. Preparar checkpoint actualizado antes del traspaso y evitar repetición de operaciones inciertas. Apertura y reasignación automática en fase posterior si resulta necesario.
 
 Mantener sesión activa, fase 0, C-E003 y revisión de Cat. No declarar autonomía integral.
+
+## Entrada 009 — 2026-12-04 — Michi Continuity .46
+
+PR #46.
+Head: 431a82be1ca71b9baeee2ceb7d102740a690158e.
+Base: f44d5f81be17c0c79bb15396bfa64a2015661a1f.
+Merge: db93222324125ea02a45eaf2a1bb8dc9d18bea13.
+SHA256: 231f101d0eabf35cb3c5a65aa6f71b4cac81b0037aac2a81bfa8fc242aa0898c.
+
+Pruebas aisladas: 16 de estabilidad y 257 de actualización por entorno; 546 ejecuciones aprobadas. Sintaxis JavaScript correcta. Revisión independiente favorable de código, hash, base y siete archivos modificados. No se repitieron independientemente las suites completas.
+
+Descarga, Build, PR, Merge, Update y Reload completados. Servicio activo, extensión 0.3.36.46 confirmada. Ida y vuelta test-f84168adbf18405fbf9afeb5f6988003.
+
+Observación semántica: almacena únicamente código de estado, número acotado de turnos visibles, época y antigüedad. Caducidad de observación de 90 segundos. No obtiene contador interno de contexto ni registra contenido de la conversación. El estado unarmed puede ser normal y no demuestra un fallo de reconocimiento.
+
+Preparación del traspaso: KIT-CONTINUITY-PREPARE con sesión, hash del checkpoint y motivo preventive o context-reported. Plan vinculado a propietario, época y revisión, caduca en 900 segundos. Comprueba bloqueo de flujo, operaciones activas, solicitudes inciertas y entregas pendientes o inciertas del propietario, incluso avisos auxiliares. No cambia vínculo ni transfiere permisos. Invalida plan ante modificación de checkpoint o cambio de época. Limpieza al cierre de sesión.
+
+Prueba real:
+- michi-query-b88ad4874695433f9163dc7da8fb16e0: sesión original, checkpoint revisión 1, 75 eventos, browser unarmed, cuatro turnos visibles, contexto desconocido, restore_gate READY.
+- continuity-checkpoint-72b712cafdf44e73aa74097159f768f8: checkpoint revisión 2, hash b3f2c2084d4a4cc46ad324f8b251df523c81172e51174d8b63dfc36b1538f544.
+- michi-query-c10e9bb307cc4cfb8680ac4e56aaa5c1: preparación preventiva exitosa, nonce cd43b9e9de4546dc816cc7946f110e3d.
+- michi-query-b44ecb02aad74b68bb8dc7d7580931d9: plan prepared, revisión 2 y hash exactos; browser armed, antigüedad cinco segundos, cuatro turnos visibles; 81 eventos, sin desbordamiento; sesión original conservada.
+
+Conclusión: observación semántica y preparación del traspaso validadas realmente. No se ha demostrado detección inequívoca de agotamiento, ni resuelto causalmente el reconocimiento intermitente de comandos. No se ha abierto otro chat. No reutilizar plan caducado ni asumir que sigue vigente tras actualización.
+
+Siguiente .47: apertura y vinculación segura de otra conversación del mismo proyecto. Investigar mecanismo verificable de creación en la interfaz real. Asociar identidad nueva, época y sesión original sin copiar permisos ni ejecutar historial. No cerrar conversación anterior hasta verificar recuperación. Si no se puede identificar inequívocamente el destino, detener el traspaso y conservar estado. No utilizar el mecanismo para eludir límites de uso. Prueba integral y cierre documentado posteriores.
+
+Mantener fase 0, C-E003 en curso y revisión de Cat. Conservar pendientes anteriores.
