@@ -2,7 +2,7 @@
 
 ## En curso
 
-- [K-E022](../encargos/activos/K-E022-prueba-cod-60.md) · Prueba COD-60 · normal
+(nada)
 
 ## Pendientes
 
@@ -14,4 +14,4 @@
 
 ## Terminados recientes
 
-(nada)
+- K-E022 · Prueba COD-60
