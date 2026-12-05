@@ -12,7 +12,7 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.47-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.48-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -464,8 +464,52 @@ def michi46_observe(db,target,m):
     db.execute('INSERT OR REPLACE INTO michi46_probe VALUES (?,?,?,?,?)',(row[0],epoch[0],code,turns,now))
     return {'ok':True,'stored':True}
 
+
+# Browser-only metadata handshake. Never transfer owner here; monitor rechecks all gates.
+def michi47_browser(db,target,m):
+    if not target or canonical(m.get('url'))!=target:return {'ok':False}
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='michi47_open'").fetchone():return {'ok':True,'active':False}
+    r=db.execute("SELECT session,source,epoch,revision,sha,nonce,expires,state FROM michi47_open WHERE slot=1").fetchone()
+    if not r or r[1]!=target or r[7] not in ('armed','claimed','candidate','failed') or time.time()>=r[6]:return {'ok':True,'active':False}
+    session,source,epoch,revision,sha,nonce,expires,state=r
+    if db.execute("SELECT value FROM settings WHERE key='michi40_binding_epoch'").fetchone()!=(epoch,) or db.execute('SELECT id,target,overflow FROM michi43_session WHERE slot=1').fetchone()!=(session,source,0):return {'ok':False}
+    p=db.execute('SELECT epoch,revision,sha,nonce,expires FROM michi46_plan WHERE session=?',(session,)).fetchone()
+    if not p or p[:4]!=(epoch,revision,sha,nonce) or p[4]<=time.time():return {'ok':False}
+    if db.execute('SELECT revision,sha FROM michi44_checkpoint WHERE slot=1 AND session=?',(session,)).fetchone()!=(revision,sha):return {'ok':False}
+    op=m.get('op')
+    if op=='continuityOpenPoll':return {'ok':True,'active':True,'state':state,'nonce':nonce,'expires':expires}
+    if m.get('nonce')!=nonce:return {'ok':False}
+    if op=='continuityOpenResult':
+        if state!='claimed':return {'ok':False}
+        code=m.get('code')
+        if code=='VERIFIED':
+            dest=canonical(m.get('dest'))
+            pattern=r'https://chatgpt\.com/g/([A-Za-z0-9_-]+)/c/[A-Za-z0-9_-]{8,128}'
+            a,b=re.fullmatch(pattern,source),re.fullmatch(pattern,dest)
+            if not a or not b or a[1]!=b[1] or source==dest:return {'ok':False}
+            db.execute("UPDATE michi47_open SET state='candidate',dest=?,code='VERIFIED' WHERE slot=1",(dest,))
+        elif code in ('PROJECT_LINK_UNKNOWN','CREATE_UNCONFIRMED','BOOTSTRAP_UNCONFIRMED','DESTINATION_UNVERIFIED','SOURCE_CHANGED','FOCUS_LOST'):
+            db.execute("UPDATE michi47_open SET state='failed',code=? WHERE slot=1",(code,))
+        else:return {'ok':False}
+        return {'ok':True}
+    if op not in ('continuityOpenClaim','continuityOpenPermit') or state!=('armed' if op=='continuityOpenClaim' else 'claimed'):return {'ok':False}
+    if gui_busy() or doctor_active(db) or paused(db,source):return {'ok':False}
+    if db.execute("SELECT 1 FROM settings WHERE key IN ('eyes_auto_lease','download_cycle','download_arm','watchdog_session','michi35_watchdog_handoff')").fetchone():return {'ok':False}
+    reload_row=db.execute("SELECT value FROM settings WHERE key='reload_pending'").fetchone()
+    if reload_row:
+        try:confirmed=json.loads(reload_row[0]).get('state')=='confirmed'
+        except (ValueError,TypeError,AttributeError):confirmed=False
+        if not confirmed:return {'ok':False}
+    if db.execute("SELECT 1 FROM jobs WHERE target=? AND state IN ('pending','claimed','uncertain','blocked') LIMIT 1",(source,)).fetchone():return {'ok':False}
+    if db.execute("SELECT 1 FROM outgoing WHERE state IN ('pending','processing') OR (target=? AND state='uncertain') LIMIT 1",(source,)).fetchone():return {'ok':False}
+    if db.execute("SELECT 1 FROM dispatch_review WHERE state IN ('pending','capturing') LIMIT 1").fetchone():return {'ok':False}
+    if db.execute("SELECT 1 FROM flow_launch WHERE state IN ('pending','launched','running') LIMIT 1").fetchone():return {'ok':False}
+    if op=='continuityOpenClaim':db.execute("UPDATE michi47_open SET state='claimed' WHERE slot=1")
+    return {'ok':True}
+
 def handle(db, m):
     op = m.get('op')
+    if op in ('continuityOpenPoll','continuityOpenClaim','continuityOpenPermit','continuityOpenResult') and not db.in_transaction:db.execute('BEGIN IMMEDIATE')
     if op=='continuityObserve' and not db.in_transaction:db.execute('BEGIN IMMEDIATE')
     if op in ('watchdogStart','watchdogStop','watchdogObserve','watchdogEmit') and not db.in_transaction:
         db.execute('BEGIN IMMEDIATE')
@@ -474,6 +518,7 @@ def handle(db, m):
     target = db.execute("SELECT value FROM settings WHERE key='target'").fetchone()
     target = target[0] if target else None
     if op in ('watchdogStart','watchdogStop','watchdogObserve','watchdogEmit'): return michi26_watchdog(db,target,m)
+    if op in ('continuityOpenPoll','continuityOpenClaim','continuityOpenPermit','continuityOpenResult'):return michi47_browser(db,target,m)
     if op=='continuityObserve':return michi46_observe(db,target,m)
     if op in ('desktopProbe','desktopClear'): return michi31_desktop_probe(db,target,m)
     if op == 'bind':
@@ -514,7 +559,7 @@ def handle(db, m):
         if not target or canonical(m.get('url'))!=target: raise ValueError('Chat distinto')
         id_,raw=m.get('id'),m.get('payload')
         if not isinstance(id_,str) or not re.fullmatch(r'op-[a-f0-9-]{36}',id_) or not isinstance(raw,str) or not 0<len(raw.encode())<=2*1024*1024 or '\x00' in raw: raise ValueError('Solicitud inválida')
-        if not (re.fullmatch(r'<<<KIT-CONTINUITY-PREPARE [a-f0-9]{32} [a-f0-9]{64} (preventive|context-reported)>>>',raw) or raw=='<<<KIT-CONTINUITY-WATCH>>>' or re.fullmatch(r'<<<KIT-CONTINUITY-CHECKPOINT (\{[^\r\n]{1,8192}\})>>>',raw) or re.fullmatch(r'<<<KIT-CONTINUITY-RESTORE [a-f0-9]{32} [a-f0-9]{64}>>>',raw) or raw in ('<<<KIT-CONTINUITY-START>>>','<<<KIT-CONTINUITY-STATUS>>>') or re.fullmatch(r'<<<KIT-CONTINUITY-END [a-f0-9]{32} [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-PR-RECOVERY-RECONCILE ([a-f0-9]{32})>>>',raw) or raw=='<<<KIT-PR-RECOVERY-STATUS>>>' or re.fullmatch(r'<<<KIT-PR-RECOVER ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64}) ([a-f0-9]{32})>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-DIAG (?:unit:kit-local|unit:pipewire|unit:pipewire-pulse|unit:wireplumber|unit:xdg-desktop-portal|unit:xdg-desktop-portal-kde|unit:plasma-kwin_wayland|pkg:firefox|pkg:kwin|pkg:plasma-workspace|pkg:pipewire|pkg:pipewire-pulse|pkg:wireplumber|pkg:xdg-desktop-portal|pkg:xdg-desktop-portal-kde|pkg:gst-plugin-pipewire|pkg:python|pkg:python-dbus|pkg:python-gobject|pkg:gstreamer|pkg:bubblewrap|pkg:systemd|pkg:git|pkg:github-cli|pkg:nodejs|pkg:konsole|disk:kit)(?:,(?:unit:kit-local|unit:pipewire|unit:pipewire-pulse|unit:wireplumber|unit:xdg-desktop-portal|unit:xdg-desktop-portal-kde|unit:plasma-kwin_wayland|pkg:firefox|pkg:kwin|pkg:plasma-workspace|pkg:pipewire|pkg:pipewire-pulse|pkg:wireplumber|pkg:xdg-desktop-portal|pkg:xdg-desktop-portal-kde|pkg:gst-plugin-pipewire|pkg:python|pkg:python-dbus|pkg:python-gobject|pkg:gstreamer|pkg:bubblewrap|pkg:systemd|pkg:git|pkg:github-cli|pkg:nodejs|pkg:konsole|disk:kit)){0,3}>>>',raw) or re.fullmatch(r'<<<KIT-AUDIO-START (pipewire|pipewire-pulse|wireplumber) [a-f0-9]{32}>>>',raw) or re.fullmatch(r'<<<KIT-LOCAL-FIX-MODE (native-host|manifest|content|background) [a-f0-9]{32}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-LAB [a-f0-9]{40} [a-f0-9]{32} [A-Za-z0-9_-]{2,4096}>>>',raw) or raw in REMOTE_COMMANDS or raw==MICHI31_REVISION_STATUS or MICHI31_REVISION_RE.fullmatch(raw) or MICHI31_RECONCILE_RE.fullmatch(raw) or raw=='<<<KIT-EXEC-STATUS>>>' or re.fullmatch(r'<<<KIT-EXEC-PLAN PR-RECOVER [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-APPLY [a-f0-9]{64}>>>',raw) or raw == "<<<KIT-DOWNLOAD-ARM>>>" or raw == "<<<KIT-WATCHDOG-STOP>>>" or WATCHDOG_START_RE.fullmatch(raw) or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or MICHI_MERGE_RE.fullmatch(raw) or AGENT_PR_REVIEW_RE.fullmatch(raw) or AGENT_PR_MERGE_RE.fullmatch(raw) or RECOVER_FLOW_RE.fullmatch(raw) or MICHI_RECOVER_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
+        if not (re.fullmatch(r'<<<KIT-CONTINUITY-OPEN [a-f0-9]{32} [a-f0-9]{32}>>>',raw) or re.fullmatch(r'<<<KIT-CONTINUITY-PREPARE [a-f0-9]{32} [a-f0-9]{64} (preventive|context-reported)>>>',raw) or raw=='<<<KIT-CONTINUITY-WATCH>>>' or re.fullmatch(r'<<<KIT-CONTINUITY-CHECKPOINT (\{[^\r\n]{1,8192}\})>>>',raw) or re.fullmatch(r'<<<KIT-CONTINUITY-RESTORE [a-f0-9]{32} [a-f0-9]{64}>>>',raw) or raw in ('<<<KIT-CONTINUITY-START>>>','<<<KIT-CONTINUITY-STATUS>>>') or re.fullmatch(r'<<<KIT-CONTINUITY-END [a-f0-9]{32} [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-PR-RECOVERY-RECONCILE ([a-f0-9]{32})>>>',raw) or raw=='<<<KIT-PR-RECOVERY-STATUS>>>' or re.fullmatch(r'<<<KIT-PR-RECOVER ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64}) ([a-f0-9]{32})>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-DIAG (?:unit:kit-local|unit:pipewire|unit:pipewire-pulse|unit:wireplumber|unit:xdg-desktop-portal|unit:xdg-desktop-portal-kde|unit:plasma-kwin_wayland|pkg:firefox|pkg:kwin|pkg:plasma-workspace|pkg:pipewire|pkg:pipewire-pulse|pkg:wireplumber|pkg:xdg-desktop-portal|pkg:xdg-desktop-portal-kde|pkg:gst-plugin-pipewire|pkg:python|pkg:python-dbus|pkg:python-gobject|pkg:gstreamer|pkg:bubblewrap|pkg:systemd|pkg:git|pkg:github-cli|pkg:nodejs|pkg:konsole|disk:kit)(?:,(?:unit:kit-local|unit:pipewire|unit:pipewire-pulse|unit:wireplumber|unit:xdg-desktop-portal|unit:xdg-desktop-portal-kde|unit:plasma-kwin_wayland|pkg:firefox|pkg:kwin|pkg:plasma-workspace|pkg:pipewire|pkg:pipewire-pulse|pkg:wireplumber|pkg:xdg-desktop-portal|pkg:xdg-desktop-portal-kde|pkg:gst-plugin-pipewire|pkg:python|pkg:python-dbus|pkg:python-gobject|pkg:gstreamer|pkg:bubblewrap|pkg:systemd|pkg:git|pkg:github-cli|pkg:nodejs|pkg:konsole|disk:kit)){0,3}>>>',raw) or re.fullmatch(r'<<<KIT-AUDIO-START (pipewire|pipewire-pulse|wireplumber) [a-f0-9]{32}>>>',raw) or re.fullmatch(r'<<<KIT-LOCAL-FIX-MODE (native-host|manifest|content|background) [a-f0-9]{32}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-LAB [a-f0-9]{40} [a-f0-9]{32} [A-Za-z0-9_-]{2,4096}>>>',raw) or raw in REMOTE_COMMANDS or raw==MICHI31_REVISION_STATUS or MICHI31_REVISION_RE.fullmatch(raw) or MICHI31_RECONCILE_RE.fullmatch(raw) or raw=='<<<KIT-EXEC-STATUS>>>' or re.fullmatch(r'<<<KIT-EXEC-PLAN PR-RECOVER [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-APPLY [a-f0-9]{64}>>>',raw) or raw == "<<<KIT-DOWNLOAD-ARM>>>" or raw == "<<<KIT-WATCHDOG-STOP>>>" or WATCHDOG_START_RE.fullmatch(raw) or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or MICHI_MERGE_RE.fullmatch(raw) or AGENT_PR_REVIEW_RE.fullmatch(raw) or AGENT_PR_MERGE_RE.fullmatch(raw) or RECOVER_FLOW_RE.fullmatch(raw) or MICHI_RECOVER_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
         old=db.execute('SELECT target,payload,state FROM outgoing WHERE id=?',(id_,)).fetchone()
         if old:
             if old[0]!=target or (old[1] and old[1]!=raw): raise ValueError('ID reutilizado')

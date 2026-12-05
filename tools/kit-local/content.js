@@ -226,7 +226,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.47-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.48-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -281,6 +281,7 @@ function michi21Alert(a,m,s,code) {
 }
 
 function isAutoBlock(s) {
+  if (/^<<<KIT-CONTINUITY-OPEN [a-f0-9]{32} [a-f0-9]{32}>>>$/.test(s)) return true;
   if (/^<<<KIT-CONTINUITY-PREPARE [a-f0-9]{32} [a-f0-9]{64} (preventive|context-reported)>>>$/.test(s)) return true;
   if (s==='<<<KIT-CONTINUITY-WATCH>>>') return true;
   if (/^<<<KIT-CONTINUITY-CHECKPOINT \{[^\r\n]{1,8192}\}>>>$/.test(s) || /^<<<KIT-CONTINUITY-RESTORE [a-f0-9]{32} [a-f0-9]{64}>>>$/.test(s)) return true;
@@ -606,9 +607,69 @@ function michi46Probe(m) {
   return {ok:true,code,turns};
 }
 
+
+// .47: only a visible same-project landing link, no private API or history scan.
+function michi47Project(source) {
+  const m=/^https:\/\/chatgpt\.com\/g\/([A-Za-z0-9_-]+)\/c\/[A-Za-z0-9_-]{8,128}$/.exec(source||'');
+  return m ? 'https://chatgpt.com/g/'+m[1]+'/project' : null;
+}
+function michi47Landing() {
+  return location.origin+location.pathname.replace(/\/$/,'');
+}
+function michi47Text(nonce) {
+  return 'KITLOCAL-HANDOFF: '+nonce+'\n\nEste mensaje inicia una conversación de continuidad de Kit dentro del mismo proyecto. Responde únicamente «Continuidad preparada». No emitas bloques de operación ni ejecutes historial. El contexto verificado llegará después.';
+}
+function michi47Link(m) {
+  const project=michi47Project(m.target);
+  if (!project || !readyState(m.target).ok) return {ok:false};
+  const links=[...document.querySelectorAll('a[href]')].filter(a=>visible(a) && a.href===project);
+  return links.length ? {ok:true,project} : {ok:false};
+}
+function michi47Empty(project,p) {
+  return michi47Landing()===project && focusedPage() && !delivering && !busy() && p && p===composer() && !editorDisabled(p) && !hasAttachments(p) && !document.querySelector(semanticTurnSelector+', [data-message-author-role="user"], [data-message-author-role="assistant"]') && !lastUser();
+}
+let michi47Sent=false;
+async function michi47Bootstrap(m) {
+  const project=michi47Project(m.source), p=composer();
+  if (!project || m.project!==project || !/^[a-f0-9]{32}$/.test(m.nonce||'') || michi47Sent || !michi47Empty(project,p) || norm(text(p)||'') || !modernIdle(p)) return {ok:false};
+  // One attempt per content-script instance; background host claim is durable.
+  michi47Sent=true;
+  const message=michi47Text(m.nonce);
+  try {
+    p.focus({preventScroll:true});await sleep(120);
+    if (!michi47Empty(project,p) || !focusedEditor(p) || norm(text(p)||''))return {ok:false};
+    if (p instanceof HTMLTextAreaElement) p.setSelectionRange(0,0);
+    else {const s=document.getSelection();if(!s)return {ok:false};const range=document.createRange();range.selectNodeContents(p);range.collapse(true);s.removeAllRanges();s.addRange(range);}
+    if (!michi47Empty(project,p) || !focusedEditor(p) || norm(text(p)||''))return {ok:false};
+    document.execCommand('insertText',false,message);
+    let last=null;
+    for(let i=0;i<50;i++) {
+      if(!michi47Empty(project,p) || !focusedEditor(p))return {ok:false};
+      if(norm(text(p)||'')!==norm(message)){if(norm(text(p)||''))return {ok:false};await sleep(120);continue;}
+      const buttons=sendButtons(p), b=buttons.length===1?buttons[0]:null;
+      if(b && b===last){b.click();return {ok:true};}
+      last=b;await sleep(120);
+    }
+  }catch(_){}
+  return {ok:false};
+}
+function michi47Verify(m) {
+  const dest=canonical(), project=michi47Project(m.source);
+  if (!project || !dest || dest===m.source || michi47Project(dest)!==project || !focusedPage() || !/^[a-f0-9]{32}$/.test(m.nonce||''))return {ok:false};
+  const s=semanticSnapshot(), message=michi47Text(m.nonce), marker='KITLOCAL-HANDOFF: '+m.nonce;
+  // Exactly one new semantic turn, one exact matching user, completed assistant,
+  // empty composer. A new URL alone (or an echoed marker) proves nothing.
+  if(!s?.valid || s.keys.length!==1 || !s.complete || !s.body || matchingUserCount(message,marker)!==1 || matchingUserCount(message,marker,true)!==1 || !readyState(dest).ok)return {ok:false};
+  return {ok:true,dest};
+}
+
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.46'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.47'});
+  if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
+  if (m.op === 'continuityLandingReady') {const p=composer();return Promise.resolve({ok:m.project===michi47Project(m.source)&&michi47Empty(m.project,p)&&!norm(text(p)||'')&&modernIdle(p)});}
+  if (m.op === 'continuityBootstrap') return michi47Bootstrap(m);
+  if (m.op === 'continuityVerify') return Promise.resolve(michi47Verify(m));
   if (m.op === 'continuityProbe') return Promise.resolve(michi46Probe(m));
   if (m.op === 'watchdogProbe') return Promise.resolve(michi26Probe(m));
   if (m.op === 'autoScan') return autoScan(m);
