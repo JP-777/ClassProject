@@ -115,6 +115,72 @@ async function michi26Watchdog(status,tab) {
 }
 
 let michi46LastProbe=0;
+
+// The native claim persists across extension reloads; no retry after ambiguity.
+let michi47Attempt=null;
+async function michi47OpenStep(status,tab,win) {
+  let plan;
+  try{plan=await native({op:'continuityOpenPoll',url:status.target});}catch(_){return false;}
+  if(!plan?.active){michi47Attempt=null;return false;}
+  if(plan.state==='candidate'||plan.state==='failed')return true;
+  const source=status.target, nonce=plan.nonce;
+  const report=async(code,dest)=>{try{await native({op:'continuityOpenResult',url:source,nonce,code,...(dest?{dest}:{})});}catch(_){}michi47Attempt=null;};
+  if(plan.state==='armed') {
+    if(!tab.active||!win.focused||status.guiBusy||status.id||status.outgoing||status.paused)return true;
+    const claim=await native({op:'continuityOpenClaim',url:source,nonce});
+    if(!claim?.ok)return true;
+    // Claim before any browser action; even a lost response must not create twice.
+    try {
+      const link=await browser.tabs.sendMessage(tab.id,{op:'continuityProjectLink',target:source});
+      const project=source.replace(/\/c\/[A-Za-z0-9_-]{8,128}$/,'/project');
+      if(!link?.ok||link.project!==project){await report('PROJECT_LINK_UNKNOWN');return true;}
+      const old=(await browser.tabs.query({url:'https://chatgpt.com/*'})).map(t=>({id:t.id,url:canonical(t.url)}));
+      const fresh=await browser.tabs.get(tab.id), w=await browser.windows.get(tab.windowId);
+      const permit=await native({op:'continuityOpenPermit',url:source,nonce});
+      if(!permit?.ok||!fresh.active||!w.focused||canonical(fresh.url)!==source){await report('SOURCE_CHANGED');return true;}
+      const newTab=await browser.tabs.create({url:project,windowId:tab.windowId,active:true});
+      if(old.some(t=>t.id===newTab.id)||newTab.windowId!==tab.windowId){await report('CREATE_UNCONFIRMED');return true;}
+      michi47Attempt={nonce,source,sourceId:tab.id,id:newTab.id,windowId:tab.windowId,project,old:old.map(t=>t.url).filter(Boolean),stage:'landing',deadline:Math.min(plan.expires*1000,Date.now()+210000),created:Date.now()};
+    }catch(_){await report('CREATE_UNCONFIRMED');}
+    return true;
+  }
+  const a=michi47Attempt;
+  if(!a||a.nonce!==nonce||a.source!==source)return true; // no re-creation after restart
+  try {
+    if(Date.now()>=a.deadline){await report(a.stage==='landing'?'CREATE_UNCONFIRMED':'DESTINATION_UNVERIFIED');return true;}
+    const t=await browser.tabs.get(a.id), original=await browser.tabs.get(a.sourceId), w=await browser.windows.get(a.windowId);
+    if(canonical(original.url)!==source||t.windowId!==a.windowId){await report('SOURCE_CHANGED');return true;}
+    if(!t.active||!w.focused){await report('FOCUS_LOST');return true;}
+    if(a.stage==='landing') {
+      if(t.status!=='complete'||t.url?.replace(/\/$/,'')!==a.project)return true;
+      // Let document_idle load. A readiness probe never inserts or clicks.
+      let ready;
+      try{ready=await browser.tabs.sendMessage(a.id,{op:'continuityLandingReady',source,project:a.project});}catch(_){return true;}
+      if(!ready?.ok)return true;
+      const permit=await native({op:'continuityOpenPermit',url:source,nonce});
+      if(!permit?.ok){await report('SOURCE_CHANGED');return true;}
+      a.stage='sent'; // before send; never retry even if its promise rejects
+      try{const sent=await browser.tabs.sendMessage(a.id,{op:'continuityBootstrap',source,project:a.project,nonce});if(!sent?.ok){await report('BOOTSTRAP_UNCONFIRMED');return true;}}catch(_){/* navigation can disconnect the port; inspect evidence only */}
+      return true;
+    }
+    const dest=canonical(t.url);
+    if(!dest)return true;
+    if(dest===source||a.old.includes(dest)||dest.replace(/\/c\/[A-Za-z0-9_-]{8,128}$/,'/project')!==a.project){await report('DESTINATION_UNVERIFIED');return true;}
+    const matches=(await browser.tabs.query({url:'https://chatgpt.com/*'})).filter(t=>canonical(t.url)===dest);
+    if(matches.length!==1||matches[0].id!==a.id){await report('DESTINATION_UNVERIFIED');return true;}
+    let proof;
+    try{proof=await browser.tabs.sendMessage(a.id,{op:'continuityVerify',source,nonce});}catch(_){return true;}
+    if(!proof?.ok||proof.dest!==dest)return true;
+    // Prime the history baseline without authorizing an existing block.
+    await browser.tabs.sendMessage(a.id,{op:'autoScan',target:dest,allowCopy:false,probeOnly:true});
+    const latest=await browser.tabs.get(a.id), latestWindow=await browser.windows.get(a.windowId);
+    if(canonical(latest.url)!==dest||!latest.active||!latestWindow.focused){await report('DESTINATION_UNVERIFIED');return true;}
+    const proof2=await browser.tabs.sendMessage(a.id,{op:'continuityVerify',source,nonce});
+    if(proof2?.ok&&proof2.dest===dest)await report('VERIFIED',dest);
+  }catch(_){await report('DESTINATION_UNVERIFIED');}
+  return true;
+}
+
 async function tick() {
   if (running) return; running = true;
   let job = null;
@@ -125,6 +191,7 @@ async function tick() {
     if (tabs.length !== 1) { if (!status.id) return; await badge('...', 'Entrega pendiente: abre una sola pestaña del chat vinculado'); return; }
     const tab = tabs[0];
     const win = await browser.windows.get(tab.windowId);
+    if(await michi47OpenStep(status,tab,win))return;
     // At most one metadata-only probe per 20 seconds; never alters autoScan.
     if (Date.now()-michi46LastProbe>=20000 && tab.active && win.focused && !status.guiBusy) {
       michi46LastProbe=Date.now();

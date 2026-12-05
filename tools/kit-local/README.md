@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.46
+# Kit Local 0.3.0-pre2.36.47
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.46.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.47.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.46 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.47 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -388,3 +388,10 @@ RESTORE distingue códigos de ámbito, integridad, vinculación, contexto no res
 STATUS del propietario incluye metadatos recientes del navegador: estado semántico acotado, turnos visibles (máximo 2048) y antigüedad. No son un contador de tokens ni una prueba del límite de contexto. El sondeo de la pestaña vinculada única y enfocada no conserva texto, identificadores de mensajes ni modifica el autocopiado. Una observación anterior a la vinculación o con más de 90 s se considera desconocida.
 
 `KIT-CONTINUITY-PREPARE SESSION SHA256 preventive|context-reported` prepara metadatos de traspaso explícito para el propietario, ligados a checkpoint, revisión, época y nonce con vigencia de 15 min. context-reported es una declaración, no una verificación del límite. Rechaza incertidumbre, desbordamiento, entregas originales pendientes, flujo activo y ciclo de descarga vigente. No cambia vínculo ni propietario, no abre chats, no ejecuta historial y no concede permisos. Repetir los mismos parámetros dentro de vigencia conserva nonce y caducidad. Cambiar checkpoint o vínculo invalida el plan; reinicio, fin de sesión y cierre documentado retiran los metadatos de preparación. La detección inequívoca de agotamiento, diagnóstico causal del fallo de reconocimiento y traspaso automático siguen pendientes.
+
+
+## .47 — Continuity: apertura y transferencia verificadas
+
+`KIT-CONTINUITY-OPEN SESSION NONCE` usa un plan PREPARE vigente del propietario. Solo una apertura por nonce, máximo 240 s y dentro de su caducidad. Bloquea operaciones o entregas inciertas, leases activos y desbordamiento. No reintenta una apertura ambigua ni usa APIs privadas. Firefox necesita pestaña original única, enfocada, libre, y un enlace visible exacto al proyecto `/g/ID/project`. Abre otra pestaña en la misma ventana; conserva la original. Solo en el proyecto exacto y con editor vacío envía una marca de inicio única; no envía checkpoint a la página de creación. Exige conversación canónica nueva del mismo proyecto, una única primera vuelta semántica completa y marca exacta en el mensaje de usuario. Si no se cumplen las condiciones, conserva propietario y vínculo originales y emite diagnóstico; puede quedar una pestaña nueva. No se cierra ninguna pestaña.
+
+El monitor revalida el plan, la época, checkpoint y colas antes de cambiar vínculo y propietario atómicamente, crea nueva época, retira permisos temporales, conserva registros originales e introduce una entrega de contexto temporal en el nuevo chat. Se mantiene el mismo índice de sesión. No se ejecutan bloques históricos ni se traslada autorización. STATUS informa `opening` con estado y código. Reinicio o fin de sesión revoca aperturas pendientes. Un fallo no autoriza reintentos con el mismo nonce. El límite de contexto sigue desconocido; no se usa para eludir límites de uso. La compatibilidad con la interfaz real y el traspaso efectivo requieren prueba real.
