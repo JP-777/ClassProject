@@ -199,6 +199,11 @@ async function michi42_waitSend(m,p,marker) {
   }
   return {reason:'control'};
 }
+// .54: a prefix is not a receipt. Require unique complete normalized text.
+// Preserve uncertainty for partial rendering, duplicated IDs, or ambiguous DOM.
+function michi54ReceivedText(message, marker) {
+  return matchingUserCount(message,marker)===1 && matchingUserCount(message,marker,true)===1;
+}
 async function deliver(m) {
   if (delivering || !ready(m.target) || typeof m.message !== 'string' || !m.message || m.message.length > 30000) return {state:'blocked',note:'Editor no disponible, ocupado o mensaje demasiado largo'};
   if (typeof m.id !== 'string' || !/^[A-Za-z0-9_-]{1,180}$/.test(m.id)) return {state:'blocked',note:'ID de entrega inválido; no se envió'};
@@ -250,8 +255,7 @@ async function deliver(m) {
     for (let i=0;i<160;i++) {
       await sleep(250);
       if (canonical() !== m.target) return {state:'uncertain',note:'Cambió el chat después del clic'};
-      const found = matchingUserCount(m.message, marker) > previous;
-      if (found && (!composer() || !norm(text(composer()) || ''))) return {state:'submitted',note:'Nuevo mensaje de usuario visible con ID de entrega'};
+      if (michi54ReceivedText(m.message,marker) && (!composer() || !norm(text(composer()) || ''))) return {state:'submitted',note:'Nuevo mensaje de usuario único con ID y texto completo verificados'};
     }
     return {state:'uncertain',note:'Se pulsó Enviar, pero no se confirmó visualmente; no repetir'};
   } catch (_) { return {state:'uncertain',note:clicked?'POSTCLICK error: envío no confirmado; no repetir automáticamente':'PRECLICK error: no se pulsó Enviar; comprobar borrador y cola'}; }
@@ -273,7 +277,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.54-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.55-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -756,7 +760,7 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.53'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.54'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
   if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));
