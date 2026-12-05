@@ -616,3 +616,40 @@ La detección inequívoca de agotamiento sigue pendiente: browser.context_limit 
 Quedan pendientes el reconocimiento intermitente, la detección de agotamiento y el cierre documentado con eliminación del índice temporal y conservación de auditorías.
 
 Mantener fase 0, C-E003 en curso, sesión activa y revisión de Cat. No declarar autonomía integral.
+
+## Entrada 014 — 2026-12-05 — Michi Continuity .51 y continuidad operativa
+
+PR #51.
+Head: b59659d3035f8ab4a155c5aef3525bdea761b2a2.
+Base: 65748184ae9166ae17062325d167d769491fc773.
+Merge: 4b971a7dd9052facff32cda9d290f9cdaaf4c0c5.
+SHA256: bc6fd762687b31ed7f54e4e8212324fd86cb61c344d41acc825857c409a4102c.
+
+Pruebas aisladas: 16 de estabilidad y 276 de actualización por entorno; 584 ejecuciones aprobadas. Sintaxis JavaScript verificada. Revisión independiente de seis archivos modificados, head, base, SHA256 y sincronización exacta de cuatro componentes Firefox. No se repitieron independientemente las suites completas.
+
+Descarga, Build, PR, Merge, Update y Reload completados. Servicio activo, hash y extensión 0.3.36.51 confirmados. Comunicación bidireccional: test-57e2cec11d954bebb77116f7a9443085.
+
+Implementación: recordatorio explícito del formato de consulta inicial en futuros traspasos y clasificación MISSING_DELIMITERS para la consulta de estado aislada sin delimitadores. Conserva la gramática de ejecución y las guardas de Michi Validator.
+
+Validación real:
+- Kit emitió deliberadamente la consulta de estado sin delimitadores para comprobar el diagnóstico.
+- validator-error-6d1876f4fddd6c534080b821b45069e27733e51a567da5fa9f25e3fbd98c487d: MISSING_DELIMITERS. Instrucción bloqueada, no ejecutada.
+- Kit corrigió el formato y obtuvo michi-query-7665225b0639433896d3d58d3f7f7b36.
+- Sesión activa 949f083a60e34bfeb75d9a40701ab8b7.
+- Checkpoint revisión 5, SHA256 8a4d7869845210f861852a70723b3cae2b2796d84baf2a7f216b5d8022ab76b0.
+- 129 recibos submitted, 69 solicitudes processed y una processing; total 199 eventos, sin desbordamiento.
+- Opening transferred, VERIFIED; restore_gate READY; handoff not_prepared.
+- Browser context_limit unknown. No se ha demostrado detección de agotamiento.
+- No se cambió vínculo ni se repitió el traspaso.
+
+Resultado: diagnóstico de omisión de delimitadores y persistencia de Continuity tras actualización validados realmente. El recordatorio incorporado al recibo de futuros traspasos dispone de prueba automatizada, pero no se ha repetido la apertura real para probarlo.
+
+Incidencia adicional: después de confirmar la prueba de ida y vuelta de .51, Kit terminó su respuesta sin emitir la siguiente operación de validación que ya estaba pendiente. El trabajo quedó detenido hasta que JP volvió a intervenir. Causa inmediata: falta de continuación por parte del asistente. No demuestra un fallo de transporte ni del reconocimiento de comandos válidos.
+
+JP solicita incorporar una regla principal de continuidad que sobreviva a cambios de conversación, avanzar autónomamente dentro del alcance autorizado y reservar el mensaje verde para cuando todo el trabajo esté terminado.
+
+La regla queda incorporada al inicio de las notas de Kit y pendiente de revisión de Cat para su integración general. No concede permisos adicionales ni permite trabajar en segundo plano sin mecanismo autorizado.
+
+Siguiente .52: estudiar las detenciones después de respuestas completas sin operación, diferenciar ausencia de bloque de fallos de reconocimiento, observar el progreso mediante metadatos acotados y considerar una supervisión limitada con avisos deduplicados. No asumir que una respuesta sin comando es un fallo. No reproducir instrucciones automáticamente, no rearmar historial y no interferir con una conversación terminada o una espera legítima.
+
+Mantener sesión activa, fase 0, C-E003 en curso y revisión de Cat. Conservar pendientes históricos. No declarar autonomía integral.

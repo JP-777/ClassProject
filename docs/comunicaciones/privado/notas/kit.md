@@ -1,5 +1,35 @@
 # Notas de contexto de Kit
 
+## Regla principal de continuidad operativa — instrucción de JP, 2026-12-05
+
+- Mientras exista un objetivo autorizado pendiente, cada respuesta debe avanzar al siguiente paso seguro disponible.
+- Un recibo intermedio no equivale a terminar el trabajo. No limitarse a confirmar su recepción cuando ya sea posible realizar la siguiente acción.
+- Antes de finalizar una respuesta, comprobar si corresponde emitir una consulta, publicar documentación, revisar una PR, preparar una candidata o realizar otra acción autorizada.
+- Emitir las operaciones de Kit Local dentro de un único bloque de código Markdown independiente, con delimitadores completos y parámetros verificados.
+- Si una operación ya está en curso, no duplicarla. Identificar el recibo necesario para avanzar.
+- Si existe un bloqueo, diagnosticarlo primero mediante consultas de solo lectura. Solicitar intervención de JP solamente cuando sea indispensable o corresponda una autorización explícita.
+- Nunca convertir esta regla en permiso para ejecutar historial, repetir efectos inciertos, eludir confirmaciones, trasladar permisos o cambiar decisiones registradas.
+- Al cambiar de conversación, leer esta regla, contrastar main, consultar el estado de Continuity y retomar el siguiente paso autorizado. No esperar innecesariamente otra instrucción de JP.
+- Mantener actualizado el checkpoint y la documentación necesaria para que el siguiente chat pueda continuar.
+- Distinguir una fase intermedia completada del objetivo integral terminado.
+- Reservar el mensaje verde de finalización solicitado por JP para el cierre efectivo y documentado del objetivo integral, no para una actualización individual.
+- No afirmar actividad autónoma en segundo plano cuando el chat no esté siendo invocado. Utilizar únicamente mecanismos locales autorizados y verificables para recibir nuevos eventos.
+- Instrucción operativa de JP pendiente de revisión de Cat en cuanto a su incorporación al diseño general.
+
+## Actualización de continuidad — Kit Local .51
+- .51 instalada, servicio activo y extensión 0.3.36.51 confirmados.
+- PR #51 merge 4b971a7dd9052facff32cda9d290f9cdaaf4c0c5.
+- SHA256 bc6fd762687b31ed7f54e4e8212324fd86cb61c344d41acc825857c409a4102c.
+- 584 ejecuciones de prueba aprobadas en aislamiento.
+- Comunicación bidireccional confirmada: test-57e2cec11d954bebb77116f7a9443085.
+- MISSING_DELIMITERS validado realmente: validator-error-6d1876f4fddd6c534080b821b45069e27733e51a567da5fa9f25e3fbd98c487d.
+- Sesión 949f083a60e34bfeb75d9a40701ab8b7 conservada, checkpoint revisión 5 intacto, 199 eventos sin desbordamiento.
+- Leer entrada 014 de kit-bitacora.md.
+- JP solicita continuar sin detenciones innecesarias hasta terminar el objetivo integral y emitir entonces el mensaje verde.
+- Siguiente .52: diagnóstico acotado de detenciones accidentales y reconocimiento intermitente. Investigar supervisión segura del progreso sin reproducir órdenes.
+- Pendientes: detección inequívoca de agotamiento, cierre documentado de Continuity y pendientes históricos de otros Michis.
+- Mantener fase 0, C-E003 y revisión de Cat. No repetir el traspaso.
+
 ## Actualización de continuidad — Kit Local .50
 - .50 instalada y comunicación confirmada. PR #50 merge 850c99072ade1e24daa9bf40470c04591b3181db, comprobado independientemente en GitHub.
 - SHA256 c6b172a67f6f575cf9b454c13bc4dd853b5a2a4ed91acbe498e25cd4bcd1c484.
