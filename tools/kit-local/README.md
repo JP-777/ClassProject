@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.39
+# Kit Local 0.3.0-pre2.36.40
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.39.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.40.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.39 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.40 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -337,3 +337,10 @@ Si una captura de ventana retenida no inicia GStreamer o no entrega una muestra,
 KIT-EXEC-DIAG admite hasta cuatro claves distintas separadas por comas, exclusivamente mediante transporte nativo vinculado. Catálogo: unit:kit-local, unit:pipewire, unit:pipewire-pulse, unit:wireplumber, unit:xdg-desktop-portal, unit:xdg-desktop-portal-kde, unit:plasma-kwin_wayland; pkg:firefox, pkg:kwin, pkg:plasma-workspace, pkg:pipewire, pkg:pipewire-pulse, pkg:wireplumber, pkg:xdg-desktop-portal, pkg:xdg-desktop-portal-kde, pkg:gst-plugin-pipewire, pkg:python, pkg:python-dbus, pkg:python-gobject, pkg:gstreamer, pkg:bubblewrap, pkg:systemd, pkg:git, pkg:github-cli, pkg:nodejs, pkg:konsole; disk:kit. Las consultas son de solo lectura: propiedades systemd acotadas, versión de paquete con formato estricto o statvfs del directorio Kit. Comandos y argumentos fijos, rutas de ejecutables fijas de Arch, timeout por comando 4 s, sin shell, journal, rutas elegidas por Kit ni salida libre. Verifica vínculo antes de cada consulta y del recibo; devuelve categorías y valores estructurados, no stderr. No cambia servicios, Git, entregas ni permisos. No es ejecución general de comandos del host.
 
 Revisión de .39: las consultas de unidad devuelven unconfirmed si LoadState o ActiveState faltan, son desconocidos o una propiedad admitida está duplicada. Los campos opcionales ausentes conservan unknown. No se interpreta una consulta incompleta como estado verificado.
+
+
+## .40 — Michi Recovery (candidata)
+
+`KIT-PR-RECOVERY-STATUS` muestra hasta 20 candidatas locales pendientes de la siguiente versión registradas por Build, limitadas a otros chats del mismo proyecto canónico, y ocho intentos propios. No devuelve URLs, contenido, entregas ni autorizaciones de otros chats. El informe no certifica estado remoto. `KIT-PR-RECOVER NUM HEAD BASE SHA256 NONCE` exige identidad exacta y nonce hexadecimal de 32 caracteres, transporte nativo, vinculación nueva con identidad de época y el mismo proyecto; chats independientes no se consideran equivalentes.
+
+La recuperación requiere estado `review` de PR y `registered` de Build, ausencia de escritura o revisión pendiente y de operaciones incompatibles, verificación de repositorio, rama, HEAD, base actual de main, cadena lineal de cambios confinados, tablero/procesos, hash del instalador y componentes integrados. Se muestra aprobación local cancelable de 30 s con foco requerido; se repiten verificaciones y se comprueba la época de vínculo antes de una transacción SQLite. Se conserva el propietario anterior en la auditoría y se reasignan solo los dos registros de candidata. Recibo y transición son atómicos; nonce utilizado, cancelado o fallido no se repite. Un intento interrumpido pendiente bloquea otro intento del mismo HEAD. No se migran mensajes, imágenes, historial de revisión, tokens, permisos de descarga, Watchdog ni autorizaciones de otro chat. No crea PR, no hace push, merge ni instalación; se requiere revisión independiente nueva y `KIT-MERGE` separado con sus barreras existentes. No permite recuperar una fusión o actualización ya iniciada/ambigua. Pruebas temporales no demuestran todavía recuperación real entre chats.
