@@ -16,6 +16,18 @@
 - No afirmar actividad autónoma en segundo plano cuando el chat no esté siendo invocado. Utilizar únicamente mecanismos locales autorizados y verificables para recibir nuevos eventos.
 - Instrucción operativa de JP pendiente de revisión de Cat en cuanto a su incorporación al diseño general.
 
+## Revisión operativa posterior a .52
+- Leer entrada 016 de kit-bitacora.md.
+- Servicio, componentes, dependencias y conectividad de audio correctos.
+- Cola actual despejada. No modificar las 15 entregas abiertas de otras conversaciones.
+- Recovery sin candidatas ni reservas pendientes. Flow sin intentos recuperables.
+- Exec Lab: límites individuales efectivos y truncamiento comprobados realmente; auditoría confirmada.
+- Interrupción de proceso aislado comprobada parcialmente; falta evidencia exacta de duración y causa.
+- No existe evidencia observable suficiente para implementar detección inequívoca de agotamiento del contexto. Mantener unknown y no confundir con límites de uso.
+- Siguiente: revisar viabilidad de Michi Close con identidad verificable, agente libre, contexto preservado y confirmación correspondiente. No cerrar agentes reales como prueba.
+- Revisar pendientes restantes y preparar informe técnico integral. No declarar resueltos fallos históricos por ausencia actual de síntomas.
+- Mantener sesión activa, fase 0, C-E003 y revisión de Cat.
+
 ## Actualización de continuidad — Kit Local .52
 - .52 instalada, servicio activo, extensión 0.3.36.52 y comunicación confirmados.
 - PR #52 merge acdf55fee27c5c9d4889b4ad0c1c66cf06d337d2.

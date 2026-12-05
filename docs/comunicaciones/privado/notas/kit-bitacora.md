@@ -697,3 +697,63 @@ Pendientes:
 - Revisar pendientes históricos de los demás Michis y completar cierre documentado de Continuity.
 
 Mantener fase 0, C-E003 en curso, sesión activa y revisión de Cat. Aplicar regla principal de continuidad operativa. Reservar mensaje verde para el cierre integral.
+
+## Entrada 016 — 2026-12-05 — Revisión operativa y pruebas de Exec Lab
+
+Versión instalada: 0.3.0-pre2.36.52.
+Base de las pruebas: abe6696c80b974437ca81f41acfaca853aeb5c8c.
+
+### Diagnósticos reales
+
+- michi-query-3a0aed0f717a4dfd9e34a63842465573: servicio activo, cuatro componentes íntegros, siete dependencias disponibles, Wayland y D-Bus disponibles, tres servicios de audio activos y conectividad PipeWire/Pulse correcta.
+- queue-report-230a4dae9978490083776fdde0d105c6: sin entregas abiertas en el chat vinculado; 15 entregas abiertas de otros chats, no modificadas.
+- michi-query-b4d8998bab244acfb925ae7c24ed2848: Recovery sin candidatas, intentos ni conciliaciones pendientes.
+- michi-query-a5d32d6dafb848fca3a03e792ac201a2: cuatro flujos recientes finalizados, sin intentos recuperables ni guardas activas.
+- op-status-9799bab272524dbb95706d07bbdbb64b: PR #51 y #52 fusionadas, descargas verificadas y asistentes finalizados.
+
+La ausencia de incidencias actuales no certifica la resolución causal de SESSION_UNKNOWN, entregas copiadas sin enviar, fallos intermitentes de reconocimiento o recuperaciones interrumpidas.
+
+### Michi Exec Lab
+
+Pruebas reales adicionales, mediante el laboratorio existente, sin modificar Git ni archivos del host.
+
+1. exec-lab-3c8c78959e144eb2b07d09ae8b456f3f:
+   - Retorno 0, finished.
+   - RLIMIT_CPU: 15 segundos.
+   - RLIMIT_AS: 1073741824 bytes.
+   - RLIMIT_FSIZE: 8388608 bytes.
+   - RLIMIT_NOFILE: 128.
+   - Límites individuales efectivos coinciden con la configuración.
+
+2. exec-lab-44ae8ef37e674e38b8198575d7b14a09:
+   - Salida sintética de 9000 caracteres más salto de línea.
+   - Retorno 0, finished, truncated true.
+   - Truncamiento confirmado, consistente con el límite de 8192 bytes.
+
+3. michi-query-4520854e97554f5790f925c3c814cb61:
+   - Auditoría de las dos ejecuciones anteriores confirmada.
+   - Servicio, componentes y audio correctos después de las pruebas.
+
+4. exec-lab-2195f8e10dc540e69264363e2f7f8d14:
+   - Proceso aislado con espera prevista de 35 segundos.
+   - Salida LAB_START, ausencia de LAB_END, retorno 1, finished.
+   - Interrupción antes de completar el comportamiento normal confirmada.
+   - No hay duración medida ni motivo exacto de terminación en el recibo; no certificar todavía RuntimeMaxSec=30s como causa demostrada.
+   - Límites agregados de cgroup no comprobados independientemente mediante estas pruebas.
+
+### Agotamiento del contexto
+
+Revisión de content.js, kit-firefox-host.py, kit-local.py y README de main: el código no contiene una señal verificable de agotamiento y declara context_limit unknown.
+
+No implementar heurísticas que presenten inactividad, ausencia de compositor o número de turnos como certeza de agotamiento. No provocar agotamiento ni eludir límites de uso. La detección inequívoca queda pendiente de evidencia legítima de interfaz.
+
+### Siguiente trabajo
+
+- Revisar implementación y requisitos de Michi Close.
+- Preservar identidad de ventana, estado libre y contexto del agente; rechazar casos ambiguos o activos.
+- No provocar cierres de agentes reales para probar una candidata.
+- Revisar pendientes históricos con evidencia disponible y separar implementación, prueba automatizada, validación real y limitaciones.
+- No provocar caída de audio, corrupción de componentes ni escrituras inciertas para demostrar recuperación.
+- Preparar informe técnico integral y revisión de Cat.
+- Mantener sesión activa hasta completar el cierre documentado de Continuity.
+- Mantener fase 0, C-E003 y regla principal de continuidad. Mensaje verde integral todavía no procede.
