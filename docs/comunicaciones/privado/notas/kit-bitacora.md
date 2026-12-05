@@ -479,3 +479,33 @@ Conclusión: observación semántica y preparación del traspaso validadas realm
 Siguiente .47: apertura y vinculación segura de otra conversación del mismo proyecto. Investigar mecanismo verificable de creación en la interfaz real. Asociar identidad nueva, época y sesión original sin copiar permisos ni ejecutar historial. No cerrar conversación anterior hasta verificar recuperación. Si no se puede identificar inequívocamente el destino, detener el traspaso y conservar estado. No utilizar el mecanismo para eludir límites de uso. Prueba integral y cierre documentado posteriores.
 
 Mantener fase 0, C-E003 en curso y revisión de Cat. Conservar pendientes anteriores.
+
+## Entrada 010 — Michi Continuity .47
+
+PR #47.
+Head: 67160d989baac5852693e763567e2b34a9a47d48.
+Base: a464b38c8440faa3d4d3b63ce7f95d61dd80f4ff.
+Merge: 73685c85494b8e98e1c83357aa90d9b30683fa0d.
+SHA256: 6b51a0434c30ce8404ca829b021f82370ba1edf2583b36407bc800cb8d44b625.
+
+Pruebas aisladas: 16 de estabilidad y 265 de actualización por entorno; 562 ejecuciones aprobadas. Sintaxis JavaScript correcta. Revisión independiente de código, hash, base y siete archivos modificados. No se repitieron independientemente las suites completas.
+
+Descarga, Build, PR, Merge, Update y Reload completados. Servicio activo y extensión 0.3.36.47 confirmados. Ida y vuelta test-b7011dd4e0f04a7fb8bd007326e6f265.
+
+Implementación: apertura de intento único, plan vigente, claim persistente antes de acción de navegador, nueva pestaña de proyecto, marca inicial única, verificación de conversación nueva con turno semántico exacto, transferencia atómica de propietario y nueva época, entrega temporal de checkpoint y metadatos. No cierra pestañas ni retargetea operaciones históricas. No transfiere permisos temporales.
+
+Prueba real:
+- michi-query-1cac282cdcc549669cfa4fdaff198f82: sesión original conservada, checkpoint revisión 2, 98 eventos, sin desbordamiento.
+- continuity-checkpoint-bb53feabb6d8453b846bd5ec2191cf0e: checkpoint revisión 3, hash dc1fe46150c760ead6aa43cd9f3b28fa22d94db65e8f0873d90a0ac5452f3436.
+- michi-query-524cbc70b0e647fc9a46f52bbed8d7ad: plan preventivo preparado.
+- KIT-CONTINUITY-OPEN solicitado una sola vez.
+- michi-query-cba0d7be118f4a68ae76a9b70ee2fffa: apertura detenida PROJECT_LINK_UNKNOWN.
+- michi-query-d14d00b2d5a34dd0a5c41e360e0a089e: opening stopped, 106 eventos, sesión original activa, checkpoint revisión 3 íntegro, restore_gate READY, sin desbordamiento.
+
+Análisis: michi47Link exige un enlace visible cuya URL coincida exactamente con la ruta de proyecto derivada del chat vinculado. Esa comprobación no se satisfizo en la interfaz real. El código también puede retornar el mismo fallo cuando readyState no permite continuar; todavía no se ha distinguido esa posibilidad mediante diagnóstico específico. No afirmar que la ruta derivada haya sido validada en la interfaz real.
+
+Resultado: bloqueo preventivo y conservación de sesión verificados. No se completó apertura, transferencia ni recuperación entre chats. No repetir intento anterior ni reutilizar nonce aunque el plan siga apareciendo preparado.
+
+Siguiente .48: separar diagnóstico de disponibilidad del editor e identificación del enlace; obtener identidad de proyecto desde URL canónica vinculada y verificar ruta de destino. No depender exclusivamente de la presencia de un enlace visible exacto. Conservar comprobaciones de foco, borrador vacío, marca única, destino fresco y proyecto idéntico. Invalidar planes consumidos de manera explícita. Añadir pruebas de regresión y realizar nuevo intento controlado con plan nuevo.
+
+Mantener fase 0, C-E003 en curso y revisión de Cat. No cerrar sesión ni declarar autonomía integral.
