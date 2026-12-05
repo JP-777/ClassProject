@@ -450,3 +450,7 @@ El timeout posterior al clic registra únicamente modo de transcript, conteos ca
 ## .59 — Reconstrucción estricta del recibo semántico
 
 La coincidencia completa permite reconstruir nodos de texto y separadores de bloque/BR, excluyendo solo botones nativos de expansión de texto reconocidos. Identidad inequívoca, igualdad completa normalizada y rechazo de duplicados permanecen. Contenido parcial, extra, controles desconocidos y cambios de caracteres siguen inciertos. Sin reenvío ni cambio de permisos. La hipótesis de renderizado requiere validación real.
+
+## .60 — Diagnóstico acotado de discrepancias de recibo
+
+Solo en informes op-status, agrega longitudes normalizadas, prefijo y sufijo comunes y categorías de caracteres, nunca el texto ni valores de caracteres. No cambia la confirmación ni el envío.

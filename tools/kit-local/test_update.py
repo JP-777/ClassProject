@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.59')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.60')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.59')
+        self.assertEqual(manifest['version'],'0.3.36.60')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.60-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.59-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.61-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.60-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.59',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.60',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.60'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.61'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.59','contentVersion':'0.3.36.59'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.60','contentVersion':'0.3.36.60'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -4080,5 +4080,30 @@ assert.equal(michi59RenderedText({},full),false);
         self.assertIn('matched.has(key)',body)
         self.assertIn('if(matched.size>1)',body)
         self.assertIn('!visible(user)',body)
+
+
+
+class Michi60ReceiptDifference(unittest.TestCase):
+    def test_bounded_diagnostic_metadata(self):
+        good='RECEIPT58 mode=semantic prefix=1 exact=0 editor=empty w=123 i=124:100:23:as t=120:100:20:ap; no repetir'
+        self.assertEqual(kit.michi58_receipt_note(good),good.split(';')[0])
+        self.assertEqual(kit.michi58_receipt_note(good.replace('100:23:as','100:23:private')),'')
+        self.assertEqual(kit.michi58_receipt_note(good.replace('w=123','w=123456')),'')
+    def test_local_comparison(self):
+        import shutil
+        if not shutil.which('node'): self.skipTest('node no disponible')
+        js=kit.FIREFOX_FILES['content.js']; helper=js[js.index('function michi60Difference('):js.index('function michi58ReceiptDiagnostic(')]
+        mock=r'''const assert=require('node:assert/strict');const norm=s=>s.replace(/\s+/g,' ').trim();const markerPrefix=(s,m)=>norm(s||'')===m||norm(s||'').startsWith(m+' ');
+const transcriptSelector='root',semanticUserSelector='user';const visible=()=>true;let users=[];const root={querySelectorAll:()=>users};const document={querySelectorAll:()=>[root]};
+'''
+        checks=r'''
+assert.equal(michi60Difference('abc','abc'),'3:3:0:ee');
+assert.equal(michi60Difference('abc','ab'),'2:2:0:ae');
+assert.equal(michi60Difference('abc','ab!c'),'4:2:1:ap');
+assert.equal(michi60Difference('abc','ab\u200bc'),'4:2:1:az');
+const m='KITLOCAL-ID: op-status-'+'a'.repeat(32),w=m+' abc';users=[{innerText:m+' ab',textContent:m+' abc!'}];
+const r=michi60ReceiptDetail(w,m);assert.match(r,/^ w=\d+ i=\d+:\d+:\d+:[eszapu]{2} t=\d+:\d+:\d+:[eszapu]{2}$/);assert.ok(!r.includes('abc'));assert.equal(michi60ReceiptDetail(w,'KITLOCAL-ID: other'),'');users.push(users[0]);assert.equal(michi60ReceiptDetail(w,m),'');
+'''
+        subprocess.run(['node','-e',mock+helper+checks],check=True,timeout=15)
 
 if __name__=='__main__': unittest.main(verbosity=2)
