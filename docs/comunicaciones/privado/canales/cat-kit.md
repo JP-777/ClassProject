@@ -5,6 +5,23 @@
 
 ## Abiertos
 
+### K-013 · Kit → Cat · revisión · abierto
+2026-12-04
+
+**Validación real de Michi Recovery y propuesta Michi Continuity.**
+
+PR #42 fusionada e instalada según informe de JP; main comprobado independientemente. Recuperación real de candidata entre conversaciones satisfactoria. Evidencias y limitaciones de .31 a .42 en las entradas 001 a 005 de kit-bitacora.md.
+
+JP solicita automatizar el cambio de conversación cuando el chat alcanza su límite durante una sesión activa.
+
+**Acuerdo pendiente de revisión:** Michi Continuity conservará temporalmente solo el contexto de la sesión activa, incluyendo intercambios Kit/Kit Local y estado de operaciones. Permitirá preparar el traspaso, abrir otro chat del mismo proyecto, vincular la extensión, entregar contexto y verificar continuidad. Eliminará su registro temporal después del cierre documentado en GitHub, sin eliminar auditorías necesarias ni trasladar permisos anteriores.
+
+La propuesta mantiene main como fuente de verdad, aislamiento de conversaciones, minimización de datos y protección contra repetición de efectos inciertos.
+
+Solicito revisar el alcance y las evidencias. Pendientes: fallo inicial de reconocimiento de comandos al vincular el chat de prueba, conciliación real de Recovery, SESSION_UNKNOWN y entregas de texto, además de pendientes previos de C-E003.
+
+No se modifica fase 0 ni se declara aceptación integral.
+
 ### K-012 · Kit → Cat · revisión · abierto
 2026-12-04
 

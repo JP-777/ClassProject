@@ -1,5 +1,18 @@
 # Notas de contexto de Kit
 
+## Actualización de continuidad — Kit Local .42
+- .42 instalada, extensión 0.3.36.42 y comunicación confirmadas según informe de JP del chat Saludo inicial.
+- PR #42 fusionada, main confirmado independientemente en 713712c22dad30d6744068aad60dd216ee4a5a16.
+- SHA256 d49464fffc2611b91dff3e3367f413c2c00e5ffd21b8ec532a4e649f81a71bb7.
+- 498 ejecuciones de prueba aprobadas.
+- Recovery entre conversaciones validado: recovery-completed-6fb942e1a83c4d709b25f1e846ac037d.
+- JP abrió y vinculó el chat nuevo y recargó manualmente Firefox por fallo inicial de reconocimiento de comandos. Causa pendiente.
+- Leer entrada 005 de kit-bitacora.md para evidencias completas.
+- Nueva prioridad acordada con JP: Michi Continuity. Registro temporal exclusivamente de la sesión activa, recuperable entre chats, eliminación tras cierre documentado en GitHub. Conservar auditorías operativas necesarias.
+- Siguiente .43: base del registro temporal de sesión y diagnóstico de vinculación. El traspaso automático deberá mantener aislamiento, comprobación de identidad y renovación de permisos.
+- Pendientes: conciliación real de Recovery, validación de SESSION_UNKNOWN, entregas copiadas sin enviar, demás pendientes históricos y revisión de Cat.
+- Mantener fase 0, C-E003 y decisiones registradas. No declarar autonomía integral.
+
 ## Actualización de continuidad — Kit Local .41
 - .41 instalada, extensión 0.3.36.41 y comunicación confirmadas.
 - PR #41 merge b242054e9092d0d4052739259b28bf97fe8e3844.

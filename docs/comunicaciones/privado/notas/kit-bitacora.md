@@ -280,3 +280,75 @@ Conciliación probada en aislamiento, todavía no en una interrupción real. No 
 Siguiente prioridad .42: investigar incidencias de SESSION_UNKNOWN y entregas copiadas sin enviar. Usar la próxima candidata real para validar Recovery mediante un cambio autorizado de conversación antes de fusionarla.
 
 Mantener fase 0, encargos existentes y decisiones pendientes de revisión por Cat.
+
+## Entrada 005 — 2026-12-04 — Validación real de Michi Recovery y Kit Local .42
+
+### Identidad de candidata
+
+PR #42.
+Head: 167cafb19a63b90e391bab5d5fbc73da8f801a59.
+Base: c7bfd69afc48c43d12820553e5ef97ac859f9c6e.
+Merge: 713712c22dad30d6744068aad60dd216ee4a5a16.
+SHA256: d49464fffc2611b91dff3e3367f413c2c00e5ffd21b8ec532a4e649f81a71bb7.
+
+Pruebas aisladas: 16 de estabilidad y 233 de actualización en cada uno de dos entornos. Total 498 ejecuciones aprobadas. Sintaxis JavaScript verificada.
+
+Revisión independiente en ambas conversaciones: identidad de candidata, SHA256 del instalador, un commit y seis archivos dentro de tools/kit-local/. No se repitieron independientemente las suites completas ni la comprobación individual de todos los componentes embebidos.
+
+### Validación real entre conversaciones
+
+JP abrió y vinculó el chat Saludo inicial dentro del proyecto. El nuevo Kit recuperó contexto desde main.
+
+Los primeros comandos de consulta no fueron procesados. JP recargó manualmente la extensión Firefox. Tras intentos adicionales funcionó la comunicación. Causa exacta desconocida.
+
+Consulta: michi-query-1ac324fb8d764ce19e0702034b50f588.
+Una candidata recuperable, sin intentos ni conciliaciones pendientes.
+
+Nonce: 6fb942e1a83c4d709b25f1e846ac037d.
+Recibo: recovery-completed-6fb942e1a83c4d709b25f1e846ac037d.
+
+Recuperación real satisfactoria de PR #42. Identidad conservada y autorizaciones anteriores no trasladadas según recibo. Nueva revisión independiente y orden de merge separada.
+
+Merge: michi-merge-167cafb19a63b90e391bab5d5fbc73da8f801a59.
+Preparación: update-ready-d49464fffc2611b91dff3e3367f413c2c00e5ffd21b8ec532a4e649f81a71bb7.
+Instalación: update-installed-d49464fffc2611b91dff3e3367f413c2c00e5ffd21b8ec532a4e649f81a71bb7.
+Recarga: reload-confirmed-d49464fffc2611b91dff3e3367f413c2c00e5ffd21b8ec532a4e649f81a71bb7.
+Ida y vuelta: test-95f140afd08f4c5294680d2796c87664.
+
+Versión final instalada: 0.3.0-pre2.36.42. Extensión 0.3.36.42, servicio activo, hash verificado y permisos temporales revocados según informe trasladado por JP.
+
+La conversación principal confirmó independientemente la fusión y main en GitHub. Los recibos locales de recuperación e instalación proceden del informe proporcionado por JP; no se inspeccionó directamente el historial completo del otro chat.
+
+Resultado: Recovery entre conversaciones validado en condiciones reales. Resuelto el bloqueo operativo observado con PR #39. No se acredita conciliación de una recuperación realmente interrumpida.
+
+La recuperación, fusión, instalación y recarga posteriores a la incidencia inicial no requirieron más intervención manual. La prueba completa no fue totalmente autónoma.
+
+### Mejoras .42
+
+Diagnóstico de SESSION_UNKNOWN por etapa y categoría acotada de error. Espera ampliada del botón de envío, estabilidad durante dos observaciones y comprobaciones de foco, contexto, borrador y ausencia de duplicados. Distinción entre fallos anteriores y posteriores al clic.
+
+Pendiente validar ambas mejoras ante incidencias reales. No se conoce la causa original de los fallos.
+
+### Acuerdo con JP: Michi Continuity — Pendiente de revisión por Cat
+
+Objetivo: continuidad automática de una sesión activa cuando una conversación alcanza su límite, incluyendo apertura de otra conversación dentro del mismo proyecto, vinculación, entrega de contexto y recuperación segura del trabajo pendiente.
+
+La unidad de conservación es la sesión activa, no la conversación. Una sesión puede abarcar varios chats.
+
+Guardar temporalmente intercambios relevantes, instrucciones de JP, decisiones, comandos, identificadores, recibos, resultados, operaciones pendientes y objetivos. Usar registros nativos verificables y distinguir datos observados de afirmaciones no verificadas.
+
+No conservar razonamiento privado, credenciales, imágenes innecesarias ni duplicados de paquetes. No recopilar conversaciones ajenas al ámbito autorizado.
+
+Al finalizar la sesión y comprobar que sus resultados y decisiones están documentados en GitHub, eliminar el contexto temporal de Continuity. No eliminar registros operativos necesarios para auditoría, conciliación, protección contra duplicados o recuperación de operaciones inciertas. Una interrupción o reinicio no equivale a finalizar sesión.
+
+GitHub main conserva autoridad sobre el proyecto. El contexto temporal no sustituye decisiones registradas ni constituye autorización para ejecutar comandos históricos.
+
+El límite real de contexto no está expuesto de forma fiable a la extensión. Utilizar señales observables y umbrales preventivos, distinguiendo agotamiento de fallos transitorios, límites de uso y errores de red.
+
+Traspaso condicionado a identidad inequívoca del mismo proyecto, comprobación de comunicación, ausencia de efectos incompatibles y renovación de autorizaciones. No repetir escrituras inciertas ni transferir automáticamente permisos antiguos.
+
+Plan orientativo: .43 registro temporal de sesión; .44 checkpoints y recuperación; .45 detección y preparación de traspaso; .46 apertura y vinculación automática; .47 integración y validación real. Kit puede ajustar esta distribución según dependencias y evidencias.
+
+Investigar prioritariamente la incidencia de reconocimiento de comandos durante vinculación nueva, pues afecta al criterio de aceptación de Continuity.
+
+Mantener pendientes anteriores, fase 0, C-E003 en curso y revisión final de Cat. No declarar autonomía integral.
