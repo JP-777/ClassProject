@@ -446,3 +446,7 @@ El reconocimiento de recibos usa las identidades semánticas de usuario del tran
 ## .58 — Diagnóstico acotado de recibos
 
 El timeout posterior al clic registra únicamente modo de transcript, conteos categóricos de marcador y coincidencia completa, y estado del editor. El informe de cola expone exclusivamente diagnósticos de formato cerrado del chat vinculado, nunca notas arbitrarias ni texto de mensajes. No cambia las condiciones de entrega confirmada, no reenvía ni amplía permisos. P03 sigue pendiente hasta obtener y resolver evidencia real.
+
+## .59 — Reconstrucción estricta del recibo semántico
+
+La coincidencia completa permite reconstruir nodos de texto y separadores de bloque/BR, excluyendo solo botones nativos de expansión de texto reconocidos. Identidad inequívoca, igualdad completa normalizada y rechazo de duplicados permanecen. Contenido parcial, extra, controles desconocidos y cambios de caracteres siguen inciertos. Sin reenvío ni cambio de permisos. La hipótesis de renderizado requiere validación real.

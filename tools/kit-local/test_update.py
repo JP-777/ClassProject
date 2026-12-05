@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.58')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.59')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.58')
+        self.assertEqual(manifest['version'],'0.3.36.59')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.59-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.58-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.60-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.59-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.58',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.59',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.59'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.60'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.58','contentVersion':'0.3.36.58'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.59','contentVersion':'0.3.36.59'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -4047,5 +4047,38 @@ roots=[{},{}];prefix=2;exact=2;p=null;assert.equal(michi58ReceiptDiagnostic('pri
         self.assertIn("state:'uncertain',note:michi58ReceiptDiagnostic",body)
         self.assertIn('michi54ReceivedText(m.message,marker)',body)
         self.assertEqual(body.count('button.click()'),1)
+
+
+
+class Michi59RenderedReceipt(unittest.TestCase):
+    def test_full_text_only(self):
+        import shutil
+        if not shutil.which('node'): self.skipTest('node no disponible')
+        js=kit.FIREFOX_FILES['content.js']; helper=js[js.index('function michi59RenderedText('):js.index('function matchingUserCount(')]
+        mock=r"""const assert=require('node:assert/strict');const norm=s=>s.replace(/\s+/g,' ').trim();
+const t=s=>({nodeType:3,nodeValue:s});
+const e=(tag,children=[],attrs={})=>({nodeType:1,tagName:tag,childNodes:children,textContent:children.map(c=>c.nodeValue||c.textContent||'').join(''),getAttribute:k=>attrs[k]||null,querySelector:()=>null});
+const marker='KITLOCAL-ID: test-59';const full=marker+' texto completo';
+const button=e('BUTTON',[t('Show more')],{'aria-label':'Show more'});
+const user=(...c)=>e('DIV',c);
+assert.equal(michi59RenderedText(user(e('P',[t(marker)]),e('P',[t('texto completo')]),button),full),true);
+assert.equal(michi59RenderedText(user(t(marker),e('BR'),t('texto completo'),button),full),true);
+assert.equal(michi59RenderedText(user(t(marker+' texto'),button),full),false);
+assert.equal(michi59RenderedText(user(t(full+' extra'),button),full),false);
+assert.equal(michi59RenderedText(user(t(full),e('BUTTON',[t('texto ajeno')])),full),false);
+assert.equal(michi59RenderedText(user(t(full),e('BUTTON',[t('Show more')],{'aria-label':'Delete'})),full),false);
+assert.equal(michi59RenderedText(user(t(full),e('IMG')),full),false);
+assert.equal(michi59RenderedText(user(t(marker+' textocompleto')),full),false);
+assert.equal(michi59RenderedText(user(t(full),e('DIV',[t('extra')],{'hidden':'true'})),full),false);
+assert.equal(michi59RenderedText(user(t(marker+' texto Completo')),full),false);
+assert.equal(michi59RenderedText({},full),false);
+"""
+        subprocess.run(['node','-e',helper+mock],check=True,timeout=15)
+    def test_existing_identity_gate_unchanged(self):
+        js=kit.FIREFOX_FILES['content.js']; body=js[js.index('function michi57SemanticReceiptCount('):js.index('function michi59RenderedText(')]
+        self.assertIn('michi59RenderedText(e,want)',body)
+        self.assertIn('matched.has(key)',body)
+        self.assertIn('if(matched.size>1)',body)
+        self.assertIn('!visible(user)',body)
 
 if __name__=='__main__': unittest.main(verbosity=2)
