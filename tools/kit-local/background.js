@@ -124,7 +124,7 @@ async function michi47OpenStep(status,tab,win) {
   if(!plan?.active){michi47Attempt=null;return false;}
   if(plan.state==='candidate'||plan.state==='failed')return true;
   const source=status.target, nonce=plan.nonce;
-  const report=async(code,dest)=>{try{await native({op:'continuityOpenResult',url:source,nonce,code,...(dest?{dest}:{})});}catch(_){}michi47Attempt=null;};
+  const report=async(code,dest,diagnostic)=>{try{await native({op:'continuityOpenResult',url:source,nonce,code,...(dest?{dest}:{}),...(diagnostic?{diagnostic}:{})});}catch(_){}michi47Attempt=null;};
   if(plan.state==='armed') {
     if(!tab.active||!win.focused||status.guiBusy||status.id||status.outgoing||status.paused)return true;
     const claim=await native({op:'continuityOpenClaim',url:source,nonce});
@@ -154,6 +154,20 @@ async function michi47OpenStep(status,tab,win) {
     if(a.stage==='landing') {
       if(t.status!=='complete')return true;
       if(t.url?.replace(/\/$/,'')!==a.project){a.lastLanding='LANDING_ROUTE_UNKNOWN';return true;}
+      if(plan.probeOnly===true){
+        // Never run the bootstrap or verify branches in diagnostic mode.
+        // Wait for two equal observations after landing has had time to render.
+        if(Date.now()-a.created<5000)return true;
+        let probe;
+        try{probe=await browser.tabs.sendMessage(a.id,{op:'continuityComposerProbe',source,project:a.project});}catch(_){return true;}
+        if(!probe?.ok||!probe.diagnostic)return true;
+        const signature=JSON.stringify(probe.diagnostic);
+        if(a.probeSignature!==signature){a.probeSignature=signature;return true;}
+        const permit=await native({op:'continuityOpenPermit',url:source,nonce});
+        const latest=await browser.tabs.get(a.id), currentWindow=await browser.windows.get(a.windowId);
+        if(!permit?.ok||!latest.active||!currentWindow.focused||latest.url?.replace(/\/$/,'')!==a.project){await report('SOURCE_CHANGED');return true;}
+        await report('COMPOSER_DIAG',null,probe.diagnostic);return true;
+      }
       // Let document_idle load. A readiness probe never inserts or clicks.
       let ready;
       try{ready=await browser.tabs.sendMessage(a.id,{op:'continuityLandingReady',source,project:a.project});}catch(_){return true;}
@@ -168,6 +182,7 @@ async function michi47OpenStep(status,tab,win) {
       try{const sent=await browser.tabs.sendMessage(a.id,{op:'continuityBootstrap',source,project:a.project,nonce});if(!sent?.ok){await report('BOOTSTRAP_UNCONFIRMED');return true;}}catch(_){/* navigation can disconnect the port; inspect evidence only */}
       return true;
     }
+    if(plan.probeOnly===true){await report('DESTINATION_UNVERIFIED');return true;}
     const dest=canonical(t.url);
     if(!dest)return true;
     if(dest===source||a.old.includes(dest)||dest.replace(/\/c\/[A-Za-z0-9_-]{8,128}$/,'/project')!==a.project){await report('DESTINATION_UNVERIFIED');return true;}
