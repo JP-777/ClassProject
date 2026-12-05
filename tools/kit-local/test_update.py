@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.52')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.53')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.52')
+        self.assertEqual(manifest['version'],'0.3.36.53')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.53-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.52-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.54-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.53-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.52',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.53',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.53'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.54'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.52','contentVersion':'0.3.36.52'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.53','contentVersion':'0.3.36.53'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -3837,5 +3837,40 @@ assert.deepEqual(michi46Probe({target:'other'}),{ok:false});
             self.assertFalse(host.handle(d,{'op':'continuityObserve','url':NEW,'code':'private text','turns':3})['ok'])
             self.assertFalse(host.handle(d,{'op':'continuityObserve','url':OLD,'code':'unarmed_block','turns':3})['ok'])
             self.assertEqual(d.execute('SELECT count(*) FROM outgoing').fetchone(),(0,))
+
+
+
+class Michi53CloseDiagnostic(unittest.TestCase):
+    def test_board_requires_all_explicit_empty_sections(self):
+        b='# Tablero\n## En curso\n(nada)\n## Pendientes\n(nada)\n## Bloqueados\n(nada)\n## Terminados recientes\n- histórico\n'
+        self.assertEqual(kit.michi53_board_state(b),'empty')
+        self.assertEqual(kit.michi53_board_state(b.replace('## Bloqueados\n(nada)','## Bloqueados\n- activo')),'nonempty')
+        self.assertEqual(kit.michi53_board_state(b.replace('## Bloqueados\n(nada)\n','')),'unknown')
+        self.assertEqual(kit.michi53_board_state(b+'## En curso\n(nada)\n'),'unknown')
+        self.assertEqual(kit.michi53_board_state(None),'unknown')
+    def test_close_never_eligible_even_with_empty_board_and_identity(self):
+        board='## En curso\n(nada)\n## Pendientes\n(nada)\n## Bloqueados\n(nada)\n'
+        identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
+        import sqlite3
+        with contextlib.closing(sqlite3.connect(':memory:')) as d:
+            d.execute('CREATE TABLE flow_launch(state TEXT)')
+            with patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'refresh_agents',return_value=(None,COMMIT)),patch.object(kit,'phase0',return_value={'ia-ag1'}),patch.object(kit,'blob',return_value=board),patch.object(kit,'eyes_identity',return_value=identity),patch.object(kit,'michi53_process_capability',return_value={'konsole':'verified','foreground_pid_method':'advertised'}),patch.object(kit,'delivery_db',return_value=d),patch.object(kit,'michi13_guards',return_value={'doctor_active':False}):
+                result=kit.michi53_close_status(NEW)
+        self.assertEqual(result['board'],'empty');self.assertEqual(result['identity'],'verified');self.assertEqual(result['guards'],'clear')
+        self.assertFalse(result['close_eligible']);self.assertEqual(result['context_saved'],'unknown');self.assertEqual(result['agent_idle'],'unknown')
+        self.assertEqual(result['local_work_saved'],'unknown')
+    def test_wrong_binding_does_not_probe(self):
+        with patch.object(kit,'delivery_target',return_value=OLD),patch.object(kit,'refresh_agents') as refresh,patch.object(kit,'eyes_identity') as probe:
+            result=kit.michi53_close_status(NEW)
+        refresh.assert_not_called();probe.assert_not_called();self.assertFalse(result['close_eligible'])
+    def test_no_discovered_method_execution(self):
+        identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
+        from types import SimpleNamespace
+        xml='<node><interface name="org.kde.konsole.Session"><method name="foregroundProcessId"/><method name="close"/></interface></node>'
+        with patch.object(kit.shutil,'which',return_value='/usr/bin/qdbus6'),patch.object(kit.Path,'read_text',return_value='konsole\n'),patch.object(kit,'eyes_identity',return_value=identity),patch.object(kit,'run',side_effect=[SimpleNamespace(returncode=0,stdout='42'),SimpleNamespace(returncode=0,stdout=xml)]) as run:
+            result=kit.michi53_process_capability(identity)
+        self.assertEqual(result,{'konsole':'verified','foreground_pid_method':'advertised'})
+        self.assertEqual(run.call_count,2)
+        self.assertEqual(run.call_args.args[0][-1],'org.freedesktop.DBus.Introspectable.Introspect')
 
 if __name__=='__main__': unittest.main(verbosity=2)

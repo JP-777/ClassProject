@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.52
+# Kit Local 0.3.0-pre2.36.53
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.52.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.53.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.52 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.53 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -420,3 +420,7 @@ El recibo de transferencia recuerda el formato exacto de la consulta inicial de 
 ## .52 — Michi Continuity: supervisión con evidencia reciente
 
 La supervisión explícita WATCH conserva su presupuesto de tres activaciones por sesión, una por revisión, un aviso y 30 min de vigencia. Exige muestras de la época actual posteriores al armado y de antigüedad máxima de 45 s, respuesta completa observada y armada sin bloque válido, compositor disponible y ausencia de trabajo local. Reinicia la cuenta al perder esas condiciones, cambiar recuento de turnos o actividad registrada. No se activa por defecto. Las observaciones muestreadas no garantizan ausencia continua de generación. El aviso pide revisar el objetivo, no ejecutar o repetir una operación. El diagnóstico diferencia `unarmed_block` (bloque válido visible sin armado, posiblemente ya procesado), `invalid_block` y `not_ready`; no rearma turnos ni reenvía instrucciones. No certifica agotamiento ni identifica la causa de todos los fallos intermitentes. La validación real queda pendiente.
+
+## .53 — Michi Close: diagnóstico inicial, sin cierre
+
+`KIT-CHECK-AGENT` añade categorías de diagnóstico para ia-ag1 en fase 0: tablero (incluye bloqueados), identidad de sesión, proceso Konsole del propietario D-Bus, disponibilidad declarada de un método de PID en primer plano y guardas operativas. Usa el refresco existente de la caché Git; no modifica el worktree del agente, no lee el contexto de la conversación ni devuelve PIDs o datos crudos adicionales. La introspección no ejecuta métodos descubiertos. Tablero vacío e identidad verificada no prueban que el agente esté inactivo o que haya guardado contexto y trabajo local. Los tres campos permanecen unknown y close_eligible es siempre false. No se añade una orden de cierre, no se envía texto, no se selecciona una ventana ni se termina ningún proceso. La validación real queda pendiente.
