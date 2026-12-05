@@ -16,6 +16,23 @@
 - No afirmar actividad autónoma en segundo plano cuando el chat no esté siendo invocado. Utilizar únicamente mecanismos locales autorizados y verificables para recibir nuevos eventos.
 - Instrucción operativa de JP pendiente de revisión de Cat en cuanto a su incorporación al diseño general.
 
+## Actualización de continuidad — Kit Local .52
+- .52 instalada, servicio activo, extensión 0.3.36.52 y comunicación confirmados.
+- PR #52 merge acdf55fee27c5c9d4889b4ad0c1c66cf06d337d2.
+- SHA256 89d587c2efdd9f0c4531a6ef782a799753e59ff348538f7bb16703624d327880.
+- 590 ejecuciones de prueba aprobadas en aislamiento.
+- Diagnóstico unarmed_block observado realmente; no demuestra que un comando haya fallado.
+- Recuperación automática tras detención controlada validada mediante continuity-idle-8848fd18442f4bd58fb63768df1ce6bc.
+- Kit continuó sin nueva instrucción manual de JP y sin repetir operaciones.
+- Sesión 949f083a60e34bfeb75d9a40701ab8b7 conservada.
+- Checkpoint revisión 6, SHA256 e0fb5b0a213c32dfb27da8e3689be65a8323dff587da16ad85de1b34e2a12704.
+- 225 eventos indexados sin desbordamiento; restore_gate READY; opening transferred VERIFIED.
+- WATCH notified, dos activaciones consumidas de tres. Conservar la restante para una necesidad justificada.
+- Leer entrada 015 de kit-bitacora.md.
+- Siguiente: investigar evidencia explícita de agotamiento del contexto. No inferir agotamiento a partir de inactividad, número de turnos, errores genéricos o límites de uso.
+- Continúan pendientes la identificación causal de otros fallos intermitentes, el cierre documentado y la revisión de los demás Michis.
+- Mantener regla principal de continuidad, fase 0, C-E003 y revisión de Cat. No repetir traspaso. No emitir todavía mensaje verde integral.
+
 ## Actualización de continuidad — Kit Local .51
 - .51 instalada, servicio activo y extensión 0.3.36.51 confirmados.
 - PR #51 merge 4b971a7dd9052facff32cda9d290f9cdaaf4c0c5.

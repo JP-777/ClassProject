@@ -653,3 +653,47 @@ La regla queda incorporada al inicio de las notas de Kit y pendiente de revisió
 Siguiente .52: estudiar las detenciones después de respuestas completas sin operación, diferenciar ausencia de bloque de fallos de reconocimiento, observar el progreso mediante metadatos acotados y considerar una supervisión limitada con avisos deduplicados. No asumir que una respuesta sin comando es un fallo. No reproducir instrucciones automáticamente, no rearmar historial y no interferir con una conversación terminada o una espera legítima.
 
 Mantener sesión activa, fase 0, C-E003 en curso y revisión de Cat. Conservar pendientes históricos. No declarar autonomía integral.
+
+## Entrada 015 — 2026-12-05 — Michi Continuity .52
+
+PR #52.
+Head: d027fe12225a758cbb331aad6bf5924f14e9f63d.
+Base: 977ba1aacf15a3aa6c2e822ffd5c8178e0645ead.
+Merge: acdf55fee27c5c9d4889b4ad0c1c66cf06d337d2.
+SHA256: 89d587c2efdd9f0c4531a6ef782a799753e59ff348538f7bb16703624d327880.
+
+Michi Build: 16 pruebas de estabilidad y 279 de actualización por entorno, 590 ejecuciones aprobadas. Sintaxis JavaScript verificada. Revisión independiente de seis archivos modificados, base, head, SHA256 del instalador y coincidencia exacta de los cuatro componentes Firefox integrados. No se repitieron independientemente las suites completas.
+
+Descarga, Build, PR, Merge, Update y Reload completados. Servicio activo e integridad verificados. Extensión 0.3.36.52 confirmada. Comunicación bidireccional: test-3d599e8995f34b74a1036bc748dd11c5.
+
+Implementación:
+- Clasificación diagnóstica unarmed_block, invalid_block y not_ready.
+- WATCH exige observaciones recientes de la vinculación actual, posteriores al armado, con antigüedad máxima de 45 segundos y respuesta completa armada sin bloque válido.
+- Reinicio del contador por pérdida de condiciones, cambio de estado observado o actividad registrada.
+- Conservación de límites, deduplicación y guardas existentes.
+- Sin rearmado de historial, reproducción de instrucciones ni ampliación de permisos.
+
+Validación real:
+- michi-query-97dec558505b4c9cb520ed1c90987630: unarmed_block observado, 218 eventos, checkpoint revisión 5 conservado.
+- continuity-checkpoint-4e506f07235a42d888fad6ad0a5d0ede: revisión 6, SHA256 e0fb5b0a213c32dfb27da8e3689be65a8323dff587da16ad85de1b34e2a12704.
+- michi-query-92ef2aee64d149059fbc0318b8e0b3e5: supervisión textual armada.
+- Kit emitió una respuesta completa sin operación como detención controlada.
+- continuity-idle-8848fd18442f4bd58fb63768df1ce6bc: aviso automático por 180 segundos sin actividad operativa observable, acompañado de observaciones recientes del navegador.
+- Kit retomó el objetivo y emitió la consulta de estado sin una nueva intervención manual de JP.
+- michi-query-35772ea0ea764b24b84077e3cbd13344: WATCH notified, count 2, revision 6.
+- Sesión activa 949f083a60e34bfeb75d9a40701ab8b7.
+- 146 recibos submitted, 78 solicitudes processed y una processing; total 225 eventos.
+- Sin desbordamiento; restore_gate READY; opening transferred VERIFIED; handoff not_prepared.
+- Browser generating, context_limit unknown.
+- No se cambió la vinculación ni se repitió el traspaso.
+
+Conclusión: recuperación automática tras una detención controlada validada realmente. No equivale a supervisión universal ni demuestra que toda inactividad sea accidental. WATCH sigue siendo explícito, temporal y limitado a una notificación por activación. Conservar la tercera activación para una necesidad justificada.
+
+Pendientes:
+- Investigar señales inequívocas de agotamiento del contexto, exclusivamente mediante evidencia observable legítima.
+- No inferir agotamiento del recuento de turnos visibles, inactividad, falta de compositor o errores genéricos.
+- No confundir agotamiento de contexto con límites de uso ni utilizar Continuity para eludirlos.
+- No declarar resueltos todos los fallos intermitentes de reconocimiento: unarmed_block no acredita que una operación no se haya ejecutado.
+- Revisar pendientes históricos de los demás Michis y completar cierre documentado de Continuity.
+
+Mantener fase 0, C-E003 en curso, sesión activa y revisión de Cat. Aplicar regla principal de continuidad operativa. Reservar mensaje verde para el cierre integral.
