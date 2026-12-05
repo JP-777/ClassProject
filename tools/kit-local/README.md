@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.42
+# Kit Local 0.3.0-pre2.36.43
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.42.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.43.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.42 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.43 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -358,3 +358,10 @@ La conciliación toma el mismo bloqueo de flujo que Recovery, comprueba que la r
 Los fallos de Michi Session añaden una etapa acotada (guard, refresh, plan, team, review, recheck, resume, identity, activate, script, launch, select o receipt) y la categoría de excepción existente, sin texto crudo, argumentos, URLs ni datos del plan. Los códigos previos, autorización y controles de apertura/reutilización permanecen intactos. No se reintenta una sesión incierta. La etapa es orientativa: no certifica ausencia de efectos ni identifica por sí sola la causa de SESSION_UNKNOWN.
 
 La entrega de texto espera hasta 50 observaciones separadas por 120 ms (antes 25) de un botón único, habilitado, estable durante dos observaciones consecutivas. Comprueba chat, editor, foco, contenido exacto, adjuntos, ocupación y ausencia del marcador antes y después de la espera. No cambia foco, no reinserta texto, no usa otros botones ni pulsa Enviar más de una vez. Si falla antes del clic, anota PRECLICK y una categoría acotada; una excepción a partir del clic queda como POSTCLICK y resultado incierto. Se conserva el borrador y no se repite automáticamente. No cambia el envío de imágenes ni la conciliación existente. Las pruebas con DOM simulado no demuestran que las incidencias reales estén resueltas.
+
+
+## .43 — Michi Continuity: índice temporal de sesión
+
+Primera etapa, no traspaso automático. `KIT-CONTINUITY-START` (solo conversación de proyecto vinculada, confirmación cancelable de 15 s) abre un único índice de sesión, sin importar historial previo. `KIT-CONTINUITY-STATUS` informa estado, ID propio, conteos y desbordamiento; otro chat solo recibe held_other_chat. No inicia otra sesión ni cambia vínculo. Las solicitudes y recibos nuevos del propietario se indexan automáticamente por identificador y estado mediante triggers SQLite; el límite de 2048 señala overflow sin interrumpir operaciones ni eliminar evidencias previas. No copia payload, texto libre, imágenes, credenciales, tokens, notas brutas ni historial de otros chats; los registros operativos originales permanecen intactos. Reinicios y desvinculación no eliminan el índice. No se activa por defecto.
+
+Para cierre, documentar resultados en `docs/comunicaciones/privado/notas/kit-bitacora.md` con una línea única `Continuity-Session: ID` y publicar; resolver operaciones pendientes o inciertas, finalizar permisos de trabajo si corresponde, y emitir `KIT-CONTINUITY-END ID MAIN_SHA`. Verifica main y marcador antes y después de confirmación cancelable de 15 s, bloqueos, propietario y época. Elimina únicamente las filas del índice y sesión de forma atómica; conserva trabajos, solicitudes, recibos y auditorías originales. No se afirma borrado forense del archivo SQLite. No se cierra por agotar chat ni por reinicio. El registro conversacional, checkpoints, recuperación del índice desde otro chat, detección de límite y apertura/vinculación automática quedan para versiones posteriores. No se resuelve todavía el fallo de vinculación real de .42.

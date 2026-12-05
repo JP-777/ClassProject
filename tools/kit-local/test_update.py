@@ -1554,28 +1554,28 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.42')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.43')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.42')
+        self.assertEqual(manifest['version'],'0.3.36.43')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.43-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.42-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.44-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.43-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.42',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.43',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.43'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.44'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.42','contentVersion':'0.3.36.42'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.43','contentVersion':'0.3.36.43'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps({'target':NEW,'lease':str(uuid.uuid4()),'seconds':30,'boot':'b','expires':9999999999,'mode':'development','scope':None}),))
-            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':42,'expires':9999999999,'remaining':2,'boot':'b'}),))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':43,'expires':9999999999,'remaining':2,'boot':'b'}),))
             d.execute("INSERT OR REPLACE INTO dispatch_review VALUES ('K-E018','ia-ag1','nuevo','0','old',?,'pending',NULL,NULL,NULL)",(NEW,))
         kit.AUTO_EYES.update({'portal':{'restore_token':'secret-token'},'lease':'old-lease'})
         with contextlib.ExitStack() as st:
@@ -3341,5 +3341,76 @@ disabled=true;assert.equal((await michi42_waitSend(m,p,marker)).reason,'context'
         self.assertEqual(body.count('button.click()'),1)
         self.assertIn('clicked=true;',body);self.assertIn('POSTCLICK error',body);self.assertIn('PRECLICK error',body)
         self.assertIn('no repetir automáticamente',body)
+
+
+class Michi43Continuity(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        data=pathlib.Path(self.tmp.name)
+        for mod,key,value in ((kit,'DATA',data),(host,'DATA',data),(kit,'log',lambda *a:None)):
+            p=patch.object(mod,key,value);p.start();self.addCleanup(p.stop)
+        self.bind(NEW)
+        with patch.object(kit,'timed_dialog',return_value=True): kit.michi43_start(NEW)
+        self.ident=self.rows('SELECT id FROM michi43_session')[0][0]
+    def bind(self,target):
+        with contextlib.closing(host.db_open()) as d,d:host.handle(d,{'op':'bind','url':target})
+    def rows(self,q,args=()):
+        with contextlib.closing(kit.delivery_db()) as d:return d.execute(q,args).fetchall()
+    def test_new_rows_and_state_only(self):
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("INSERT INTO outgoing VALUES (?,?,?,'pending','')",('op-x',NEW,'SECRET_PAYLOAD'))
+            d.execute("UPDATE outgoing SET state='processed',payload='' WHERE id='op-x'")
+            d.execute("INSERT INTO jobs(id,target,message,state) VALUES (?,?,?,'pending')",('receipt-x',NEW,'SECRET_RECEIPT'))
+            d.execute("UPDATE jobs SET state='submitted' WHERE id='receipt-x'")
+        rows=self.rows('SELECT * FROM michi43_event ORDER BY id');self.assertIn(('request','op-x','processed'),[r[:3] for r in rows]);self.assertIn(('receipt','receipt-x','submitted'),[r[:3] for r in rows]);self.assertNotIn('SECRET',str(rows))
+    def test_scope_and_no_new_session_on_rebind(self):
+        self.bind(OLD)
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("INSERT INTO jobs(id,target,message,state) VALUES (?,?,?,'pending')",('other',OLD,'secret'))
+            self.assertEqual(kit.michi43_status_data(d,OLD),{'state':'held_other_chat'})
+        with patch.object(kit,'timed_dialog') as dialog:
+            with self.assertRaises(kit.KitError):kit.michi43_start(OLD)
+            dialog.assert_not_called()
+        self.assertEqual(self.rows("SELECT id FROM michi43_event WHERE id='other'"),[])
+        self.bind(NEW);self.assertEqual(self.rows('SELECT id FROM michi43_session'),[(self.ident,)])
+    def test_cap_signals_gap_without_blocking_operations(self):
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.executemany("INSERT INTO jobs(id,target,message,state) VALUES (?,?,?,'pending')",((f'j-{i}',NEW,'x') for i in range(2050)))
+        self.assertEqual(self.rows('SELECT count(*) FROM michi43_event'),[(2048,)])
+        self.assertEqual(self.rows('SELECT overflow FROM michi43_session'),[(1,)])
+        self.assertEqual(self.rows("SELECT count(*) FROM jobs WHERE id GLOB 'j-*'"),[(2050,)])
+    def test_close_requires_document_and_no_uncertain(self):
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("UPDATE jobs SET state='uncertain'")
+        with patch.object(kit,'michi43_documented') as check:
+            with self.assertRaises(kit.KitError):kit.michi43_end(NEW,self.ident,COMMIT)
+            check.assert_not_called()
+        with contextlib.closing(kit.delivery_db()) as d,d:d.execute("UPDATE jobs SET state='submitted'")
+        with patch.object(kit,'refresh_agents',return_value=(None,COMMIT)),patch.object(kit,'blob',return_value='missing'),patch.object(kit,'timed_dialog') as dialog:
+            with self.assertRaises(kit.KitError):kit.michi43_end(NEW,self.ident,COMMIT)
+            dialog.assert_not_called()
+        self.assertEqual(self.rows('SELECT id FROM michi43_session'),[(self.ident,)])
+    def test_close_preserves_original_jobs_and_requests(self):
+        raw='<<<KIT-CONTINUITY-END '+self.ident+' '+COMMIT+'>>>'
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("UPDATE jobs SET state='submitted'")
+            d.execute("INSERT INTO outgoing VALUES (?,?,?,'processing','')",('op-end',NEW,raw))
+        with patch.object(kit,'refresh_agents',return_value=(None,COMMIT)),patch.object(kit,'blob',return_value='Continuity-Session: '+self.ident+'\n'),patch.object(kit,'timed_dialog',return_value=True):kit.michi43_end(NEW,self.ident,COMMIT)
+        self.assertEqual(self.rows('SELECT * FROM michi43_event'),[]);self.assertEqual(self.rows('SELECT * FROM michi43_session'),[])
+        self.assertEqual(self.rows('SELECT id FROM jobs ORDER BY id'),[('continuity-end-'+self.ident,),('continuity-start-'+self.ident,)])
+        self.assertEqual(self.rows('SELECT id,state FROM outgoing'),[('op-end','processing')])
+    def test_close_epoch_change_preserves_context(self):
+        with contextlib.closing(kit.delivery_db()) as d,d:d.execute("UPDATE jobs SET state='submitted'")
+        def rebind(*a,**kw):self.bind(OLD);self.bind(NEW);return True
+        with patch.object(kit,'michi43_documented'),patch.object(kit,'timed_dialog',side_effect=rebind):
+            with self.assertRaises(kit.KitError):kit.michi43_end(NEW,self.ident,COMMIT)
+        self.assertEqual(self.rows('SELECT id FROM michi43_session'),[(self.ident,)])
+    def test_native_grammar(self):
+        raw='<<<KIT-CONTINUITY-END '+self.ident+' '+COMMIT+'>>>'
+        self.assertTrue(kit.michi43_request(raw));self.assertFalse(kit.allowed_request(raw));self.assertFalse(kit.michi43_request(raw+'\nls'))
+        with contextlib.closing(host.db_open()) as d,d:
+            with self.assertRaises(ValueError):host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':raw+'\nls'})
+            self.assertTrue(host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':raw})['ok'])
+
 
 if __name__=='__main__': unittest.main(verbosity=2)
