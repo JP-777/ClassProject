@@ -12,7 +12,7 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.52-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.53-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -457,7 +457,7 @@ def michi46_observe(db,target,m):
     epoch=db.execute("SELECT value FROM settings WHERE key='michi40_binding_epoch'").fetchone()
     if not epoch or not re.fullmatch(r'[a-f0-9]{32}',epoch[0]):return {'ok':False}
     code,turns=m.get('code'),m.get('turns')
-    if code not in ('legacy','ambiguous','generating','empty_response','incomplete','unarmed','armed','no_block','ready_block','multiple_blocks','submission_started') or type(turns) is not int or not 0<=turns<=2048:return {'ok':False}
+    if code not in ('legacy','ambiguous','generating','empty_response','incomplete','unarmed','armed','no_block','ready_block','multiple_blocks','submission_started','unarmed_block','invalid_block','not_ready') or type(turns) is not int or not 0<=turns<=2048:return {'ok':False}
     db.execute("CREATE TABLE IF NOT EXISTS michi46_probe (session TEXT PRIMARY KEY,epoch TEXT NOT NULL,code TEXT NOT NULL,turns INTEGER NOT NULL,at REAL NOT NULL)")
     now=time.time();prev=db.execute('SELECT epoch,at FROM michi46_probe WHERE session=?',(row[0],)).fetchone()
     if prev and prev[0]==epoch[0] and 0<=now-prev[1]<10:return {'ok':True,'stored':False}

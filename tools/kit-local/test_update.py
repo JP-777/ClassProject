@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.51')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.52')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.51')
+        self.assertEqual(manifest['version'],'0.3.36.52')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.52-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.51-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.53-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.52-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.51',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.52',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.52'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.53'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.51','contentVersion':'0.3.36.51'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.52','contentVersion':'0.3.36.52'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -3497,7 +3497,12 @@ class Michi45Progress(unittest.TestCase):
         self.checkpoint();kit.michi45_watch_arm(NEW);self.clear()
         t=self.rows('SELECT armed FROM michi45_watch')[0][0]
         with patch.object(kit,'michi13_guard',return_value=None):
-            self.assertIsNone(kit.michi45_watch_tick(t+1));self.assertIsNone(kit.michi45_watch_tick(t+180));self.assertTrue(kit.michi45_watch_tick(t+181));self.assertIsNone(kit.michi45_watch_tick(t+400))
+            for delta in range(1,181,20):
+                with contextlib.closing(kit.delivery_db()) as d,d:
+                    epoch=d.execute("SELECT value FROM settings WHERE key='michi40_binding_epoch'").fetchone()[0]
+                    d.execute('INSERT OR REPLACE INTO michi46_probe VALUES (?,?,?,?,?)',(self.ident,epoch,'no_block',3,t+delta))
+                self.assertIsNone(kit.michi45_watch_tick(t+delta))
+            self.assertIsNone(kit.michi45_watch_tick(t+180));self.assertTrue(kit.michi45_watch_tick(t+181));self.assertIsNone(kit.michi45_watch_tick(t+400))
         self.assertEqual(self.rows('SELECT state FROM michi45_watch'),[('notified',)])
         with self.assertRaises(kit.Michi45Error):kit.michi45_watch_arm(NEW)
     def test_watch_busy_binding_expiry_and_close(self):
@@ -3766,5 +3771,71 @@ assert.equal(michi21Assessment(['<<<'+bare+'>>>',bare]),'AMBIGUOUS_BLOCK');
                 with self.assertRaises(ValueError): host.handle(d,dict(msg,url=OLD))
                 with self.assertRaises(ValueError): host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':'KIT-CONTINUITY-STATUS'})
                 self.assertEqual(d.execute('SELECT count(*) FROM outgoing').fetchone(),(0,))
+
+
+
+class Michi52Progress(unittest.TestCase):
+    setUp=Michi43Continuity.setUp
+    bind=Michi43Continuity.bind
+    rows=Michi43Continuity.rows
+    clear=Michi46Handoff.clear
+    checkpoint=Michi46Handoff.checkpoint
+    def sample(self,at,code='no_block',turns=3):
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            epoch=d.execute("SELECT value FROM settings WHERE key='michi40_binding_epoch'").fetchone()[0]
+            d.execute('INSERT OR REPLACE INTO michi46_probe VALUES (?,?,?,?,?)',(self.ident,epoch,code,turns,at))
+    def test_watch_requires_recent_completed_turn_and_resets(self):
+        self.checkpoint();kit.michi45_watch_arm(NEW);self.clear()
+        t=self.rows('SELECT armed FROM michi45_watch')[0][0]
+        with patch.object(kit,'michi13_guard',return_value=None):
+            self.assertIsNone(kit.michi45_watch_tick(t+1))
+            self.sample(t+2);self.assertIsNone(kit.michi45_watch_tick(t+2))
+            self.assertIsNone(kit.michi45_watch_tick(t+48))
+            self.assertEqual(self.rows('SELECT quiet FROM michi45_watch'),[(None,)])
+            for i,code in enumerate(('generating','not_ready','unarmed_block','invalid_block','armed','ready_block','submission_started','unarmed')):
+                self.sample(t+50+i,code);self.assertIsNone(kit.michi45_watch_tick(t+50+i))
+                self.assertEqual(self.rows('SELECT quiet FROM michi45_watch'),[(None,)])
+            self.sample(t+100);self.assertIsNone(kit.michi45_watch_tick(t+100))
+            self.sample(t+120,turns=4);self.assertIsNone(kit.michi45_watch_tick(t+120))
+            self.assertEqual(self.rows('SELECT quiet FROM michi45_watch'),[(t+120,)])
+            for delta in range(140,300,20):
+                self.sample(t+delta,turns=4);self.assertIsNone(kit.michi45_watch_tick(t+delta))
+            self.sample(t+300,turns=4);self.assertTrue(kit.michi45_watch_tick(t+300))
+            self.assertIsNone(kit.michi45_watch_tick(t+301))
+        self.assertEqual(self.rows('SELECT state FROM michi45_watch'),[('notified',)])
+        self.assertEqual(self.rows("SELECT count(*) FROM jobs WHERE id LIKE 'continuity-idle-%'"),[(1,)])
+    def test_probe_classifier_does_not_arm_or_execute(self):
+        import shutil
+        if not shutil.which('node'):self.skipTest('Node no disponible')
+        js=kit.FIREFOX_FILES['content.js']
+        helper=js[js.index('function michi46Probe'):js.index('// .47: only a visible same-project landing link')]
+        script=r"""const assert=require('node:assert/strict');
+const target='test'; const canonical=()=>target;
+let busyNow=false, delivering=false, ready=true, invalid=false, semanticAuto=null;
+const busy=()=>busyNow, readyState=()=>({ok:ready}), codeText=x=>x, isAutoBlock=x=>x==='valid', michi21Assessment=()=>invalid?'INVALID_COMMAND':null;
+let s={valid:true,keys:['k'],key:'k',status:'complete',complete:true,body:{innerText:'text'},codes:[]};
+const semanticSnapshot=()=>s;
+"""+helper+r"""
+const state=()=>michi46Probe({target}).code;
+assert.equal(state(),'unarmed');
+s.codes=['valid'];assert.equal(state(),'unarmed_block');
+semanticAuto={target,key:'k',armed:true};assert.equal(state(),'armed');
+s.codes=[];assert.equal(state(),'no_block');
+ready=false;assert.equal(state(),'not_ready');ready=true;
+invalid=true;assert.equal(state(),'invalid_block');invalid=false;
+busyNow=true;assert.equal(state(),'generating');busyNow=false;
+s.codes=['valid'];semanticAuto.submission={};assert.equal(state(),'submission_started');
+assert.equal(semanticAuto.armed,true);
+assert.deepEqual(michi46Probe({target:'other'}),{ok:false});
+"""
+        subprocess.run(['node','-e',script],check=True,timeout=15)
+    def test_host_accepts_only_fixed_diagnostic_codes(self):
+        with contextlib.closing(host.db_open()) as d,d:
+            for code in ('invalid_block','not_ready','unarmed_block'):
+                d.execute('DELETE FROM michi46_probe')
+                self.assertTrue(host.handle(d,{'op':'continuityObserve','url':NEW,'code':code,'turns':3})['stored'])
+            self.assertFalse(host.handle(d,{'op':'continuityObserve','url':NEW,'code':'private text','turns':3})['ok'])
+            self.assertFalse(host.handle(d,{'op':'continuityObserve','url':OLD,'code':'unarmed_block','turns':3})['ok'])
+            self.assertEqual(d.execute('SELECT count(*) FROM outgoing').fetchone(),(0,))
 
 if __name__=='__main__': unittest.main(verbosity=2)
