@@ -237,6 +237,19 @@ async function michi42_waitSend(m,p,marker) {
 function michi54ReceivedText(message, marker) {
   return matchingUserCount(message,marker)===1 && matchingUserCount(message,marker,true)===1;
 }
+// .58: bounded receipt diagnostics only; never grant receipt or permission.
+function michi58ReceiptDiagnostic(message,marker) {
+  try {
+    const roots=[...document.querySelectorAll(transcriptSelector)];
+    const mode=roots.length===0?'legacy':roots.length===1?'semantic':'ambiguous';
+    const bucket=n=>n===0?'0':n===1?'1':'many';
+    const prefix=bucket(matchingUserCount(message,marker));
+    const exact=bucket(matchingUserCount(message,marker,true));
+    const p=composer();
+    const editor=!p?'missing':norm(text(p)||'')?'occupied':'empty';
+    return 'RECEIPT58 mode='+mode+' prefix='+prefix+' exact='+exact+' editor='+editor;
+  } catch (_) {return 'RECEIPT58 diagnostic-error';}
+}
 async function deliver(m) {
   if (delivering || !ready(m.target) || typeof m.message !== 'string' || !m.message || m.message.length > 30000) return {state:'blocked',note:'Editor no disponible, ocupado o mensaje demasiado largo'};
   if (typeof m.id !== 'string' || !/^[A-Za-z0-9_-]{1,180}$/.test(m.id)) return {state:'blocked',note:'ID de entrega inválido; no se envió'};
@@ -290,7 +303,7 @@ async function deliver(m) {
       if (canonical() !== m.target) return {state:'uncertain',note:'Cambió el chat después del clic'};
       if (michi54ReceivedText(m.message,marker) && (!composer() || !norm(text(composer()) || ''))) return {state:'submitted',note:'Nuevo mensaje de usuario único con ID y texto completo verificados'};
     }
-    return {state:'uncertain',note:'Se pulsó Enviar, pero no se confirmó visualmente; no repetir'};
+    return {state:'uncertain',note:michi58ReceiptDiagnostic(m.message,marker)+'; no repetir'};
   } catch (_) { return {state:'uncertain',note:clicked?'POSTCLICK error: envío no confirmado; no repetir automáticamente':'PRECLICK error: no se pulsó Enviar; comprobar borrador y cola'}; }
   finally { delivering = false; }
 }
@@ -310,7 +323,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.58-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.59-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -801,7 +814,7 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.57'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.58'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
   if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));

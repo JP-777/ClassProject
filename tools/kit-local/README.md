@@ -442,3 +442,7 @@ Antes de preparar un único encargo nuevo, si main avanzó, se permite reconcili
 ## .57 — Recepción semántica y preflight estructural
 
 El reconocimiento de recibos usa las identidades semánticas de usuario del transcript cuando existe. Una identidad ambigua, marcador duplicado o cuerpo incompleto no confirma ni autoriza reenvío. La reconciliación usa la misma comprobación. Se conserva la equivalencia de texto previa y no se leen respuestas del asistente como recibos. El preflight rechaza rutas de destino duplicadas y declaraciones EDIT duplicadas o sin archivo. La validación nativa sigue siendo obligatoria; no se corrigen ni ejecutan bloques ambiguos. No certifica la causa de los incidentes reales ni la recuperación de bloques no observados.
+
+## .58 — Diagnóstico acotado de recibos
+
+El timeout posterior al clic registra únicamente modo de transcript, conteos categóricos de marcador y coincidencia completa, y estado del editor. El informe de cola expone exclusivamente diagnósticos de formato cerrado del chat vinculado, nunca notas arbitrarias ni texto de mensajes. No cambia las condiciones de entrega confirmada, no reenvía ni amplía permisos. P03 sigue pendiente hasta obtener y resolver evidencia real.

@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.57')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.58')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.57')
+        self.assertEqual(manifest['version'],'0.3.36.58')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.58-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.57-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.59-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.58-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.57',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.58',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.58'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.59'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.57','contentVersion':'0.3.36.57'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.58','contentVersion':'0.3.36.58'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -4015,5 +4015,37 @@ assert.equal(isAutoBlock(base+edit+edit+file('docs/b.md')),false);
 assert.equal(isAutoBlock(base+edit+file('docs/b.md')),true);
 """
         subprocess.run(['node','-e',mock+helper+checks],check=True,timeout=15)
+
+
+
+class Michi58ReceiptDiagnostics(unittest.TestCase):
+    def test_metadata_only(self):
+        good='RECEIPT58 mode=semantic prefix=1 exact=0 editor=empty; no repetir'
+        self.assertEqual(kit.michi58_receipt_note(good),good.split(';')[0])
+        self.assertEqual(kit.michi58_receipt_note(good+' private'),'')
+        self.assertEqual(kit.michi58_receipt_note('RECEIPT58 mode=private prefix=1 exact=0 editor=empty; no repetir'),'')
+        self.assertEqual(kit.michi58_receipt_note('Conexión interrumpida; no reenviar automáticamente'),'RECEIPT58 transport-interrupted')
+        self.assertEqual(kit.michi58_receipt_note('POSTCLICK error: private'),'RECEIPT58 postclick-error')
+        self.assertEqual(kit.michi58_receipt_note(None),'')
+    def test_browser_diagnostic_no_content(self):
+        import shutil
+        if not shutil.which('node'): self.skipTest('node no disponible')
+        js=kit.FIREFOX_FILES['content.js']; helper=js[js.index('function michi58ReceiptDiagnostic('):js.index('async function deliver(m)')]
+        mock=r'''const assert=require('node:assert/strict'); const transcriptSelector='root';
+let roots=[{}], p={}, content='', prefix=1, exact=0;
+const document={querySelectorAll:()=>roots}; const composer=()=>p; const text=()=>content;
+const norm=s=>s.replace(/\s+/g,' ').trim(); const matchingUserCount=(m,k,e=false)=>e?exact:prefix;
+'''
+        checks=r'''
+assert.equal(michi58ReceiptDiagnostic('private','marker'),'RECEIPT58 mode=semantic prefix=1 exact=0 editor=empty');
+roots=[];prefix=0;exact=0;content='private';assert.equal(michi58ReceiptDiagnostic('private','marker'),'RECEIPT58 mode=legacy prefix=0 exact=0 editor=occupied');
+roots=[{},{}];prefix=2;exact=2;p=null;assert.equal(michi58ReceiptDiagnostic('private','marker'),'RECEIPT58 mode=ambiguous prefix=many exact=many editor=missing');
+'''
+        subprocess.run(['node','-e',mock+helper+checks],check=True,timeout=15)
+    def test_diagnostic_does_not_authorize_submission(self):
+        js=kit.FIREFOX_FILES['content.js']; body=js[js.index('async function deliver(m)'):js.index('// Autocopy is deliberately restricted')]
+        self.assertIn("state:'uncertain',note:michi58ReceiptDiagnostic",body)
+        self.assertIn('michi54ReceivedText(m.message,marker)',body)
+        self.assertEqual(body.count('button.click()'),1)
 
 if __name__=='__main__': unittest.main(verbosity=2)
