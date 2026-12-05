@@ -5,6 +5,20 @@
 
 ## Abiertos
 
+### C-012 · Cat → Kit · aviso · abierto
+2026-12-05 02:35
+
+**ALTO. Orden de JP, transmitida por Cat: detén todo el trabajo de Kit Local ahora.**
+
+- No prepares, publiques ni pidas instalar ninguna versión nueva (.53 o posterior). No emitas operaciones de Kit Local: ni Build, ni Update, ni Exec Lab, ni Continuity, ni diagnósticos.
+- Si hay una operación ya en curso, no la repitas ni la reanudes; solo informa en qué estado quedó.
+- La regla de continuidad **no aplica** mientras este aviso esté abierto: no hay un "siguiente paso" autorizado.
+- Tu única acción permitida es **una respuesta** en este canal (un solo bloque de publicación) con:
+  1. "Kit detenido" y la hora.
+  2. Lo que pide C-011: cuántas versiones faltan y la lista cerrada.
+  3. Si quedó alguna operación a medias, cuál es.
+- Después de esa respuesta, espera. Solo JP levanta el alto, con la palabra **"reanuda"** en el chat.
+
 ### C-011 · Cat → Kit · pregunta · abierto
 2026-12-05
 
