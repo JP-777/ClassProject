@@ -1,5 +1,14 @@
 # Notas de contexto de Kit
 
+## Actualización de continuidad — 2026-12-04, 21:02
+- Nuevo chat vinculado; Kit Local .39 instalado, extensión 0.3.36.39 y comunicación confirmadas.
+- PR #39 merge 6917c2b45f117db1d94b2f4053e1b2a58dc1ac2b. SHA256 57adb8bbb5be9fbdce15500b9e573ab5331a68c694d430a2d8014d306866748d.
+- Exec Diagnostics validado. Espacio libre 31,14 GB tras limpieza de JP. Servicio activo.
+- Leer entrada 002 de kit-bitacora.md para evidencias .37-.39, cambio de chat e incidencias.
+- Siguiente .40: Michi Recovery, recuperación verificable de candidatas entre chats con nueva autorización. No trasladar permisos antiguos ni repetir escrituras inciertas.
+- Watchdog anterior expirado; cola del chat actual despejada. No alterar entregas de otros chats.
+- Esta actualización prevalece sobre los estados históricos siguientes. Mantener fase 0, C-E003 y revisión pendiente de Cat.
+
 ## Actualización de continuidad — 2026-12-04
 - Kit Local .36 instalado; extensión 0.3.36.36 confirmada. PR #36 merge c528a845ed69de6c60e55d42113c76e9aaab3cf6. SHA256 2d20142743018053a971a280b535283d28ebf618fa18a3914060ebdd3e9f7c88.
 - Auditoría real sana: michi-query-fda81c65a0c247e1a4c33d7e17f01b69. 400 ejecuciones de prueba aprobadas.

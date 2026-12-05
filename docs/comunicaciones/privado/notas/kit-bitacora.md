@@ -161,3 +161,70 @@ Carril independiente bajo bloqueo real aún pendiente de validación.
 - Historial del commit ca3c12dcc0bbfa30d8e209675fc9252f88808b85 para evidencias .20 a .28.
 
 Completar la reconstrucción histórica anterior a .31 desde el repositorio antes del informe final. No declarar autonomía integral ni sesión finalizada.
+
+## Entrada 002 — 2026-12-04 — Kit Local .37 a .39 y cambio de conversación
+
+### Recuperación del contexto
+
+El chat anterior alcanzó su límite. JP vinculó una conversación nueva. La bitácora y las notas de main permitieron recuperar el trabajo. No se dispone de la transcripción íntegra del chat anterior.
+
+Watchdog expiró a las 19:11:08, sin captura visual. No se transfirieron autorizaciones anteriores.
+
+Ida y vuelta del nuevo chat: test-e855bba92b8f41fdbdf6aa478872b26a.
+
+### .37 — Michi Audio
+
+PR #37 fusionada.
+Head: b850fc6484488ca264cfbac0adce20c2c15d05cc.
+Merge: 647ed2b40cfb5897f37a469671fda5fa9568cc03.
+
+Arranque controlado de servicios de audio inactivos, con catálogo fijo, comprobaciones y protección contra repetición. No se acredita recuperación real de un servicio caído.
+
+### .38 — Recuperación PipeWire
+
+PR #38 fusionada.
+Head: 6c0ccb9067bde39b3c3de9daed5c6052f859c07b.
+Merge: e06433b8dc49a8858c0e6c6b4a0c25f1c2accaa0.
+
+Reintento único de pipeline en la misma sesión y nodo autorizados, con comprobaciones de identidad y revocación.
+
+Instalación confirmada mediante michi-query-efef8c2e5d7f4f2c8a723bb658bc1fd3. Servicio, componentes, dependencias y conectividad de audio sanos. No se acredita todavía recuperación real de una captura fallida.
+
+### .39 — Michi Exec Diagnostics
+
+PR #39.
+Head: 8aaf10ee1c22150c839c905aaf9690ac2b9bfa59.
+Base: e06433b8dc49a8858c0e6c6b4a0c25f1c2accaa0.
+Merge: 6917c2b45f117db1d94b2f4053e1b2a58dc1ac2b.
+SHA256: 57adb8bbb5be9fbdce15500b9e573ab5331a68c694d430a2d8014d306866748d.
+
+Michi Revision publicó una corrección real de la candidata en el chat anterior. Se verificaron el HEAD remoto, el diff y el SHA256 del instalador independientemente. No se repitieron independientemente las suites completas durante esta revisión.
+
+El cambio de conversación impidió recuperar el registro local de la PR. JP realizó la fusión manual y aprobó la instalación gráfica.
+
+Instalación y recarga confirmadas mediante update-installed y reload-confirmed con el SHA256 anterior.
+
+Ida y vuelta posterior: test-8c0c290f62344fd2aa119ba5537a3b6d.
+
+Prueba real de Exec Diagnostics: michi-query-d7757c0c7430426ca47104fe6239d33c. Cuatro consultas correctas: servicio Kit Local, PipeWire, versión Firefox y espacio disponible. Catálogo fijo de solo lectura; no constituye ejecución general de comandos.
+
+### Incidencias y aprendizajes
+
+- Los registros de Merge, Revision y Exec están ligados al chat original. Las consultas de Merge y Revision del chat nuevo devolvieron registros vacíos.
+- El aislamiento funciona, pero falta un mecanismo seguro de recuperación de candidatas entre conversaciones con nueva autorización.
+- La entrega revision-status-4dc7eb4a7f2645c3b49171ba8f78033d llegó al chat, aunque fue clasificada uncertain.
+- El carril independiente entregó queue-report-8a73cb7c2b294c108aea8dddfa11b16f pese al bloqueo ordinario. La resolución explícita fue rechazada por informe vencido, inexistente o estado modificado.
+- La consulta posterior queue-report-b79f6f7836594d428d8fbd5155795a99 confirmó cola actual sin entregas abiertas. No se modificaron las 15 entregas de otros chats. No se confirmó la causa de la recuperación.
+- Michi Validator rechazó una lectura con delimitador incorrecto mediante INVALID_PARAMETERS. El cierre correcto es END-KIT-READ encerrado entre tres signos angulares a cada lado, orientados como los demás comandos.
+- Exec Diagnostics detectó inicialmente 869175296 bytes disponibles. JP liberó espacio personalmente.
+- Consulta michi-query-7c25fbf1caac4dc398738d167680f052: 31136464896 bytes disponibles, Kit Local activo y versión .39. Kit no eliminó archivos.
+
+### Siguiente prioridad: .40
+
+Diseñar Michi Recovery para recuperar candidatas de Kit Local verificables entre conversaciones, sin trasladar autorizaciones, repetir escrituras inciertas, modificar entregas ajenas ni acceder directamente a credenciales.
+
+Requerir identidad exacta del candidato, comprobación de HEAD, base, SHA256, alcance, estado local y remoto y nueva autorización cancelable. Conservar historial y prevenir duplicados.
+
+La recuperación deberá respetar las verificaciones de Merge y Update existentes. Probar primero mediante bases temporales y casos controlados.
+
+Continuar después con los pendientes de la entrada 001 que todavía no estén validados. No cambiar la fase 0, los encargos ni decisiones registradas. C-E003 sigue pendiente de aceptación final por Cat.
