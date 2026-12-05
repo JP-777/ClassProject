@@ -226,7 +226,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.43-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.44-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -281,6 +281,7 @@ function michi21Alert(a,m,s,code) {
 }
 
 function isAutoBlock(s) {
+  if (s==='<<<KIT-CONTINUITY-START>>>' || s==='<<<KIT-CONTINUITY-STATUS>>>' || /^<<<KIT-CONTINUITY-END [a-f0-9]{32} [a-f0-9]{40}>>>$/.test(s)) return true;
   if (/^<<<KIT-PR-RECOVERY-RECONCILE ([a-f0-9]{32})>>>$/.test(s)) return true;
   if (s==='<<<KIT-PR-RECOVERY-STATUS>>>' || /^<<<KIT-PR-RECOVER ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64}) ([a-f0-9]{32})>>>$/.test(s)) return true;
   if (/^<<<KIT-EXEC-DIAG (?:unit:kit-local|unit:pipewire|unit:pipewire-pulse|unit:wireplumber|unit:xdg-desktop-portal|unit:xdg-desktop-portal-kde|unit:plasma-kwin_wayland|pkg:firefox|pkg:kwin|pkg:plasma-workspace|pkg:pipewire|pkg:pipewire-pulse|pkg:wireplumber|pkg:xdg-desktop-portal|pkg:xdg-desktop-portal-kde|pkg:gst-plugin-pipewire|pkg:python|pkg:python-dbus|pkg:python-gobject|pkg:gstreamer|pkg:bubblewrap|pkg:systemd|pkg:git|pkg:github-cli|pkg:nodejs|pkg:konsole|disk:kit)(?:,(?:unit:kit-local|unit:pipewire|unit:pipewire-pulse|unit:wireplumber|unit:xdg-desktop-portal|unit:xdg-desktop-portal-kde|unit:plasma-kwin_wayland|pkg:firefox|pkg:kwin|pkg:plasma-workspace|pkg:pipewire|pkg:pipewire-pulse|pkg:wireplumber|pkg:xdg-desktop-portal|pkg:xdg-desktop-portal-kde|pkg:gst-plugin-pipewire|pkg:python|pkg:python-dbus|pkg:python-gobject|pkg:gstreamer|pkg:bubblewrap|pkg:systemd|pkg:git|pkg:github-cli|pkg:nodejs|pkg:konsole|disk:kit)){0,3}>>>$/.test(s)) return true;
@@ -580,7 +581,7 @@ async function autoScan(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.42'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.43'});
   if (m.op === 'watchdogProbe') return Promise.resolve(michi26Probe(m));
   if (m.op === 'autoScan') return autoScan(m);
   if (m.op === 'downloadClick') return Promise.resolve(downloadClick(m));
