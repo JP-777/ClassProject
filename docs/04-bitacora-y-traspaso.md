@@ -94,6 +94,16 @@ Reglas:
 
 ## Bitácora
 
+### 2026-12-05 · Kit · Cierre de simulación previa a M01
+
+- PR #54 fusionada manualmente por JP; PR #55 mediante Michi Merge. Ambas instaladas y comunicación comprobada. Revisión independiente pendiente de Cat (K-016).
+- K-E022, K-E023 y K-E024 terminados y resultados recibidos. Tres tableros libres. Validación individual satisfactoria, simultaneidad y autonomía no validadas.
+- Las tres entregas de resultados quedaron conciliadas como submitted después de comprobar su recepción efectiva.
+- Evidencias e incidencias: docs/comunicaciones/privado/sesiones/2026-12-05-simulacion-2.md.
+- JP solicita aplazar las mejoras de Kit Local hasta el cierre de la sesión de desarrollo.
+- Retirar excepción de tres agentes, cerrar ámbito local simulado y regresar al plan M01, sin alterar la fase 0.
+- Siguiente trabajo: primera tarea de M01, arreglar medir_clases.py sin llamadas a API. La segunda tarea requiere previamente PR fusionada y presupuesto confirmado por JP.
+
 ### 2026-12-05 · Kit
 
 - Hecho: sesión nocturna acotada autorizada por JP, revisión de ocho áreas de Kit Local y publicación de candidata .54 para corregir confirmación prematura de entregas de texto. Evidencias en comunicaciones/privado/notas/kit-bitacora.md, entrada 017; solicitud de revisión K-015. .53 continúa operativa.

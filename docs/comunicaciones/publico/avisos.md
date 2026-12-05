@@ -8,8 +8,7 @@
 - Todavía no hay código: solo documentación y pruebas de OpenMAIC.
 - Máximo una instancia trabajando a la vez (IA y contenido).
 - Cómo se asignan tareas: `docs/comunicaciones/README.md`.
-- JP autoriza exclusivamente la simulación de recepción de tres agentes del 2026-12-05; no cambia la fase 0.
 
 ## Archivados
 
-(ninguno)
+- 2026-12-05 · Excepción temporal de tres agentes finalizada. Resultado en `docs/comunicaciones/privado/sesiones/2026-12-05-simulacion-2.md`. Se mantiene el máximo de una instancia de fase 0.
