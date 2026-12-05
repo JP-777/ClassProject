@@ -12,7 +12,7 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.51-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.52-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -552,7 +552,7 @@ def handle(db, m):
     if op == 'validatorError':
         if not target or canonical(m.get('url'))!=target: raise ValueError('Chat distinto')
         ident,turn,code=m.get('id'),m.get('responseId'),m.get('code')
-        if not isinstance(ident,str) or not re.fullmatch(r'op-[a-f0-9-]{36}',ident) or not isinstance(turn,str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',turn) or code not in ('AMBIGUOUS_BLOCK','INVALID_BASE','MISSING_FIN','BLOCK_FRAGMENTED','INVALID_PARAMETERS','INVALID_COMMAND'): raise ValueError('Diagnóstico inválido')
+        if not isinstance(ident,str) or not re.fullmatch(r'op-[a-f0-9-]{36}',ident) or not isinstance(turn,str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',turn) or code not in ('AMBIGUOUS_BLOCK','INVALID_BASE','MISSING_FIN','BLOCK_FRAGMENTED','INVALID_PARAMETERS','INVALID_COMMAND','MISSING_DELIMITERS'): raise ValueError('Diagnóstico inválido')
         db.execute('CREATE TABLE IF NOT EXISTS validator_alerts (id TEXT PRIMARY KEY,target TEXT NOT NULL,state TEXT NOT NULL)')
         key='validator-error-'+hashlib.sha256((target+'\0'+turn).encode()).hexdigest()
         message='Michi Validator: instrucción bloqueada. Código: '+code+'. No se ejecutó la instrucción. Regenera un único bloque completo; verifica parámetros y delimitadores. No autoriza operaciones.'

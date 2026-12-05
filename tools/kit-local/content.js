@@ -273,7 +273,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.51-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.52-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -300,11 +300,13 @@ function downloadClick(m) {
 function michi21Assessment(codes, bodyText='') {
   const raw=codes;
   const reserved=x=>/^<<<(?:KIT-|COMMIT(?:\s|$)|BASE(?:\s|$)|ARCHIVO(?:\s|$)|MOVER(?:\s|$)|EDIT(?:\s|$)|INSERTAR(?:\s|$)|ANCLA(?:\s|$)|CONTENIDO(?:\s|$))/.test(x);
-  const suspicious=raw.filter(x=>reserved(x.trim()));
+  const bareStatus=x=>x.trim()==='KIT-CONTINUITY-STATUS';
+  const suspicious=raw.filter(x=>reserved(x.trim()) || bareStatus(x));
   const valid=raw.filter(isAutoBlock);
   if(valid.length>1 || (valid.length===1 && suspicious.some(x=>!isAutoBlock(x)))) return 'AMBIGUOUS_BLOCK';
   if(valid.length===1) return null;
-  const marker=suspicious[0] || (String(bodyText).split('\n').find(x=>reserved(x.trim()))||'').trim();
+  if ((raw.length===1 && bareStatus(raw[0])) || (raw.length===0 && bareStatus(String(bodyText)))) return 'MISSING_DELIMITERS';
+  const marker=suspicious.find(x=>reserved(x.trim())) || (String(bodyText).split('\n').find(x=>reserved(x.trim()))||'').trim();
   if(!marker) return null;
   if(marker.trimStart().startsWith('<<<COMMIT')) {
     if(!/^<<<BASE [a-f0-9]{40}$/m.test(marker)) return 'INVALID_BASE';
@@ -749,7 +751,7 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.50'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.51'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
   if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));
