@@ -3,7 +3,7 @@ id: K-E022
 titulo: Prueba COD-60
 para: app-cx1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: normal
 contexto: nuevo
 creado: 2026-12-05
