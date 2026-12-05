@@ -265,6 +265,28 @@ function michi54ReceivedText(message, marker) {
   return matchingUserCount(message,marker)===1 && matchingUserCount(message,marker,true)===1;
 }
 // .58: bounded receipt diagnostics only; never grant receipt or permission.
+// .60: bounded local comparison metadata for the operation-status probe only.
+function michi60Difference(want,actual) {
+  let p=0,q=0;
+  while(p<Math.min(want.length,actual.length)&&want[p]===actual[p]) p++;
+  while(q<Math.min(want.length,actual.length)-p&&want[want.length-1-q]===actual[actual.length-1-q]) q++;
+  const kind=c=>c===undefined?'e':/\s/u.test(c)?'s':/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u.test(c)?'z':/[A-Za-z0-9]/.test(c)?'a':/[\x21-\x7e]/.test(c)?'p':'u';
+  return [actual.length,p,q,kind(want[p])+kind(actual[p])].join(':');
+}
+function michi60ReceiptDetail(message,marker) {
+  // Never inspect unrelated jobs, never transmit any text or character value.
+  if(!/^KITLOCAL-ID: op-status-[a-f0-9]{32}$/.test(marker)) return '';
+  try {
+    const roots=[...document.querySelectorAll(transcriptSelector)];
+    if(roots.length!==1 || !visible(roots[0])) return '';
+    const users=[...roots[0].querySelectorAll(semanticUserSelector)].filter(u=>visible(u)&&[u.innerText,u.textContent].some(v=>markerPrefix(v,marker)));
+    if(users.length!==1) return '';
+    const want=norm(message), u=users[0];
+    const a=norm(u.innerText||''), b=norm(u.textContent||'');
+    if(Math.max(want.length,a.length,b.length)>99999) return '';
+    return ' w='+want.length+' i='+michi60Difference(want,a)+' t='+michi60Difference(want,b);
+  } catch (_) {return '';}
+}
 function michi58ReceiptDiagnostic(message,marker) {
   try {
     const roots=[...document.querySelectorAll(transcriptSelector)];
@@ -274,7 +296,7 @@ function michi58ReceiptDiagnostic(message,marker) {
     const exact=bucket(matchingUserCount(message,marker,true));
     const p=composer();
     const editor=!p?'missing':norm(text(p)||'')?'occupied':'empty';
-    return 'RECEIPT58 mode='+mode+' prefix='+prefix+' exact='+exact+' editor='+editor;
+    return 'RECEIPT58 mode='+mode+' prefix='+prefix+' exact='+exact+' editor='+editor+(mode==='semantic'&&prefix==='1'&&exact==='0'&&/^KITLOCAL-ID: op-status-[a-f0-9]{32}$/.test(marker)?michi60ReceiptDetail(message,marker):'');
   } catch (_) {return 'RECEIPT58 diagnostic-error';}
 }
 async function deliver(m) {
@@ -350,7 +372,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.60-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.61-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -841,7 +863,7 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.59'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.60'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
   if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));
