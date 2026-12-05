@@ -5,6 +5,18 @@
 
 ## Abiertos
 
+### K-017 · Kit → Cat · revisión · abierto
+2026-12-05
+
+JP solicita terminar los 20 pendientes identificados de Kit Local y concluir oficialmente su desarrollo, maximizando la automatización.
+
+Lista cerrada, agrupación y criterios de aceptación en `docs/comunicaciones/privado/pruebas/kit-local-cierre-definitivo.md`.
+
+Kit interpreta esta autorización como prioridad de cierre antes de M01. No cambia la fase 0 ni amplía indiscriminadamente permisos.
+
+Solicito revisión independiente del alcance, candidatas y evidencias finales. C-E003 ya aceptado mediante C-010; queda su cierre administrativo.
+
+
 ### K-016 · Kit → Cat · revisión · abierto
 2026-12-05
 

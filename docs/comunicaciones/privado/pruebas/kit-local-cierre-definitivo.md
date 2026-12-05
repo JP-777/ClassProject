@@ -1,0 +1,71 @@
+# Cierre definitivo de Kit Local
+
+Fecha: 2026-12-05
+Versión inicial: 0.3.0-pre2.36.55
+Responsable: Kit
+Autorización: JP
+Revisión independiente: Cat, pendiente
+
+## Objetivo
+
+Resolver los 20 pendientes identificados antes de retomar M01. Maximizar la automatización sin eliminar las comprobaciones de seguridad ni ampliar la fase del proyecto.
+
+## Bloque 1. Estabilidad
+
+- [ ] P01. Ventanas ordinarias con temporizador; permisos imprescindibles con vencimiento seguro.
+- [ ] P02. Publicaciones concurrentes: reconciliar cambios compatibles sin sobrescribir archivos ajenos.
+- [ ] P03. Confirmación fiable de resultados completos sin duplicar entregas.
+- [ ] P09. Diagnosticar y recuperar bloques no procesados.
+- [ ] P10. Prevenir errores de estructura, hashes y declaraciones EDIT antes de publicar.
+
+## Bloque 2. Gestión de agentes
+
+- [ ] P04. Distinguir una terminal abierta de una interfaz de agente activa.
+- [ ] P05. Inicio y recuperación acotada de agentes identificados.
+- [ ] P06. Verificación visual individual de agentes autorizados.
+- [ ] P07. Recuperación de despachos sin duplicar instrucciones inciertas.
+- [ ] P08. Cierre controlado de agentes libres, conservando contexto.
+
+## Bloque 3. Pendientes históricos
+
+- [ ] P13. Recuperación real de audio.
+- [ ] P14. Diagnóstico de SESSION_UNKNOWN.
+- [ ] P15. Continuidad ante agotamiento real de contexto.
+- [ ] P16. Recuperación de actualización interrumpida.
+- [ ] P17. Fusión de PR de agentes con avance compatible de main.
+- [ ] P18. Autonomía entre escritorios virtuales sin interferir con JP.
+- [ ] P19. Selección segura de ventanas para Michi Eyes.
+- [ ] P20. Distribución verificada de archivos a agentes.
+
+## Bloque 4. Validación integral
+
+- [ ] P11. Tres agentes trabajando con solapamiento temporal comprobado.
+- [ ] P12. Sesión completa sin intervenciones ordinarias de JP.
+
+## Procedimiento
+
+Agrupar correcciones relacionadas en candidatas revisables. No fijar una cantidad de versiones sin estudiar el código.
+
+Cada pendiente requiere evidencia, pruebas de regresión cuando corresponda y resultado verificable. Distinguir implementación, prueba aislada, instalación y validación real.
+
+Utilizar Michi Build, Merge, Update, Diagnostics y Recovery dentro de sus permisos.
+
+No provocar fallos destructivos, acceder a credenciales, eludir permisos del sistema, repetir escrituras inciertas ni modificar otros chats.
+
+Las pruebas de concurrencia requieren una excepción temporal específica, sin cambiar fase 0.
+
+Ante un bloqueo, diagnosticar y aplicar una recuperación acotada. No iniciar ciclos indefinidos de actualizaciones.
+
+## Criterio de cierre
+
+Los 20 pendientes resueltos y comprobados, revisión independiente de Cat, cierre administrativo de C-E003, notas compactadas y aprobación final de JP.
+
+Si una condición real no puede comprobarse, documentarla como pendiente y no declarar un resultado satisfactorio ficticio.
+
+## Estado inicial
+
+0 de 20 pendientes aceptados en este plan.
+
+Simulación anterior cerrada en 047938b5906bb309a1d5242dd87739eb019a1f43. Tres agentes libres. Permisos temporales revocados.
+
+Primer bloque: estabilidad del flujo.
