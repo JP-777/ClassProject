@@ -226,7 +226,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.46-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.47-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -281,6 +281,7 @@ function michi21Alert(a,m,s,code) {
 }
 
 function isAutoBlock(s) {
+  if (/^<<<KIT-CONTINUITY-PREPARE [a-f0-9]{32} [a-f0-9]{64} (preventive|context-reported)>>>$/.test(s)) return true;
   if (s==='<<<KIT-CONTINUITY-WATCH>>>') return true;
   if (/^<<<KIT-CONTINUITY-CHECKPOINT \{[^\r\n]{1,8192}\}>>>$/.test(s) || /^<<<KIT-CONTINUITY-RESTORE [a-f0-9]{32} [a-f0-9]{64}>>>$/.test(s)) return true;
   if (s==='<<<KIT-CONTINUITY-START>>>' || s==='<<<KIT-CONTINUITY-STATUS>>>' || /^<<<KIT-CONTINUITY-END [a-f0-9]{32} [a-f0-9]{40}>>>$/.test(s)) return true;
@@ -581,9 +582,34 @@ async function autoScan(m) {
   catch (_) { a.at=Date.now(); return {error:'Firefox no permitió escribir; se reintentará solo con foco y el mismo bloque'}; }
 }
 
+
+// Read-only observation: fixed codes, no text, URLs, IDs or authorizations.
+function michi46Probe(m) {
+  if (canonical()!==m.target) return {ok:false};
+  const s=semanticSnapshot();
+  if (s===null) return {ok:true,code:'legacy',turns:0};
+  if (!s.valid) return {ok:true,code:'ambiguous',turns:0};
+  const turns=Math.min(2048,s.keys.length);
+  let code='incomplete';
+  if (busy() || s.status==='in_progress' || s.status==='streaming') code='generating';
+  else if (s.emptyResponse) code='empty_response';
+  else if (s.complete && s.body) {
+    const a=semanticAuto;
+    const candidates=s.codes.map(codeText).filter(isAutoBlock);
+    if (!a || a.target!==m.target || a.key!==s.key || !a.armed) code='unarmed';
+    else if (a.submission) code='submission_started';
+    else if (candidates.length===0) code='no_block';
+    else if (candidates.length>1) code='multiple_blocks';
+    else if (a.candidate) code='ready_block';
+    else code='armed';
+  }
+  return {ok:true,code,turns};
+}
+
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.45'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.46'});
+  if (m.op === 'continuityProbe') return Promise.resolve(michi46Probe(m));
   if (m.op === 'watchdogProbe') return Promise.resolve(michi26Probe(m));
   if (m.op === 'autoScan') return autoScan(m);
   if (m.op === 'downloadClick') return Promise.resolve(downloadClick(m));

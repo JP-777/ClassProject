@@ -114,6 +114,7 @@ async function michi26Watchdog(status,tab) {
   return false;
 }
 
+let michi46LastProbe=0;
 async function tick() {
   if (running) return; running = true;
   let job = null;
@@ -124,6 +125,14 @@ async function tick() {
     if (tabs.length !== 1) { if (!status.id) return; await badge('...', 'Entrega pendiente: abre una sola pestaña del chat vinculado'); return; }
     const tab = tabs[0];
     const win = await browser.windows.get(tab.windowId);
+    // At most one metadata-only probe per 20 seconds; never alters autoScan.
+    if (Date.now()-michi46LastProbe>=20000 && tab.active && win.focused && !status.guiBusy) {
+      michi46LastProbe=Date.now();
+      try {
+        const probe=await browser.tabs.sendMessage(tab.id,{op:'continuityProbe',target:status.target});
+        if (probe?.ok && canonical((await browser.tabs.get(tab.id)).url)===status.target) await native({op:'continuityObserve',url:status.target,code:probe.code,turns:probe.turns});
+      } catch (_) { /* Observation never affects command authorization. */ }
+    }
     // Reload only after a verified installation receipt and an empty, idle editor.
     // Native host owns the one-shot marker; no remote debugger or page refresh.
     const reloadVersion=browser.runtime.getManifest().version;

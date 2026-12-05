@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.45
+# Kit Local 0.3.0-pre2.36.46
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.45.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.46.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.45 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.46 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -381,3 +381,10 @@ Solo una entrega de contexto pendiente; al confirmar submitted o cancelled se re
 RESTORE distingue códigos de ámbito, integridad, vinculación, contexto no resuelto, entrega en tránsito, pendiente y no resuelta. Los avisos auxiliares de texto con identificadores exactos poll-error, poll-recovered, michi-query, queue-report y queue-resolution no bloquean la lectura si quedaron blocked/uncertain. No se modifican sus estados; las imágenes, entregas ordinarias y pendientes, contextos no resueltos y claimed siguen bloqueando. STATUS del propietario indica restore_gate (barrera de cola/contexto, no garantía de éxito).
 
 `KIT-CONTINUITY-WATCH` arma un aviso textual de una sola vez para el checkpoint actual del propietario: 180 s sin actividad local observable, vigencia de 30 min, máximo tres activaciones por sesión y una por revisión. No renueva ni traslada permisos. Se aplaza mientras haya trabajo registrado, entregas pendientes, incertidumbre, flujo activo, ciclo de descarga vigente o bloqueo de seguridad. Cambios de vinculación/checkpoint, desbordamiento, reinicio, fin de sesión o caducidad revocan la vigilancia; no borra el checkpoint ni altera operaciones. No observa generación del asistente, límite de contexto ni actividad externa. No abre chats ni ejecuta instrucciones; un aviso no prueba que exista un fallo.
+
+
+## .46 — Continuity: observación y preparación de traspaso
+
+STATUS del propietario incluye metadatos recientes del navegador: estado semántico acotado, turnos visibles (máximo 2048) y antigüedad. No son un contador de tokens ni una prueba del límite de contexto. El sondeo de la pestaña vinculada única y enfocada no conserva texto, identificadores de mensajes ni modifica el autocopiado. Una observación anterior a la vinculación o con más de 90 s se considera desconocida.
+
+`KIT-CONTINUITY-PREPARE SESSION SHA256 preventive|context-reported` prepara metadatos de traspaso explícito para el propietario, ligados a checkpoint, revisión, época y nonce con vigencia de 15 min. context-reported es una declaración, no una verificación del límite. Rechaza incertidumbre, desbordamiento, entregas originales pendientes, flujo activo y ciclo de descarga vigente. No cambia vínculo ni propietario, no abre chats, no ejecuta historial y no concede permisos. Repetir los mismos parámetros dentro de vigencia conserva nonce y caducidad. Cambiar checkpoint o vínculo invalida el plan; reinicio, fin de sesión y cierre documentado retiran los metadatos de preparación. La detección inequívoca de agotamiento, diagnóstico causal del fallo de reconocimiento y traspaso automático siguen pendientes.
