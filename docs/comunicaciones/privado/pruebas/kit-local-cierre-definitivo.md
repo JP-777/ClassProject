@@ -69,3 +69,13 @@ Si una condición real no puede comprobarse, documentarla como pendiente y no de
 Simulación anterior cerrada en 047938b5906bb309a1d5242dd87739eb019a1f43. Tres agentes libres. Permisos temporales revocados.
 
 Primer bloque: estabilidad del flujo.
+
+## Avance tras recuperar continuidad en .61
+
+- P01: vencimiento acotado de diálogos implementado en .56; falta validación específica.
+- P02: reconciliación compatible de base implementada en .56; falta validación real concurrente.
+- P03: mejoras .54 y .57 a .61. Comunicación real, prueba de ida y vuelta y lectura extensa recibidas. Pendiente verificar conciliación final y casos restantes.
+- P09: bloqueo de reconocimiento de turno observado y comunicación recuperada; causa estructural exacta pendiente.
+- P10: preflight estructural incorporado en .57. Publicación de reglas con base, hash y ancla verificados completada correctamente.
+- No se modifican todavía las casillas de aceptación definitiva.
+- Mantener fase 0 y revisión independiente de Cat.

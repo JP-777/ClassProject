@@ -1,5 +1,19 @@
 # Notas de contexto de Kit
 
+## Estado vigente — Kit Local .61
+- Esta sección prevalece sobre los estados históricos posteriores.
+- Objetivo autorizado por JP: completar los 20 pendientes del documento kit-local-cierre-definitivo.md antes de M01.
+- PR 61 fusionada en 3bc77baf41dca4eeabdf65f485b0f38c8cdcaaca.
+- Versión .61 operativa, confirmada mediante diagnóstico nativo.
+- Continuity inactivo. Chat actual vinculado y comunicación recuperada.
+- Cola actual despejada. Conservar las 17 entregas abiertas de otros chats.
+- Sintaxis de comandos corregida y publicada en 65d74c4c880c3a950e1a7f1f2e9c616e721ccd54.
+- Prueba de ida y vuelta y lectura extensa recibidas correctamente.
+- Siguiente: confirmar conciliación de la lectura extensa, evaluar el bloque de estabilidad y avanzar a gestión de agentes.
+- No detenerse únicamente por recibir una confirmación intermedia.
+- No emitir mensaje verde hasta cumplir el criterio de cierre integral.
+
+
 ## Estado vigente tras la sesión nocturna del 05/12
 
 - Leer entrada 017 de kit-bitacora.md para resultados y evidencias de las ocho áreas. Las instrucciones históricas de continuar desarrollo en versiones anteriores quedan superadas por este cierre.
