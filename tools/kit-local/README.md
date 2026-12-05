@@ -454,3 +454,7 @@ La coincidencia completa permite reconstruir nodos de texto y separadores de blo
 ## .60 — Diagnóstico acotado de discrepancias de recibo
 
 Solo en informes op-status, agrega longitudes normalizadas, prefijo y sufijo comunes y categorías de caracteres, nunca el texto ni valores de caracteres. No cambia la confirmación ni el envío.
+
+## .61 — Control final de expansión
+
+Confirma solo si el texto completo coincide tras retirar un único botón final de expansión identificado por rol y etiqueta exacta. Los demás sufijos conservan la incertidumbre. En op-status se añade una categoría fija del control, sin texto.
