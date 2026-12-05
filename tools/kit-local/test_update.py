@@ -1554,28 +1554,28 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.41')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.42')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.41')
+        self.assertEqual(manifest['version'],'0.3.36.42')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.42-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.41-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.43-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.42-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.41',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.42',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.42'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.43'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.41','contentVersion':'0.3.36.41'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.42','contentVersion':'0.3.36.42'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps({'target':NEW,'lease':str(uuid.uuid4()),'seconds':30,'boot':'b','expires':9999999999,'mode':'development','scope':None}),))
-            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':41,'expires':9999999999,'remaining':2,'boot':'b'}),))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':42,'expires':9999999999,'remaining':2,'boot':'b'}),))
             d.execute("INSERT OR REPLACE INTO dispatch_review VALUES ('K-E018','ia-ag1','nuevo','0','old',?,'pending',NULL,NULL,NULL)",(NEW,))
         kit.AUTO_EYES.update({'portal':{'restore_token':'secret-token'},'lease':'old-lease'})
         with contextlib.ExitStack() as st:
@@ -3291,5 +3291,55 @@ class Michi40Recovery(unittest.TestCase):
         with self.assertRaises(kit.KitError):self.reconcile(raw,third)
         self.assertEqual(self.rows('SELECT state FROM michi40_recovery'),[('pending',)])
 
+
+
+class Michi42Reliability(unittest.TestCase):
+    def test_session_refresh_stage_private(self):
+        error=kit.KitError('SECRET RAW')
+        with patch.object(kit,'michi22_session_guard'),patch.object(kit,'refresh_agents',side_effect=error):
+            with self.assertRaises(kit.KitError) as cm: kit.start_session(target=NEW)
+        msg=kit.michi22_session_failure(cm.exception)
+        self.assertIn('SESSION_UNKNOWN',msg);self.assertIn('Etapa: refresh',msg);self.assertIn('KitError',msg);self.assertNotIn('SECRET RAW',msg)
+    def test_session_plan_stage(self):
+        with patch.object(kit,'michi22_session_guard'),patch.object(kit,'refresh_agents',return_value=(None,COMMIT)),patch.object(kit,'plan_today',side_effect=ValueError('private')):
+            with self.assertRaises(ValueError) as cm: kit.start_session(target=NEW)
+        msg=kit.michi22_session_failure(cm.exception)
+        self.assertIn('Etapa: plan',msg);self.assertIn('ValueError',msg);self.assertNotIn('private',msg)
+    def test_session_known_code_and_untrusted_stage(self):
+        error=kit.OperationError('SESSION_BUSY','private');error.michi42_stage='private'
+        msg=kit.michi22_session_failure(error)
+        self.assertIn('SESSION_BUSY',msg);self.assertIn('Etapa: unknown',msg);self.assertNotIn('private',msg)
+    def test_session_resume_stage_no_retry(self):
+        with patch.object(kit,'michi22_session_guard'),patch.object(kit,'refresh_agents',return_value=(None,COMMIT)),patch.object(kit,'plan_today',return_value=('plan',{'ia-ag1':'continuar'})),patch.object(kit,'open_tabs',return_value={'ia-ag1'}),patch.object(kit,'michi18_plan_approved',return_value=True),patch.object(kit,'board',return_value=(False,[])),patch.object(kit,'michi22_session_dialog',return_value=(True,{})),patch.object(kit,'michi22_session_recheck'),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'michi18_resume_reviews',side_effect=RuntimeError('private')) as resume:
+            with self.assertRaises(RuntimeError) as cm: kit.start_session(target=NEW)
+            resume.assert_called_once()
+        self.assertIn('Etapa: resume',kit.michi22_session_failure(cm.exception))
+    def test_send_helper_stability_and_guards(self):
+        import shutil
+        if not shutil.which('node'): self.skipTest('node no disponible')
+        js=kit.FIREFOX_FILES['content.js'];helper=js[js.index('function michi42_sendGuard('):js.index('async function deliver(m)')]
+        mock=r"""const assert=require('node:assert/strict');
+const p={},button={},other={};let ticks=0,mode='late',focused=true,body='expected',found=0,attachments=false,disabled=false;
+const m={target:'chat',message:'expected'}, marker='marker';
+const canonical=()=> 'chat', focusedEditor=()=>focused, composer=()=>p,busy=()=>false,editorDisabled=()=>disabled,hasAttachments=()=>attachments,norm=x=>x,text=()=>body,matchingUserCount=()=>found;
+const sleep=async()=>{ticks++;if(mode==='lose'&&ticks===1)focused=false;if(mode==='marker'&&ticks===1)found=1;};
+const sendButtons=()=>mode==='late'?(ticks>=32?[button]:[]):mode==='unstable'?[ticks%2?button:other]:mode==='multiple'?[button,other]:[button];
+"""
+        checks=r"""(async()=>{
+let r=await michi42_waitSend(m,p,marker);assert.equal(r.button,button);assert.equal(ticks,33);
+mode='unstable';ticks=0;r=await michi42_waitSend(m,p,marker);assert.equal(r.reason,'control');assert.equal(ticks,49);
+mode='multiple';ticks=0;r=await michi42_waitSend(m,p,marker);assert.equal(r.reason,'control');
+mode='lose';ticks=0;r=await michi42_waitSend(m,p,marker);assert.equal(r.reason,'context');assert.equal(ticks,1);focused=true;
+mode='marker';ticks=0;r=await michi42_waitSend(m,p,marker);assert.equal(r.reason,'marker');found=0;
+body='wrong';assert.equal((await michi42_waitSend(m,p,marker)).reason,'draft');body='expected';
+attachments=true;assert.equal((await michi42_waitSend(m,p,marker)).reason,'context');attachments=false;
+disabled=true;assert.equal((await michi42_waitSend(m,p,marker)).reason,'context');
+})().catch(e=>{console.error(e);process.exitCode=1;});"""
+        subprocess.run(['node','-e',mock+helper+checks],check=True,timeout=15)
+    def test_send_exactly_one_click_and_conservative_exception(self):
+        js=kit.FIREFOX_FILES['content.js']; body=js[js.index('async function deliver(m)'):js.index('// Autocopy is deliberately restricted')]
+        self.assertEqual(body.count('button.click()'),1)
+        self.assertIn('clicked=true;',body);self.assertIn('POSTCLICK error',body);self.assertIn('PRECLICK error',body)
+        self.assertIn('no repetir automáticamente',body)
 
 if __name__=='__main__': unittest.main(verbosity=2)
