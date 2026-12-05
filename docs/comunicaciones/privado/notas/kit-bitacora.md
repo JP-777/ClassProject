@@ -352,3 +352,41 @@ Plan orientativo: .43 registro temporal de sesión; .44 checkpoints y recuperaci
 Investigar prioritariamente la incidencia de reconocimiento de comandos durante vinculación nueva, pues afecta al criterio de aceptación de Continuity.
 
 Mantener pendientes anteriores, fase 0, C-E003 en curso y revisión final de Cat. No declarar autonomía integral.
+
+## Entrada 006 — 2026-12-04 — Michi Continuity .43
+
+PR #43.
+Head: 254df5bab48324fb116b1e431321b130cc7f04ff.
+Base: 4253a01984d4fea14b829984dc4cec422b5b5b81.
+Merge: 0e50648673c20fb68ab81a89fdfe5ec2ace2d607.
+SHA256: 1ecf732638824a01b8700a14cf216c80572031ca6a37b694f1b7133bd139a1de.
+
+Pruebas aisladas: 16 de estabilidad y 240 de actualización por cada entorno. Total 512 ejecuciones aprobadas. Sintaxis JavaScript verificada.
+
+Revisión independiente favorable: seis archivos, un commit, identidad, hash y código nuevo verificados. No se repitieron independientemente las suites completas.
+
+Ciclo de descarga, Build, Merge, Update y Reload satisfactorio. Instalación .43 y extensión 0.3.36.43 confirmadas.
+Ida y vuelta: test-bf154a9732a142e28701e8eb851b2245.
+
+Continuity .43 incorpora una sesión temporal única y un índice de hasta 2048 eventos de solicitudes y recibos nuevos del chat propietario. Conserva estados y señala desbordamiento. No copia texto libre, imágenes ni permisos. Cierre explícito sujeto a marcador único en bitácora de main, identidad exacta, ausencia de operaciones incompatibles y confirmación cancelable. Elimina exclusivamente el índice temporal.
+
+Prueba real:
+- Primer START no procesado; causa desconocida.
+- Consulta michi-query-8158eb716a9644ecbed9676ba755223d confirmó estado inactivo antes del segundo START.
+- Inicio confirmado: continuity-start-949f083a60e34bfeb75d9a40701ab8b7.
+- Consulta michi-query-ab2405bb23304057a328f4eb073bb0c6: sesión activa, un recibo submitted y una solicitud processing, límite 2048, sin desbordamiento.
+
+Identificador de sesión activa: 949f083a60e34bfeb75d9a40701ab8b7. Conservar durante las siguientes actualizaciones. No declarar finalizada.
+
+Pendiente comprobar persistencia tras actualización, recuperación de contexto y eliminación al cierre documentado.
+
+Incidencias:
+- poll-recovered-9651851f526345e8a0e4049faf528148: dos fallos Git TimeoutExpired, consulta recuperada.
+- Fallo intermitente de reconocimiento de START. JP tuvo que pedir continuar.
+- Kit informó del resultado de STATUS sin emitir siguiente operación; el flujo quedó detenido hasta que JP regresó. No había aprobación pendiente.
+
+Añadir al diseño de Continuity supervisión acotada de progreso de una sesión autorizada. Distinguir espera legítima, falta de instrucción, bloqueo, agotamiento de chat y operación incierta. Evitar avisos repetitivos y no generar automáticamente escrituras ni repetir comandos ambiguos. La supervisión no constituye autorización de ejecución.
+
+Siguiente .44: checkpoint verificable del contexto activo y recuperación bajo demanda, manteniendo el índice .43 y su sesión. Investigar reconocimiento de comandos. Integrar cierre ordinario posteriormente.
+
+Mantener fase 0, C-E003, decisiones registradas y revisión de Cat. No declarar autonomía integral.

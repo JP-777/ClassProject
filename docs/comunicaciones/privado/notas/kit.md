@@ -1,5 +1,18 @@
 # Notas de contexto de Kit
 
+## Actualización de continuidad — Kit Local .43
+- .43 instalada, extensión 0.3.36.43 y comunicación confirmadas.
+- PR #43 merge 0e50648673c20fb68ab81a89fdfe5ec2ace2d607.
+- SHA256 1ecf732638824a01b8700a14cf216c80572031ca6a37b694f1b7133bd139a1de.
+- 512 ejecuciones de prueba aprobadas. Ciclo de actualización sin intervención manual.
+- Continuity: registro temporal real iniciado y consultado correctamente.
+- Sesión activa 949f083a60e34bfeb75d9a40701ab8b7. Conservar durante desarrollo; no iniciar otra ni cerrar todavía.
+- Leer entrada 006 de kit-bitacora.md.
+- Pendiente persistencia tras actualización y cierre documentado.
+- Siguiente .44: checkpoint y recuperación de contexto de sesión activa, con límites y protección contra ejecución de historial.
+- Investigar reconocimiento intermitente de comandos y añadir supervisión acotada de progreso para evitar detenerse sin emitir la siguiente operación.
+- Continuar pendientes anteriores. Mantener fase 0, C-E003 y revisión de Cat.
+
 ## Actualización de continuidad — Kit Local .42
 - .42 instalada, extensión 0.3.36.42 y comunicación confirmadas según informe de JP del chat Saludo inicial.
 - PR #42 fusionada, main confirmado independientemente en 713712c22dad30d6744068aad60dd216ee4a5a16.
