@@ -569,3 +569,50 @@ Siguiente .50: reconocimiento estructural acotado a ruta inicial del proyecto. E
 El modo diagnóstico no cambió vínculo ni envió mensaje. Puede haber pestañas de prueba abiertas; no cerrarlas indiscriminadamente.
 
 Mantener sesión activa, fase 0, C-E003 en curso y revisión de Cat. No declarar autonomía integral.
+
+## Entrada 013 — 2026-12-05 — Michi Continuity .50
+
+PR #50.
+Head: 90fad552e6f8ed1a162a0c648a1228ff727491ee.
+Merge: 850c99072ade1e24daa9bf40470c04591b3181db.
+SHA256: c6b172a67f6f575cf9b454c13bc4dd853b5a2a4ed91acbe498e25cd4bcd1c484.
+
+580 ejecuciones de prueba aprobadas según checkpoint recuperado. No se repitieron independientemente las suites completas en la conversación nueva. Fusión de PR y versión documental comprobadas mediante GitHub.
+
+Instalación, recarga y comunicación confirmadas por contexto de continuidad. Recibos de actualización y prueba de ida y vuelta presentes en el índice recuperado.
+
+Implementación: reconocimiento estructural del compositor inicial del proyecto, limitado a editor inequívoco, fieldset y controles asociados. Envío único controlado y conservación de guardas de transferencia.
+
+Prueba real del tercer intento:
+- Marca de inicio: 41a8c3d6f2c840139ff5a5f63cee20e4.
+- La nueva conversación respondió correctamente Continuidad preparada.
+- Contexto verificado: continuity-context-f4cd183e1538466d9b773f60f7ac78b1.
+- Sesión conservada: 949f083a60e34bfeb75d9a40701ab8b7.
+- Checkpoint revisión 5, SHA256 8a4d7869845210f861852a70723b3cae2b2796d84baf2a7f216b5d8022ab76b0.
+- Contexto recibido con 177 eventos indexados, cero abiertos y sin desbordamiento.
+- michi-query-a6b79f78f46149db9b7a723b8586807c: opening transferred, code VERIFIED, sesión active, restore_gate READY, handoff not_prepared.
+- Consulta posterior: 115 recibos submitted, 63 solicitudes processed y una processing; total 179 eventos, sin desbordamiento.
+- Lectura de main mediante GitHub y Kit Local confirmada desde la nueva conversación.
+
+Conclusión: apertura, transferencia de propietario, continuidad de sesión y recuperación del checkpoint validadas realmente. No repetir el traspaso. No cerrar indiscriminadamente pestañas anteriores. No asumir permisos heredados ni ejecutar historial.
+
+Incidencia de protocolo observada después del traspaso:
+- Kit emitió la primera consulta de estado sin los delimitadores obligatorios.
+- JP informó que no se ejecutó y solicitó corregir el formato.
+- Kit emitió la consulta delimitada dentro de un bloque de código.
+- La consulta corregida produjo el recibo michi-query-a6b79f78f46149db9b7a723b8586807c.
+- Causa inmediata identificada: formato incorrecto de la emisión del asistente. No demuestra un fallo del parser con comandos válidos ni explica por sí sola las incidencias históricas de reconocimiento intermitente.
+
+Siguiente .51:
+- Mejorar el recordatorio del protocolo tras recuperar contexto, incluyendo formato exacto de la consulta inicial de solo lectura.
+- Estudiar diagnóstico acotado de emisiones mal formadas y ausencia de reconocimiento de comandos válidos.
+- Diferenciar error de emisión, reconocimiento, transporte y ejecución mediante evidencias.
+- No ejecutar texto sin delimitadores, corregir órdenes automáticamente, ampliar permisos ni repetir operaciones inciertas.
+- Añadir pruebas de regresión para mensajes ordinarios, comandos incompletos, bloques históricos y comandos válidos.
+- Validar sin cambiar vinculación ni repetir el traspaso.
+
+La detección inequívoca de agotamiento sigue pendiente: browser.context_limit unknown. El traspaso fue preventivo y no demuestra detección de un límite real. No confundir inactividad con agotamiento ni utilizar Continuity para eludir límites de uso.
+
+Quedan pendientes el reconocimiento intermitente, la detección de agotamiento y el cierre documentado con eliminación del índice temporal y conservación de auditorías.
+
+Mantener fase 0, C-E003 en curso, sesión activa y revisión de Cat. No declarar autonomía integral.

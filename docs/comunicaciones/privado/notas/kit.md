@@ -1,5 +1,18 @@
 # Notas de contexto de Kit
 
+## Actualización de continuidad — Kit Local .50
+- .50 instalada y comunicación confirmada. PR #50 merge 850c99072ade1e24daa9bf40470c04591b3181db, comprobado independientemente en GitHub.
+- SHA256 c6b172a67f6f575cf9b454c13bc4dd853b5a2a4ed91acbe498e25cd4bcd1c484.
+- 580 ejecuciones de prueba aprobadas según contexto recuperado.
+- Traspaso automático real satisfactorio: opening transferred, code VERIFIED, restore_gate READY.
+- Sesión original 949f083a60e34bfeb75d9a40701ab8b7 conservada; checkpoint revisión 5, hash 8a4d7869845210f861852a70723b3cae2b2796d84baf2a7f216b5d8022ab76b0.
+- Contexto recibido en nueva conversación con 177 eventos; consulta posterior con 179 eventos sin desbordamiento.
+- Leer entrada 013 de kit-bitacora.md.
+- No repetir traspaso ni cambiar vinculación. No asumir permisos heredados.
+- .51: mejorar instrucciones de continuidad y diagnóstico de comandos mal formados, sin permitir ejecución de texto ordinario ni historial.
+- Pendientes: reconocimiento intermitente, detección inequívoca de agotamiento y cierre documentado.
+- Mantener fase 0, C-E003 y revisión de Cat.
+
 ## Actualización de continuidad — Kit Local .49
 - .49 instalada y comunicación confirmada. PR #49 merge 36768a99c44d6a79c4850e79620e94eb74e7869b.
 - SHA256 b8594b6c438b0e98cbfd1a47e64463374cb473665f53ecedc7cf9f5902a7eb0b.
