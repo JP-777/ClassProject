@@ -94,3 +94,17 @@ Primer bloque: estabilidad del flujo.
 - P20: generador distribuido a Kit Local con integridad verificada. Distribución a agentes aún pendiente.
 - P10: validador rechazó correctamente una inserción con formato final incompatible; base intacta y corrección acotada.
 - No se modifican las casillas de aceptación definitiva.
+
+## Avance .63
+
+- PR 63 revisada, fusionada, instalada y recargada. Build: 672 ejecuciones satisfactorias y sintaxis JavaScript verificada.
+- P04: barreras contra shell detectada e identidad no verificable. Seis pruebas nuevas aprobadas. Diagnóstico real confirma shell_name; falta contraste con interfaz activa.
+- P05: reutilización con plan nuevo bloquea shell detectada. Recuperación pendiente.
+- P08: close_eligible false; no se cerraron procesos.
+- P14: diagnóstico SESSION_AGENT_SHELL incorporado y probado. Causa histórica no demostrada.
+- P16: Exec Lab ejecutó satisfactoriamente test_michi30_explicit_one_shot_recovery_and_no_uncertain_replay y test_install_and_rollback_simulated. Recibo exec-lab-1e63952d515043e29ed2162de9457a38, retorno 0. Estados simulados en aislamiento real, sin interrupción de producción.
+- P16: instalación, recarga y recuperación de Watchdog verificadas.
+- P03: lectura read-03ea47ae2e1e423386296949398240b1 recibida pero clasificada uncertain con RECEIPT58 mode=semantic prefix=1 exact=0 editor=empty. Conciliación submitted aplicada mediante queue-resolution-6c6729005c8db2d95a4a546de74446cd4b7fddaaa306d2b21f7afb0385e9e57d. El defecto persiste.
+- P09: publicación documental anterior no registrada; main intacto. Reemisión tras consultar operaciones.
+- Siguiente: investigar reincidencia del reconocimiento de recibos y recuperación acotada de ia-ag1.
+- No se modifican las casillas de aceptación definitiva.

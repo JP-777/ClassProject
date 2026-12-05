@@ -1,5 +1,21 @@
 # Notas de contexto de Kit
 
+## Estado vigente — Kit Local .63
+
+- Esta sección prevalece sobre los estados anteriores.
+- PR 63 fusionada en 22ee5fe4747b2fc8603e210a76e5c4ee698f2228.
+- .63 instalada, servicio activo y extensión recargada. Build: 672 ejecuciones satisfactorias.
+- Watchdog recuperado automáticamente, sin ampliar vencimiento ni permisos.
+- P04: shell_name confirmado en ia-ag1. Barreras de despacho incorporadas; falta contrastar interfaz activa.
+- P05: recuperación de interfaz pendiente. No iniciar M01 ni duplicar agentes.
+- P14: SESSION_AGENT_SHELL incorporado; causa histórica de SESSION_UNKNOWN pendiente.
+- P16: dos pruebas de recuperación y restauración aprobadas en Exec Lab con estados simulados.
+- P03: reincidencia de lectura extensa uncertain, RECEIPT58 prefix=1 exact=0. Recepción comprobada y conciliación submitted aplicada.
+- P09: JP volvió a señalar una detención entre recibos. Continuar con la siguiente acción segura.
+- No modificar las 17 entregas de otras conversaciones.
+- Mantener criterio de cierre integral y revisión independiente de Cat.
+
+
 ## Estado vigente — Kit Local .62
 
 - Esta sección prevalece sobre los estados anteriores.
