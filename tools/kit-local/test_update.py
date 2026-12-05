@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.61')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.62')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.61')
+        self.assertEqual(manifest['version'],'0.3.36.62')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.62-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.61-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.63-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.62-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.61',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.62',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.62'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.63'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.61','contentVersion':'0.3.36.61'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.62','contentVersion':'0.3.36.62'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -3854,7 +3854,7 @@ class Michi53CloseDiagnostic(unittest.TestCase):
         import sqlite3
         with contextlib.closing(sqlite3.connect(':memory:')) as d:
             d.execute('CREATE TABLE flow_launch(state TEXT)')
-            with patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'refresh_agents',return_value=(None,COMMIT)),patch.object(kit,'phase0',return_value={'ia-ag1'}),patch.object(kit,'blob',return_value=board),patch.object(kit,'eyes_identity',return_value=identity),patch.object(kit,'michi53_process_capability',return_value={'konsole':'verified','foreground_pid_method':'advertised'}),patch.object(kit,'delivery_db',return_value=d),patch.object(kit,'michi13_guards',return_value={'doctor_active':False}):
+            with patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'refresh_agents',return_value=(None,COMMIT)),patch.object(kit,'phase0',return_value={'ia-ag1'}),patch.object(kit,'blob',return_value=board),patch.object(kit,'eyes_identity',return_value=identity),patch.object(kit,'michi53_process_capability',return_value={'konsole':'verified','foreground_pid_method':'advertised'}),patch.object(kit,'michi62_foreground_kind',return_value='unknown'),patch.object(kit,'delivery_db',return_value=d),patch.object(kit,'michi13_guards',return_value={'doctor_active':False}):
                 result=kit.michi53_close_status(NEW)
         self.assertEqual(result['board'],'empty');self.assertEqual(result['identity'],'verified');self.assertEqual(result['guards'],'clear')
         self.assertFalse(result['close_eligible']);self.assertEqual(result['context_saved'],'unknown');self.assertEqual(result['agent_idle'],'unknown')
@@ -4149,5 +4149,43 @@ assert.equal(michi61TailMetadata(u(t(w),t('private')),w),' c=unknown');
         good='RECEIPT58 mode=semantic prefix=1 exact=0 editor=empty w=1911 i=1921:1911:0:es t=1920:1911:0:ea c=role; no repetir'
         self.assertEqual(kit.michi58_receipt_note(good),good.split(';')[0])
         self.assertEqual(kit.michi58_receipt_note(good.replace('c=role','c=private')),'')
+
+class Michi62ForegroundDiagnostic(unittest.TestCase):
+    identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
+    xml='<node><interface name="org.kde.konsole.Session"><method name="foregroundProcessId"><arg type="i" direction="out"/></method><method name="close"/></interface></node>'
+    def probe(self,xml=None,samples=(('123','agy_name'),('123','agy_name')),pids=('42','42'),identities=None):
+        from types import SimpleNamespace
+        def response(text): return SimpleNamespace(returncode=0,stdout=text)
+        with patch.object(kit,'eyes_identity',side_effect=identities or [self.identity]*4),patch.object(kit.shutil,'which',return_value='/usr/bin/qdbus6'),patch.object(kit,'run',side_effect=[response(self.xml if xml is None else xml),response(pids[0]),response(pids[1])]) as run,patch.object(kit,'michi62_foreground_sample',side_effect=samples):
+            result=kit.michi62_foreground_kind(self.identity)
+        methods=[call.args[0][-1] for call in run.call_args_list]
+        return result,methods
+    def test_fixed_read_only_method_and_stable_process(self):
+        result,methods=self.probe()
+        self.assertEqual(result,'agy_name')
+        self.assertEqual(methods,['org.freedesktop.DBus.Introspectable.Introspect']+['org.kde.konsole.Session.foregroundProcessId']*2)
+    def test_wrong_signature_never_calls_pid(self):
+        result,methods=self.probe(xml=self.xml.replace('direction="out"','direction="in"'))
+        self.assertEqual(result,'unknown');self.assertEqual(len(methods),1)
+    def test_changed_identity_never_calls_pid(self):
+        result,methods=self.probe(identities=[self.identity,('org.kde.konsole',':1.43','/Sessions/1','/Windows/1')])
+        self.assertEqual(result,'unknown');self.assertEqual(len(methods),1)
+    def test_changed_process_or_missing_sample_is_unknown(self):
+        for kwargs in ({'pids':('42','43')},{'samples':(('123','agy_name'),('124','agy_name'))},{'samples':(None,None)}):
+            with self.subTest(kwargs=kwargs): self.assertEqual(self.probe(**kwargs)[0],'unknown')
+    def test_shell_and_other_are_only_names(self):
+        for kind in ('shell_name','other'):
+            self.assertEqual(self.probe(samples=(('123',kind),('123',kind)))[0],kind)
+    def test_invalid_pid_not_read(self):
+        with patch.object(kit,'Path') as p:
+            self.assertIsNone(kit.michi62_foreground_sample('../self'));p.assert_not_called()
+    def test_close_report_remains_ineligible_with_foreground_hint(self):
+        board='## En curso\n(nada)\n## Pendientes\n(nada)\n## Bloqueados\n(nada)\n'
+        with contextlib.closing(sqlite3.connect(':memory:')) as d:
+            d.execute('CREATE TABLE flow_launch(state TEXT)')
+            with patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'refresh_agents',return_value=(None,COMMIT)),patch.object(kit,'phase0',return_value={'ia-ag1'}),patch.object(kit,'blob',return_value=board),patch.object(kit,'eyes_identity',return_value=self.identity),patch.object(kit,'michi53_process_capability',return_value={'konsole':'verified','foreground_pid_method':'advertised'}),patch.object(kit,'michi62_foreground_kind',return_value='agy_name'),patch.object(kit,'delivery_db',return_value=d),patch.object(kit,'michi13_guards',return_value={}):
+                result=kit.michi53_close_status(NEW)
+        self.assertEqual(result['foreground_kind'],'agy_name');self.assertFalse(result['close_eligible']);self.assertEqual(result['agent_idle'],'unknown');self.assertEqual(result['context_saved'],'unknown');self.assertEqual(result['local_work_saved'],'unknown')
+
 
 if __name__=='__main__': unittest.main(verbosity=2)

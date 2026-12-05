@@ -458,3 +458,7 @@ Solo en informes op-status, agrega longitudes normalizadas, prefijo y sufijo com
 ## .61 — Control final de expansión
 
 Confirma solo si el texto completo coincide tras retirar un único botón final de expansión identificado por rol y etiqueta exacta. Los demás sufijos conservan la incertidumbre. En op-status se añade una categoría fija del control, sin texto.
+
+## .62 — Diagnóstico del proceso en primer plano
+
+Consulta únicamente el método fijo foregroundProcessId de la sesión ia-ag1 ya identificada, si la introspección declara una firma entera de salida sin entradas. Verifica identidad, dos muestras del PID, propietario y tiempo de inicio del proceso. Solo informa una categoría fija por nombre de proceso: shell_name, agy_name, other o unknown. No prueba identidad del ejecutable, actividad de IA, inactividad, contexto guardado ni disponibilidad. No lee argumentos, entorno ni contenido de terminal, no selecciona pestañas, no señala procesos y no habilita cierre. La selección del portal sigue siendo manual. Validación real y revisión independiente pendientes.
