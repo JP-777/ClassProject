@@ -390,3 +390,34 @@ Añadir al diseño de Continuity supervisión acotada de progreso de una sesión
 Siguiente .44: checkpoint verificable del contexto activo y recuperación bajo demanda, manteniendo el índice .43 y su sesión. Investigar reconocimiento de comandos. Integrar cierre ordinario posteriormente.
 
 Mantener fase 0, C-E003, decisiones registradas y revisión de Cat. No declarar autonomía integral.
+
+## Entrada 007 — 2026-12-04 — Michi Continuity .44
+
+PR #44.
+Head: a92bc38591291f751ce05c7e241a65c09ef63fcf.
+Base: 8e8c1906fc47ddcc21411270d9df0611f4ac7d34.
+Merge: 55241bf38259aa6f6a0f0167f4de549581d45a53.
+SHA256: 2e7921592c637697d1ad08c56a1d2484f9006c53103bb9ff9c044f558823f6b6.
+
+Pruebas aisladas: 16 de estabilidad y 245 de actualización por entorno; 522 ejecuciones aprobadas. Sintaxis JavaScript verificada. Revisión independiente favorable de código, identidad, hash y alcance de seis archivos. No se repitieron independientemente las suites completas.
+
+Descarga, Build, PR, Merge, Update y Reload completados. Instalación .44, servicio activo y extensión 0.3.36.44 confirmados. Ida y vuelta test-98bfd24bfac741b1a0872b4884f92d82.
+
+Persistencia real confirmada mediante michi-query-252d343b319048e6b655d910de2a059d: misma sesión 949f083a60e34bfeb75d9a40701ab8b7, 19 eventos y sin desbordamiento.
+
+Checkpoint explícito único, revisión y hash vinculados a sesión, límites de texto y validación de formato. Recuperación de notas y estados operativos sin trasladar permisos ni ejecutar historial. Lectura entre chats del mismo proyecto con nueva confirmación. La sesión conserva propietario. El cierre documentado elimina checkpoint e índice, sujeto a resolución de entregas pendientes. No garantiza borrado forense ni eliminación de mensajes enviados a ChatGPT.
+
+Prueba real:
+- Guardado continuity-checkpoint-5439eaa5907443929813c681570ce42c, revisión 1, SHA256 7e2d9198a72070222f63fbc466412bc5f39061adb4e86908506cca69525c4dcf.
+- Dos intentos de recuperación detenidos con KitError: michi-query-9da9578dc4764dd6bc55365c2c66f94f y michi-query-559f662d0ba848e2b31376a2999f2844.
+- Informe queue-report-ec0cd18d9ea048da97a89c28be0da581 identificó poll-error-9651851f526345e8a0e4049faf528148 como uncertain, pese a recuperación posterior de consulta Git.
+- Kit emitió inicialmente una resolución con espacio sobrante antes del delimitador; Validator rechazó correctamente sin ejecutar. Se corrigió la gramática.
+- Resolución queue-resolution-283d1bc512dda9ee5a8c3eb6709759f6aa7f71d5e34beadc01b18f34b998aa26: cancelled aplicado exclusivamente al aviso obsoleto. No acredita recepción. Otras 15 entregas de otros chats intactas.
+- Recuperación exitosa continuity-context-05bbfaefe0a240b3befeea2095d44940: objetivo, siguiente paso, notas y hash exactos; 34 eventos indexados, 32 recientes incluidos, dos omitidos por límite, una solicitud abierta correspondiente a la propia lectura, sin desbordamiento.
+- No hubo intervención manual durante la instalación ni resolución de esta incidencia.
+
+Conclusión: persistencia, guardado y recuperación dentro del mismo chat validados en condiciones reales. Lectura entre chats, retirada del cuerpo local tras entrega y cierre real todavía pendientes de verificación.
+
+Ajuste de implementación .45: corregir primero la barrera excesiva de recuperación ante avisos auxiliares obsoletos. Reutilizar criterios de pausa de cola sin eliminar estados ni permitir adelantar operaciones ordinarias, imágenes pendientes o entregas en tránsito. Incorporar códigos de diagnóstico específicos y pruebas de regresión. Después abordar supervisión acotada de progreso y señales de agotamiento, sin suponer acceso a contador de contexto ni ejecutar historial. Redistribuir versiones posteriores si es necesario.
+
+Conservar sesión activa y pendientes anteriores. Mantener fase 0, C-E003 y revisión de Cat.
