@@ -1554,28 +1554,28 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.38')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.39')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.38')
+        self.assertEqual(manifest['version'],'0.3.36.39')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.39-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.38-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.40-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.39-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.38',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.39',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.39'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.40'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.38','contentVersion':'0.3.36.38'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.39','contentVersion':'0.3.36.39'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps({'target':NEW,'lease':str(uuid.uuid4()),'seconds':30,'boot':'b','expires':9999999999,'mode':'development','scope':None}),))
-            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':38,'expires':9999999999,'remaining':2,'boot':'b'}),))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':39,'expires':9999999999,'remaining':2,'boot':'b'}),))
             d.execute("INSERT OR REPLACE INTO dispatch_review VALUES ('K-E018','ia-ag1','nuevo','0','old',?,'pending',NULL,NULL,NULL)",(NEW,))
         kit.AUTO_EYES.update({'portal':{'restore_token':'secret-token'},'lease':'old-lease'})
         with contextlib.ExitStack() as st:
@@ -3064,6 +3064,61 @@ class Michi37Audio(unittest.TestCase):
         with patch.object(kit,'michi37_audio_guard',return_value=False),patch.object(kit,'run') as run,patch.object(kit,'queue_delivery'):
             kit.michi37_audio_start(self.raw,NEW)
         self.assertEqual(self.state(),'busy');run.assert_not_called()
+
+
+class Michi39Diagnostics(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        for obj,name,value in ((kit,'DATA',pathlib.Path(self.tmp.name)),(host,'DATA',pathlib.Path(self.tmp.name)),(host,'gui_busy',lambda:False)):
+            p=patch.object(obj,name,value);p.start();self.addCleanup(p.stop)
+        with contextlib.closing(host.db_open()) as d,d:host.handle(d,{'op':'bind','url':NEW})
+        self.raw='<<<KIT-EXEC-DIAG unit:kit-local,pkg:firefox,disk:kit>>>'
+    def test_michi39_grammar_native_and_no_shell(self):
+        self.assertEqual(kit.michi39_parse(self.raw),['unit:kit-local','pkg:firefox','disk:kit']);self.assertFalse(kit.allowed_request(self.raw))
+        with contextlib.closing(host.db_open()) as d,d:
+            self.assertTrue(host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':self.raw})['ok'])
+            for raw in ('<<<KIT-EXEC-DIAG unit:sshd>>>','<<<KIT-EXEC-DIAG disk:/home>>>','<<<KIT-EXEC-DIAG pkg:firefox;id>>>','<<<KIT-EXEC-DIAG unit:kit-local,pkg:firefox,disk:kit,pkg:kwin,pkg:git>>>'):
+                self.assertIsNone(kit.MICHI39_DIAG_RE.fullmatch(raw))
+                with self.assertRaises(ValueError):host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':raw})
+        with self.assertRaises(kit.KitError):kit.michi39_parse('<<<KIT-EXEC-DIAG disk:kit,disk:kit>>>')
+    def test_michi39_unit_sanitizes_output(self):
+        r=types.SimpleNamespace(returncode=0,stdout='LoadState=loaded\nActiveState=active\nSubState=SECRET\nNRestarts=4\nExecMainStatus=0\nResult=success\nEnvironment=SECRET\n')
+        with patch.object(kit,'run',return_value=r) as run: result=kit.michi39_unit('kit-local')
+        self.assertEqual(result['properties']['SubState'],'unknown');self.assertEqual(result['properties']['NRestarts'],4);self.assertNotIn('SECRET',json.dumps(result));self.assertEqual(run.call_args.args[0],['/usr/bin/systemctl','--user','show','--no-pager','--property='+','.join(kit.MICHI39_FIELDS),'--','kit-local.service'])
+    def test_michi39_package_fixed_and_validated(self):
+        with patch.object(kit,'run',return_value=types.SimpleNamespace(returncode=0,stdout='firefox 1:146.0-1\n')) as run:
+            self.assertEqual(kit.michi39_package('firefox'),{'status':'ok','version':'1:146.0-1'});self.assertEqual(run.call_args.args[0],['/usr/bin/pacman','-Q','--','firefox'])
+        with patch.object(kit,'run',return_value=types.SimpleNamespace(returncode=0,stdout='firefox 146\nSECRET')):self.assertEqual(kit.michi39_package('firefox'),{'status':'unconfirmed'})
+    def test_michi39_disk_no_arbitrary_path(self):
+        with patch.object(kit.os,'statvfs',return_value=types.SimpleNamespace(f_bavail=2,f_frsize=4096,f_blocks=9,f_favail=10)) as stat:
+            self.assertEqual(kit.michi39_probe('disk:kit'),{'status':'ok','available_bytes':8192,'total_bytes':36864,'available_inodes':10});stat.assert_called_once_with(kit.DATA)
+        with self.assertRaises(kit.KitError):kit.michi39_probe('disk:/home')
+    def test_michi39_binding_rechecked_before_delivery(self):
+        with patch.object(kit,'delivery_target',side_effect=[NEW,NEW,NEW,NEW,'other']),patch.object(kit,'michi39_probe',return_value={'status':'ok'}),patch.object(kit,'queue_delivery') as queue:
+            with self.assertRaises(kit.KitError):kit.michi39_diag_query(self.raw,NEW)
+        queue.assert_not_called()
+    def test_michi39_batch_readonly_receipt(self):
+        with patch.object(kit,'michi39_probe',return_value={'status':'ok'}) as probe,patch.object(kit,'queue_delivery') as queue:
+            kit.michi39_diag_query(self.raw,NEW)
+        self.assertEqual(probe.call_count,3);queue.assert_called_once();ident,target,msg=queue.call_args.args;self.assertRegex(ident,r'^michi-query-[a-f0-9]{32}$');self.assertEqual(target,NEW);self.assertIn('exec-diag',msg)
+    def test_michi39_timeout_no_retry(self):
+        with patch.object(kit,'run',side_effect=kit.KitError('timeout')) as run:
+            self.assertEqual(kit.michi39_unit('pipewire'),{'status':'unconfirmed'});run.assert_called_once()
+        with patch.object(kit,'run',return_value=types.SimpleNamespace(returncode=1,stdout='private')):self.assertEqual(kit.michi39_package('kwin'),{'status':'unconfirmed'})
+
+
+    def test_michi39_unit_requires_valid_core_properties(self):
+        for stdout in ('', 'LoadState=loaded\n', 'ActiveState=active\n', 'LoadState=secret\nActiveState=active\n', 'LoadState=loaded\nActiveState=secret\n'):
+            with self.subTest(stdout=stdout),patch.object(kit,'run',return_value=types.SimpleNamespace(returncode=0,stdout=stdout)):
+                self.assertEqual(kit.michi39_unit('kit-local'),{'status':'unconfirmed'})
+    def test_michi39_unit_rejects_duplicate_properties(self):
+        for duplicate in ('ActiveState=inactive\n','ActiveState=active\n','NRestarts=2\nNRestarts=2\n'):
+            with self.subTest(duplicate=duplicate),patch.object(kit,'run',return_value=types.SimpleNamespace(returncode=0,stdout='LoadState=loaded\nActiveState=active\n'+duplicate)):
+                self.assertEqual(kit.michi39_unit('kit-local'),{'status':'unconfirmed'})
+    def test_michi39_unit_accepts_core_with_optional_missing(self):
+        with patch.object(kit,'run',return_value=types.SimpleNamespace(returncode=0,stdout='LoadState=not-found\nActiveState=inactive\n')):
+            result=kit.michi39_unit('xdg-desktop-portal-kde')
+        self.assertEqual(result['status'],'ok');self.assertEqual(result['properties']['LoadState'],'not-found');self.assertEqual(result['properties']['ActiveState'],'inactive');self.assertEqual(result['properties']['NRestarts'],'unknown')
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
