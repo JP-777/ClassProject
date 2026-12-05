@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.55')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.56')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.55')
+        self.assertEqual(manifest['version'],'0.3.36.56')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.56-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.55-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.57-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.56-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.55',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.56',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.56'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.57'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.55','contentVersion':'0.3.36.55'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.56','contentVersion':'0.3.36.56'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -3933,5 +3933,40 @@ class Michi55ThreeAgentSimulation(unittest.TestCase):
             for header,expected in [('app-cx1@classproject.invalid\nencargo: K-E901 terminado',{'app-cx1'}),('plat-cl1@classproject.invalid\nencargo: K-E901 terminado',set()),('app-cx1@other.invalid\nencargo: K-E901 terminado',set()),('cal-cl1@classproject.invalid\nencargo: K-E901 terminado',set())]:
                 git.return_value.stdout=header
                 self.assertEqual(kit.michi55_event_agents(None,'commit',{'ia-ag1'},scope),expected)
+
+
+
+class Michi56BoundedFlow(unittest.TestCase):
+    def test_dialog_failure_never_falls_back(self):
+        with patch.object(kit,'timed_dialog',side_effect=RuntimeError('no display')),patch.object(kit,'run') as run,patch.object(kit,'log'):
+            self.assertFalse(kit.dialog('--yesno','review',manual=False))
+            run.assert_not_called()
+    def test_publication_gui_failure_cancels(self):
+        with patch.object(kit,'timed_dialog',side_effect=RuntimeError('no display')),patch.object(kit,'dialog') as dialog,patch.object(kit,'log'):
+            a={};self.assertFalse(kit.confirm_publication('x',False,3,approval=a));self.assertEqual(a['mode'],'cancelled');dialog.assert_not_called()
+    def test_deadline_never_approves(self):
+        import inspect
+        src=inspect.getsource(kit.timed_dialog)
+        expiry=src[src.index('def expire_tick():'):src.index('root.mainloop()')]
+        self.assertIn('finish(False)',expiry);self.assertNotIn('finish(True',expiry)
+        self.assertIn('120 if manual',src)
+    def test_rebase_rejects_generic_document_and_moves(self):
+        p=kit.Michi21Parsed(('x','a'*40,{'docs/x.md':'x'},[],''),{})
+        with self.assertRaises(kit.OperationError): kit.michi56_rebase_pending(None,'b'*40,p)
+        p=kit.Michi21Parsed(('x','a'*40,{},[('docs/a.md','docs/b.md')],''),{})
+        with self.assertRaises(kit.OperationError): kit.michi56_rebase_pending(None,'b'*40,p)
+    def test_rebase_rejects_changed_authority(self):
+        task=kit.ACTIVE+'K-E901-x.md';bp=kit.PRIVATE+'tableros/ia-ag1.md';pp=kit.PRIVATE+'sesiones/2026-12-05.md'
+        p=kit.Michi21Parsed(('x','a'*40,{task:'---\nid: K-E901\npara: ia-ag1\nplan: '+pp+'#X\n---\n',bp:'x'},[],''),{})
+        def git(repo,*args,**kwargs):
+            return types.SimpleNamespace(returncode=0,stdout=('new' if args[0]=='ls-tree' and args[2]=='b'*40 and args[-1]==pp else 'old'))
+        with patch.object(kit,'instances',return_value={'ia-ag1':'agy'}),patch.object(kit,'git',side_effect=git):
+            with self.assertRaises(kit.OperationError): kit.michi56_rebase_pending(None,'b'*40,p)
+    def test_rebase_compatible_exact_plan(self):
+        task=kit.ACTIVE+'K-E901-x.md';bp=kit.PRIVATE+'tableros/ia-ag1.md';pp=kit.PRIVATE+'sesiones/2026-12-05.md'
+        p=kit.Michi21Parsed(('x','a'*40,{task:'---\nid: K-E901\npara: ia-ag1\nplan: '+pp+'#X\n---\n',bp:'x'},[],''),{})
+        with patch.object(kit,'instances',return_value={'ia-ag1':'agy'}),patch.object(kit,'git',return_value=types.SimpleNamespace(returncode=0,stdout='same')),patch.object(kit,'blob',side_effect=lambda r,s,p:'plan' if p==pp else None),patch.object(kit,'michi18_plan_approved',return_value=True),patch.object(kit,'phase0',return_value={'ia-ag1'}),patch.object(kit,'publication_policy',return_value=(False,3,'exact')):
+            result=kit.michi56_rebase_pending(None,'b'*40,p)
+            self.assertEqual(result[1],'b'*40);self.assertEqual(result[2],p[2]);self.assertEqual(p[1],'a'*40)
 
 if __name__=='__main__': unittest.main(verbosity=2)
