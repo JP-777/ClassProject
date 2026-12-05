@@ -757,3 +757,45 @@ No implementar heurísticas que presenten inactividad, ausencia de compositor o 
 - Preparar informe técnico integral y revisión de Cat.
 - Mantener sesión activa hasta completar el cierre documentado de Continuity.
 - Mantener fase 0, C-E003 y regla principal de continuidad. Mensaje verde integral todavía no procede.
+
+## 017 · 2026-12-05 · Sesión nocturna acotada, .53 operativa y candidata .54
+
+JP autorizó directamente reanudar el trabajo con ocho objetivos concretos. No se asignaron agentes ni se modificó la fase del proyecto. Se mantuvo la revisión de Cat antes de fusionar nuevas mejoras.
+
+### Resultados de las ocho áreas
+
+1. Close: diagnóstico real check-agent-98c7a8366aaa4950b882f788a56fe809. Identidad verificada, tablero vacío, otra pestaña seleccionada. Inactividad, contexto guardado y trabajo local guardado desconocidos. No elegible para cierre. Ningún agente cerrado.
+2. Eyes: portal-status-a572c83d302a467293cb7333a8f6ba7d. Portal v6 con selección de ventana y protocolo de restauración, pero sin garantía de identidad automática. Selección inicial manual; no se solicitaron permisos ni capturas.
+3. Continuity: checkpoint rev7, SHA256 73b43f077029ab0346e83f187e06195a5abeba731cdc751bfd293a4071c1acf0. Intento de apertura detenido por LANDING_DRAFT, sin sustituir la vinculación original. No repetir traspaso. Estado posterior michi-query-1829e7dd4b42456f840f055a562c0728: 323 eventos, sin desbordamiento, restore_gate READY, límite real de contexto desconocido. Se solicita cierre documentado de esta sesión, sujeto al recibo nativo correspondiente.
+4. Recovery: michi-query-6c12b8c0fda945a69c81d595489b7ecf. Sin candidatas ni conciliaciones interrumpidas. Validación real de interrupción pendiente.
+5. Audio: michi-query-47969d73504f40daa4e4785a07618088. Tres servicios activos, conexiones PipeWire y Pulse accesibles. No se provocó caída ni se reinició un servicio sano.
+6. Session: michi-query-855aab5bab404487ae6ff65a800ef42e. Última activación de foco guard_rejected en mismo escritorio. Sin evidencia causal de SESSION_UNKNOWN. No se abrieron agentes para reproducirlo.
+7. Transporte: Watchdog recuperó comunicación tras inactividad (watchdog-ae94db98176f3d22f593ae9be37fbbc5). Diagnóstico posterior confirmó ausencia de intento de descarga .54 y de archivo local. Presentación posterior del archivo y solicitud de descarga verificadas. Se publicó candidata .54 para corregir la confirmación prematura de entregas de texto; no acredita resolver todos los fallos históricos.
+8. Merge: michi-query-01ec36af98664b399767862872c263d2. Sin PR de agentes registradas; PR #53 consistente; PR #54 abierta y verificada. Falta prueba real de agente con main adelantado.
+
+### Candidata .54
+
+- PR #54, HEAD b4707741facf3e42eceb9d6b583ef91be8f72698.
+- Base original aa6eb1bde4ae7d503feab733481069085141ec41.
+- SHA256 instalador 2503859562590fcb35c21ab61e75e41d363845d160a4f3681ac3ac8a84f2369b, contrastado independientemente con el archivo de GitHub.
+- Generador descargado: download-op-6931cfcd-5053-4488-a8cd-08ca63aec9a7.
+- Build: 602 ejecuciones aprobadas (16 estabilidad y 285 actualización en cada uno de dos entornos); sintaxis JavaScript verificada.
+- Seis archivos modificados, todos dentro de tools/kit-local/.
+- Exige coincidencia única del marcador y del mensaje completo normalizado después del clic. Conserva estado incierto ante evidencia insuficiente, sin añadir clics ni reenvíos.
+- Pendiente de revisión de Cat. No fusionada ni instalada. La publicación documental posterior cambia main: comprobar base nuevamente antes de cualquier merge.
+- Permiso de descarga revocado: download-cycle-8500204de571449097b60146f5e1b93a.
+
+### Incidencias y límites
+
+- Exec Lab af5674c4ca86d707276469de2b09b6b5: retorno 1, salida truncada. Dos pruebas Node fallaron al inicializar memoria virtual; posible relación con RLIMIT_AS, no demostrada. No se relajó el aislamiento. No presentar ese laboratorio como suite aprobada.
+- Kit afirmó prematuramente haber preparado y probado un generador; rectificó antes de la descarga posteriormente verificada. La evidencia válida de candidata y pruebas es la de Build, GitHub y recibos nativos.
+- Cola actual despejada: queue-report-7c9d3d1229b64e1f88719658fcbea3b7. Conservar 15 entregas abiertas de otros chats.
+- Flow: michi-query-b56492de657147e4aab91e3fc2c457e2. Todos los flujos recientes finalizados, sin intentos recuperables.
+- C-E003 aceptado por Cat en C-010; traslado administrativo todavía pendiente.
+- No declarar objetivo integral cumplido ni emitir aviso verde. No iniciar versiones adicionales automáticamente.
+
+### Marcador de cierre documentado
+
+Continuity-Session: 949f083a60e34bfeb75d9a40701ab8b7
+
+El marcador documenta el fin del trabajo de esta sesión y permite solicitar la eliminación de su índice temporal conforme al protocolo existente. No constituye evidencia de eliminación efectiva. Conservar auditorías originales, historial de chat y registros de otras conversaciones.

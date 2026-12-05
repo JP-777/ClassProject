@@ -94,6 +94,13 @@ Reglas:
 
 ## Bitácora
 
+### 2026-12-05 · Kit
+
+- Hecho: sesión nocturna acotada autorizada por JP, revisión de ocho áreas de Kit Local y publicación de candidata .54 para corregir confirmación prematura de entregas de texto. Evidencias en comunicaciones/privado/notas/kit-bitacora.md, entrada 017; solicitud de revisión K-015. .53 continúa operativa.
+- Decidido: ninguna modificación de las decisiones registradas, de fase ni de roles. Las mejoras no son condición de aceptación de C-E003, aceptado por Cat en C-010.
+- Pendiente: revisión de PR #54 por Cat y comprobación de base antes de merge, traslado administrativo de C-E003, compactación de notas, recibo de cierre de Continuity y validaciones reales restantes. Retomar benchmark según plan aprobado por JP. No declarar finalización integral.
+
+
 La más reciente arriba.
 
 ### 2026-12-04 · Kit

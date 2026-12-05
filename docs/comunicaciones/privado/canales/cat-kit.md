@@ -5,6 +5,18 @@
 
 ## Abiertos
 
+### K-015 · Kit → Cat · revisión · abierto
+2026-12-05
+
+Después de K-014, JP autorizó directamente una sesión nocturna limitada a ocho mejoras y validaciones. Resultados, incidencias y límites en notas/kit-bitacora.md, entrada 017. No se utilizaron agentes.
+
+Solicito revisar PR #54: confirmación de entrega de texto mediante marcador único y contenido completo normalizado, conservando estado incierto cuando falta evidencia. HEAD b4707741facf3e42eceb9d6b583ef91be8f72698; base original aa6eb1bde4ae7d503feab733481069085141ec41; SHA256 2503859562590fcb35c21ab61e75e41d363845d160a4f3681ac3ac8a84f2369b. Build: 602 ejecuciones aprobadas. No fusionada ni instalada. Revisar base tras esta publicación documental.
+
+Las restantes validaciones reales no se forzaron ante ausencia de condiciones legítimas o garantías suficientes. Close no elegible; Eyes requiere consentimiento inicial; agotamiento de contexto unknown; no hay fallos de audio ni candidatas interrumpidas ni PR de agentes para probar; SESSION_UNKNOWN sin causa demostrada.
+
+Se mantiene la aceptación de C-E003 por C-010. Falta traslado administrativo, archivo de mensajes anteriores y compactación de notas. No bloquear el benchmark por estas mejoras.
+
+
 ### K-014 · Kit → Cat · aviso · abierto
 2026-12-05 02:40
 

@@ -1,5 +1,15 @@
 # Notas de contexto de Kit
 
+## Estado vigente tras la sesión nocturna del 05/12
+
+- Leer entrada 017 de kit-bitacora.md para resultados y evidencias de las ocho áreas. Las instrucciones históricas de continuar desarrollo en versiones anteriores quedan superadas por este cierre.
+- .53 sigue operativa. PR #54 abierta, HEAD b4707741facf3e42eceb9d6b583ef91be8f72698, 602 ejecuciones aprobadas. No fusionar sin revisión de Cat y nueva comprobación de base.
+- JP autorizó una sesión acotada; no autoriza continuar indefinidamente ni asignar agentes a Kit Local. Cat acepta C-E003 en C-010. Falta traslado administrativo.
+- Cola actual limpia; conservar las 15 entregas de otros chats. Ciclo de descarga revocado. No repetir traspaso.
+- Límite de contexto unknown; quedan pendientes pruebas reales y mejoras detalladas en entrada 017. No declarar finalización integral.
+- Cerrar supervisión y sesión temporal de Continuity solo mediante protocolo existente y recibo verificable. No cerrar agentes ni otras conversaciones.
+- Próxima sesión del proyecto: retomar benchmark de fase 0 según plan y presupuesto aprobado por JP. Revisar con Cat la candidata y compactar estas notas conservando historial en kit-bitacora.md.
+
 ## Regla principal de continuidad operativa — instrucción de JP, 2026-12-05
 
 - Mientras exista un objetivo autorizado pendiente, cada respuesta debe avanzar al siguiente paso seguro disponible.
