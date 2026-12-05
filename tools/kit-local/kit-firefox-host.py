@@ -12,7 +12,7 @@ DISPATCH_READY_RE = re.compile('<<<KIT-DISPATCH-READY K-E[0-9]{3,8} eyes-[a-f0-9
 
 UPDATE_RE = re.compile(r'<<<KIT-UPDATE (0\.3\.0-pre2\.36\.[1-9][0-9]{0,3}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
 
-DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.46-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
+DOWNLOAD_RE = re.compile(r'<<<KIT-DOWNLOAD (kit-local-pre2\.36\.47-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>')
 
 
 MICHI_MERGE_RE = re.compile(r'<<<KIT-MERGE ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64})>>>')
@@ -448,8 +448,25 @@ def michi31_desktop_probe(db, target, m):
     return {'ok': True, 'state': state}
 
 
+
+def michi46_observe(db,target,m):
+    if not target or canonical(m.get('url'))!=target:return {'ok':False}
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='michi43_session'").fetchone():return {'ok':True,'stored':False}
+    row=db.execute('SELECT id,target FROM michi43_session WHERE slot=1').fetchone()
+    if not row or row[1]!=target:return {'ok':True,'stored':False}
+    epoch=db.execute("SELECT value FROM settings WHERE key='michi40_binding_epoch'").fetchone()
+    if not epoch or not re.fullmatch(r'[a-f0-9]{32}',epoch[0]):return {'ok':False}
+    code,turns=m.get('code'),m.get('turns')
+    if code not in ('legacy','ambiguous','generating','empty_response','incomplete','unarmed','armed','no_block','ready_block','multiple_blocks','submission_started') or type(turns) is not int or not 0<=turns<=2048:return {'ok':False}
+    db.execute("CREATE TABLE IF NOT EXISTS michi46_probe (session TEXT PRIMARY KEY,epoch TEXT NOT NULL,code TEXT NOT NULL,turns INTEGER NOT NULL,at REAL NOT NULL)")
+    now=time.time();prev=db.execute('SELECT epoch,at FROM michi46_probe WHERE session=?',(row[0],)).fetchone()
+    if prev and prev[0]==epoch[0] and 0<=now-prev[1]<10:return {'ok':True,'stored':False}
+    db.execute('INSERT OR REPLACE INTO michi46_probe VALUES (?,?,?,?,?)',(row[0],epoch[0],code,turns,now))
+    return {'ok':True,'stored':True}
+
 def handle(db, m):
     op = m.get('op')
+    if op=='continuityObserve' and not db.in_transaction:db.execute('BEGIN IMMEDIATE')
     if op in ('watchdogStart','watchdogStop','watchdogObserve','watchdogEmit') and not db.in_transaction:
         db.execute('BEGIN IMMEDIATE')
     if op in ('claim','finish','confirmSeen','bind','unbind','focusRequest','submitBlock','validatorError','captureReady','desktopProbe','desktopClear','downloadClaim','reloadPoll','reloadClaim','reloadConfirm') and not db.in_transaction:
@@ -457,6 +474,7 @@ def handle(db, m):
     target = db.execute("SELECT value FROM settings WHERE key='target'").fetchone()
     target = target[0] if target else None
     if op in ('watchdogStart','watchdogStop','watchdogObserve','watchdogEmit'): return michi26_watchdog(db,target,m)
+    if op=='continuityObserve':return michi46_observe(db,target,m)
     if op in ('desktopProbe','desktopClear'): return michi31_desktop_probe(db,target,m)
     if op == 'bind':
         db.execute("INSERT OR REPLACE INTO settings VALUES ('michi40_binding_epoch',?)",(os.urandom(16).hex(),))
@@ -496,7 +514,7 @@ def handle(db, m):
         if not target or canonical(m.get('url'))!=target: raise ValueError('Chat distinto')
         id_,raw=m.get('id'),m.get('payload')
         if not isinstance(id_,str) or not re.fullmatch(r'op-[a-f0-9-]{36}',id_) or not isinstance(raw,str) or not 0<len(raw.encode())<=2*1024*1024 or '\x00' in raw: raise ValueError('Solicitud inválida')
-        if not (raw=='<<<KIT-CONTINUITY-WATCH>>>' or re.fullmatch(r'<<<KIT-CONTINUITY-CHECKPOINT (\{[^\r\n]{1,8192}\})>>>',raw) or re.fullmatch(r'<<<KIT-CONTINUITY-RESTORE [a-f0-9]{32} [a-f0-9]{64}>>>',raw) or raw in ('<<<KIT-CONTINUITY-START>>>','<<<KIT-CONTINUITY-STATUS>>>') or re.fullmatch(r'<<<KIT-CONTINUITY-END [a-f0-9]{32} [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-PR-RECOVERY-RECONCILE ([a-f0-9]{32})>>>',raw) or raw=='<<<KIT-PR-RECOVERY-STATUS>>>' or re.fullmatch(r'<<<KIT-PR-RECOVER ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64}) ([a-f0-9]{32})>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-DIAG (?:unit:kit-local|unit:pipewire|unit:pipewire-pulse|unit:wireplumber|unit:xdg-desktop-portal|unit:xdg-desktop-portal-kde|unit:plasma-kwin_wayland|pkg:firefox|pkg:kwin|pkg:plasma-workspace|pkg:pipewire|pkg:pipewire-pulse|pkg:wireplumber|pkg:xdg-desktop-portal|pkg:xdg-desktop-portal-kde|pkg:gst-plugin-pipewire|pkg:python|pkg:python-dbus|pkg:python-gobject|pkg:gstreamer|pkg:bubblewrap|pkg:systemd|pkg:git|pkg:github-cli|pkg:nodejs|pkg:konsole|disk:kit)(?:,(?:unit:kit-local|unit:pipewire|unit:pipewire-pulse|unit:wireplumber|unit:xdg-desktop-portal|unit:xdg-desktop-portal-kde|unit:plasma-kwin_wayland|pkg:firefox|pkg:kwin|pkg:plasma-workspace|pkg:pipewire|pkg:pipewire-pulse|pkg:wireplumber|pkg:xdg-desktop-portal|pkg:xdg-desktop-portal-kde|pkg:gst-plugin-pipewire|pkg:python|pkg:python-dbus|pkg:python-gobject|pkg:gstreamer|pkg:bubblewrap|pkg:systemd|pkg:git|pkg:github-cli|pkg:nodejs|pkg:konsole|disk:kit)){0,3}>>>',raw) or re.fullmatch(r'<<<KIT-AUDIO-START (pipewire|pipewire-pulse|wireplumber) [a-f0-9]{32}>>>',raw) or re.fullmatch(r'<<<KIT-LOCAL-FIX-MODE (native-host|manifest|content|background) [a-f0-9]{32}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-LAB [a-f0-9]{40} [a-f0-9]{32} [A-Za-z0-9_-]{2,4096}>>>',raw) or raw in REMOTE_COMMANDS or raw==MICHI31_REVISION_STATUS or MICHI31_REVISION_RE.fullmatch(raw) or MICHI31_RECONCILE_RE.fullmatch(raw) or raw=='<<<KIT-EXEC-STATUS>>>' or re.fullmatch(r'<<<KIT-EXEC-PLAN PR-RECOVER [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-APPLY [a-f0-9]{64}>>>',raw) or raw == "<<<KIT-DOWNLOAD-ARM>>>" or raw == "<<<KIT-WATCHDOG-STOP>>>" or WATCHDOG_START_RE.fullmatch(raw) or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or MICHI_MERGE_RE.fullmatch(raw) or AGENT_PR_REVIEW_RE.fullmatch(raw) or AGENT_PR_MERGE_RE.fullmatch(raw) or RECOVER_FLOW_RE.fullmatch(raw) or MICHI_RECOVER_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
+        if not (re.fullmatch(r'<<<KIT-CONTINUITY-PREPARE [a-f0-9]{32} [a-f0-9]{64} (preventive|context-reported)>>>',raw) or raw=='<<<KIT-CONTINUITY-WATCH>>>' or re.fullmatch(r'<<<KIT-CONTINUITY-CHECKPOINT (\{[^\r\n]{1,8192}\})>>>',raw) or re.fullmatch(r'<<<KIT-CONTINUITY-RESTORE [a-f0-9]{32} [a-f0-9]{64}>>>',raw) or raw in ('<<<KIT-CONTINUITY-START>>>','<<<KIT-CONTINUITY-STATUS>>>') or re.fullmatch(r'<<<KIT-CONTINUITY-END [a-f0-9]{32} [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-PR-RECOVERY-RECONCILE ([a-f0-9]{32})>>>',raw) or raw=='<<<KIT-PR-RECOVERY-STATUS>>>' or re.fullmatch(r'<<<KIT-PR-RECOVER ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64}) ([a-f0-9]{32})>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-DIAG (?:unit:kit-local|unit:pipewire|unit:pipewire-pulse|unit:wireplumber|unit:xdg-desktop-portal|unit:xdg-desktop-portal-kde|unit:plasma-kwin_wayland|pkg:firefox|pkg:kwin|pkg:plasma-workspace|pkg:pipewire|pkg:pipewire-pulse|pkg:wireplumber|pkg:xdg-desktop-portal|pkg:xdg-desktop-portal-kde|pkg:gst-plugin-pipewire|pkg:python|pkg:python-dbus|pkg:python-gobject|pkg:gstreamer|pkg:bubblewrap|pkg:systemd|pkg:git|pkg:github-cli|pkg:nodejs|pkg:konsole|disk:kit)(?:,(?:unit:kit-local|unit:pipewire|unit:pipewire-pulse|unit:wireplumber|unit:xdg-desktop-portal|unit:xdg-desktop-portal-kde|unit:plasma-kwin_wayland|pkg:firefox|pkg:kwin|pkg:plasma-workspace|pkg:pipewire|pkg:pipewire-pulse|pkg:wireplumber|pkg:xdg-desktop-portal|pkg:xdg-desktop-portal-kde|pkg:gst-plugin-pipewire|pkg:python|pkg:python-dbus|pkg:python-gobject|pkg:gstreamer|pkg:bubblewrap|pkg:systemd|pkg:git|pkg:github-cli|pkg:nodejs|pkg:konsole|disk:kit)){0,3}>>>',raw) or re.fullmatch(r'<<<KIT-AUDIO-START (pipewire|pipewire-pulse|wireplumber) [a-f0-9]{32}>>>',raw) or re.fullmatch(r'<<<KIT-LOCAL-FIX-MODE (native-host|manifest|content|background) [a-f0-9]{32}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-LAB [a-f0-9]{40} [a-f0-9]{32} [A-Za-z0-9_-]{2,4096}>>>',raw) or raw in REMOTE_COMMANDS or raw==MICHI31_REVISION_STATUS or MICHI31_REVISION_RE.fullmatch(raw) or MICHI31_RECONCILE_RE.fullmatch(raw) or raw=='<<<KIT-EXEC-STATUS>>>' or re.fullmatch(r'<<<KIT-EXEC-PLAN PR-RECOVER [a-f0-9]{40}>>>',raw) or re.fullmatch(r'<<<KIT-EXEC-APPLY [a-f0-9]{64}>>>',raw) or raw == "<<<KIT-DOWNLOAD-ARM>>>" or raw == "<<<KIT-WATCHDOG-STOP>>>" or WATCHDOG_START_RE.fullmatch(raw) or UPDATE_RE.fullmatch(raw) or QUEUE_RESOLVE_RE.fullmatch(raw) or MICHI_MERGE_RE.fullmatch(raw) or AGENT_PR_REVIEW_RE.fullmatch(raw) or AGENT_PR_MERGE_RE.fullmatch(raw) or RECOVER_FLOW_RE.fullmatch(raw) or MICHI_RECOVER_RE.fullmatch(raw) or DISPATCH_READY_RE.fullmatch(raw) or raw.startswith('<<<COMMIT kit: ') or raw.startswith('<<<KIT-READ>>>\n')): raise ValueError('Operación no admitida')
         old=db.execute('SELECT target,payload,state FROM outgoing WHERE id=?',(id_,)).fetchone()
         if old:
             if old[0]!=target or (old[1] and old[1]!=raw): raise ValueError('ID reutilizado')
