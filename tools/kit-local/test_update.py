@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.56')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.57')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.56')
+        self.assertEqual(manifest['version'],'0.3.36.57')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.57-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.56-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.58-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.57-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.56',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.57',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.57'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.58'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.56','contentVersion':'0.3.36.56'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.57','contentVersion':'0.3.36.57'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -3968,5 +3968,52 @@ class Michi56BoundedFlow(unittest.TestCase):
         with patch.object(kit,'instances',return_value={'ia-ag1':'agy'}),patch.object(kit,'git',return_value=types.SimpleNamespace(returncode=0,stdout='same')),patch.object(kit,'blob',side_effect=lambda r,s,p:'plan' if p==pp else None),patch.object(kit,'michi18_plan_approved',return_value=True),patch.object(kit,'phase0',return_value={'ia-ag1'}),patch.object(kit,'publication_policy',return_value=(False,3,'exact')):
             result=kit.michi56_rebase_pending(None,'b'*40,p)
             self.assertEqual(result[1],'b'*40);self.assertEqual(result[2],p[2]);self.assertEqual(p[1],'a'*40)
+
+
+
+class Michi57SemanticReceipt(unittest.TestCase):
+    def test_semantic_receipt_exact_identity(self):
+        import shutil
+        if not shutil.which('node'): self.skipTest('node no disponible')
+        js=kit.FIREFOX_FILES['content.js']; helper=js[js.index('function michi57SemanticReceiptCount('):js.index('function matchingUserCount(')]
+        mock=r"""const assert=require('node:assert/strict');
+const transcriptSelector='root', semanticUserSelector='user', semanticTurnSelector='turn', semanticAssistantSelector='assistant', idRE=/^[A-Za-z0-9_-]{8,128}$/;
+const norm=s=>s.replace(/\s+/g,' ').trim(); const markerPrefix=(s,m)=>norm(s||'')===m||norm(s||'').startsWith(m+' ');
+let roots=[], users=[]; const document={querySelectorAll:()=>roots}; const visible=e=>!e.hidden;
+const root={querySelectorAll:()=>users,contains:()=>true};
+function make(key,body,opts={}) {
+  const state={};const turn={parentElement:{closest:()=>null},contains:()=>true,getAttribute:()=>key,querySelectorAll:()=>[u]};
+  const u={innerText:body,textContent:body,hidden:opts.hidden,getAttribute:()=>opts.bad?'wrong':key,querySelector:()=>opts.echo?{}:null,closest:q=>q==='turn'?turn:q==='[data-talvt-turn-state]'?state:null};return u;
+}
+"""
+        checks=r"""
+const m='KITLOCAL-ID: test-123', full=m+'\n\ntexto completo';
+assert.equal(michi57SemanticReceiptCount(full,m,true),null);
+roots=[root]; users=[make('turn-1234',full)];
+assert.equal(michi57SemanticReceiptCount(full,m),1);assert.equal(michi57SemanticReceiptCount(full,m,true),1);
+users=[make('turn-1234',m+' texto')];assert.equal(michi57SemanticReceiptCount(full,m,true),0);
+users=[make('turn-1234',full),make('turn-5678',m)];assert.equal(michi57SemanticReceiptCount(full,m,true),2);
+for(const opts of [{bad:true},{hidden:true},{echo:true}]){users=[make('turn-1234',full,opts)];assert.equal(michi57SemanticReceiptCount(full,m,true),2);}
+roots=[root,root];assert.equal(michi57SemanticReceiptCount(full,m,true),2);
+"""
+        subprocess.run(['node','-e',mock+helper+checks],check=True,timeout=15)
+    def test_reconcile_requires_unique_marker_and_complete_text(self):
+        js=kit.FIREFOX_FILES['content.js'];body=js[js.index('function reconcile('):js.index('let delivering = false')]
+        self.assertIn('michi54ReceivedText(',body)
+    def test_structural_preflight(self):
+        import shutil
+        if not shutil.which('node'): self.skipTest('node no disponible')
+        js=kit.FIREFOX_FILES['content.js']; helper=js[js.index('function isAutoBlock('):js.index('function lastUser(')]
+        mock=r"const assert=require('node:assert/strict');const autoTests=new Set();const dispatchReadyRE=/^never$/;const downloadRE=/^never$/;"
+        checks=r"""
+const base='<<<COMMIT kit: test\n<<<BASE '+'a'.repeat(40)+'\n';const file=p=>'<<<ARCHIVO '+p+'\nx\n>>>FIN\n';
+assert.equal(isAutoBlock(base+file('docs/a.md')),true);
+assert.equal(isAutoBlock(base+file('docs/a.md')+file('docs/a.md')),false);
+const edit='<<<EDIT docs/b.md 0 1 '+'a'.repeat(64)+' '+'b'.repeat(64)+'>>>\n';
+assert.equal(isAutoBlock(base+edit+file('docs/a.md')),false);
+assert.equal(isAutoBlock(base+edit+edit+file('docs/b.md')),false);
+assert.equal(isAutoBlock(base+edit+file('docs/b.md')),true);
+"""
+        subprocess.run(['node','-e',mock+helper+checks],check=True,timeout=15)
 
 if __name__=='__main__': unittest.main(verbosity=2)
