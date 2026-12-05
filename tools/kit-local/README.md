@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.51
+# Kit Local 0.3.0-pre2.36.52
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.51.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.52.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.51 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.52 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -416,3 +416,7 @@ Añade una alternativa limitada a la ruta inicial del proyecto y a un editor con
 ## .51 — Michi Continuity: formato y diagnóstico del protocolo
 
 El recibo de transferencia recuerda el formato exacto de la consulta inicial de estado en un bloque de código independiente. Michi Validator distingue la omisión de ambos delimitadores únicamente para la consulta de estado aislada (MISSING_DELIMITERS); un bloque válido junto con esa consulta incompleta se considera ambiguo. No se amplía la gramática de ejecución, no se corrige ni ejecuta texto ordinario y se conservan las guardas de turno nuevo completo, foco, estabilidad, vinculación y deduplicación. No se añade un disparador de traspaso, ni se detecta el agotamiento del contexto. La observación real del diagnóstico y la causa de otros fallos intermitentes siguen pendientes.
+
+## .52 — Michi Continuity: supervisión con evidencia reciente
+
+La supervisión explícita WATCH conserva su presupuesto de tres activaciones por sesión, una por revisión, un aviso y 30 min de vigencia. Exige muestras de la época actual posteriores al armado y de antigüedad máxima de 45 s, respuesta completa observada y armada sin bloque válido, compositor disponible y ausencia de trabajo local. Reinicia la cuenta al perder esas condiciones, cambiar recuento de turnos o actividad registrada. No se activa por defecto. Las observaciones muestreadas no garantizan ausencia continua de generación. El aviso pide revisar el objetivo, no ejecutar o repetir una operación. El diagnóstico diferencia `unarmed_block` (bloque válido visible sin armado, posiblemente ya procesado), `invalid_block` y `not_ready`; no rearma turnos ni reenvía instrucciones. No certifica agotamiento ni identifica la causa de todos los fallos intermitentes. La validación real queda pendiente.

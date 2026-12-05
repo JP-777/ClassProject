@@ -273,7 +273,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.52-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.53-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -645,11 +645,16 @@ function michi46Probe(m) {
   else if (s.emptyResponse) code='empty_response';
   else if (s.complete && s.body) {
     const a=semanticAuto;
-    const candidates=s.codes.map(codeText).filter(isAutoBlock);
-    if (!a || a.target!==m.target || a.key!==s.key || !a.armed) code='unarmed';
-    else if (a.submission) code='submission_started';
-    else if (candidates.length===0) code='no_block';
+    const raw=s.codes.map(codeText);
+    const candidates=raw.filter(isAutoBlock);
+    const same=a && a.target===m.target && a.key===s.key;
+    // Diagnostic only: a visible block is not evidence of an unexecuted command.
+    if (same && a.submission) code='submission_started';
     else if (candidates.length>1) code='multiple_blocks';
+    else if (michi21Assessment(raw,s.body.innerText)) code='invalid_block';
+    else if (!readyState(m.target).ok || delivering) code='not_ready';
+    else if (!same || !a.armed) code=candidates.length===1?'unarmed_block':'unarmed';
+    else if (candidates.length===0) code='no_block';
     else if (a.candidate) code='ready_block';
     else code='armed';
   }
@@ -751,7 +756,7 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.51'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.52'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
   if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));
