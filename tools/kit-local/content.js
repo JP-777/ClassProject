@@ -226,7 +226,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.49-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.50-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -282,7 +282,7 @@ function michi21Alert(a,m,s,code) {
 
 function isAutoBlock(s) {
   if (/^<<<KIT-CONTINUITY-OPEN [a-f0-9]{32} [a-f0-9]{32}>>>$/.test(s)) return true;
-  if (/^<<<KIT-CONTINUITY-PREPARE [a-f0-9]{32} [a-f0-9]{64} (preventive|context-reported)>>>$/.test(s)) return true;
+  if (/^<<<KIT-CONTINUITY-PREPARE [a-f0-9]{32} [a-f0-9]{64} (preventive|context-reported|composer-probe)>>>$/.test(s)) return true;
   if (s==='<<<KIT-CONTINUITY-WATCH>>>') return true;
   if (/^<<<KIT-CONTINUITY-CHECKPOINT \{[^\r\n]{1,8192}\}>>>$/.test(s) || /^<<<KIT-CONTINUITY-RESTORE [a-f0-9]{32} [a-f0-9]{64}>>>$/.test(s)) return true;
   if (s==='<<<KIT-CONTINUITY-START>>>' || s==='<<<KIT-CONTINUITY-STATUS>>>' || /^<<<KIT-CONTINUITY-END [a-f0-9]{32} [a-f0-9]{40}>>>$/.test(s)) return true;
@@ -634,6 +634,21 @@ function michi47Link(m) {
   if (!readyState(m.target).ok) return {ok:false,code:'SOURCE_NOT_READY'};
   return {ok:true,project};
 }
+// .49: fixed structural counts only. No input value, text, HTML, labels,
+// screenshots, URLs or arbitrary DOM attributes are returned.
+function michi49Composer(m) {
+  if (m.project!==michi47Project(m.source) || michi47Landing()!==m.project || !focusedPage()) return {ok:false};
+  if (document.querySelector(semanticTurnSelector+', [data-message-author-role="user"], [data-message-author-role="assistant"]') || lastUser() || delivering || busy()) return {ok:false};
+  const q=s=>[...document.querySelectorAll(s)];
+  const n=a=>Math.min(32,a.length);
+  const editors=distinctEditors(q(editorSelector));
+  const controls=q(controlSelector).filter(visible);
+  const roots=[...new Set(editors.map(p=>p.closest('fieldset, form, #composer, #thread-bottom, [data-testid="composer"], [data-testid="composer-container"], [class*="ComposerLayoutRoot-"]')).filter(Boolean))];
+  const buttons=[...new Set(roots.flatMap(r=>[...r.querySelectorAll('button,[role="button"]')]))].filter(visible);
+  const send=buttons.filter(b=>sendLabel.test(label(b))||b.getAttribute('data-testid')==='send-button');
+  const p=composerInfo().p;
+  return {ok:true,diagnostic:{editors:n(editors),exact:n(distinctEditors(q(exactSelector).flatMap(p=>[p,...p.querySelectorAll(editorSelector)]))),field:n(distinctEditors(q(fieldEditorSelector))),modern:n(distinctEditors(q(modernSelector))),markdown:n(editors.filter(p=>p.hasAttribute('data-composer-markdown'))),textbox:n(editors.filter(p=>p.getAttribute('role')==='textbox')),textarea:n(editors.filter(p=>p instanceof HTMLTextAreaElement)),disabled:n(editors.filter(editorDisabled)),fieldsets:n(editors.filter(p=>p.closest('fieldset'))),field_root:n(editors.filter(p=>fieldRoot(p))),layout_root:n(editors.filter(p=>p.closest('[class*="ComposerLayoutRoot-"]'))),scoped:n(editors.filter(p=>p.closest(scopeSelector))),controls:n(controls),attach:n(buttons.filter(b=>attachLabel.test(label(b)))),dictate:n(buttons.filter(b=>dictateLabel.test(label(b)))),voice:n(buttons.filter(b=>voiceLabel.test(label(b)))),send:n(send),send_enabled:n(send.filter(b=>!b.disabled&&b.getAttribute('aria-disabled')!=='true')),selected:p?1:0,selected_disabled:p&&editorDisabled(p)?1:0}};
+}
 function michi48LandingProbe(m) {
   if (m.project!==michi47Project(m.source) || michi47Landing()!==m.project) return {ok:false,code:'LANDING_ROUTE_UNKNOWN'};
   if (!focusedPage()) return {ok:false,code:'FOCUS_LOST'};
@@ -686,8 +701,9 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.48'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.49'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
+  if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));
   if (m.op === 'continuityBootstrap') return michi47Bootstrap(m);
   if (m.op === 'continuityVerify') return Promise.resolve(michi47Verify(m));

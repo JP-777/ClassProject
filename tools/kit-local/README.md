@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.48
+# Kit Local 0.3.0-pre2.36.49
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.48.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.49.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.48 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.49 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -402,3 +402,8 @@ El monitor revalida el plan, la época, checkpoint y colas antes de cambiar vín
 Sustituye la dependencia de un enlace visible exacto en .47 por una derivación acotada de `/g/ID/project` desde la URL canónica de la conversación vinculada. Se mantiene la verificación independiente de la página de proyecto, editor vacío, foco real, ausencia de vueltas previas, marca única y destino nuevo del mismo proyecto. No se envía contexto antes de verificar el destino. No se usan APIs privadas ni se eluden límites. La ruta derivada requiere validación real de interfaz.
 
 Los fallos de origen y de destino inicial se distinguen mediante códigos fijos, sin capturar texto ni borradores. El plan ya asociado a una apertura aparece `in_use` o `consumed` y no ofrece nonce reutilizable. Una nueva preparación explícita, solo tras resolver todas las barreras y sin apertura activa, genera otro nonce incluso con el mismo checkpoint. No hay reintento automático ni cierre de pestañas.
+
+
+## .49 — Michi Composer: diagnóstico estructural
+
+Preparar con el motivo `composer-probe` y utilizar la apertura normal con el nuevo nonce. Abre una sola pestaña del mismo proyecto, observa dos recuentos estructurales iguales y devuelve únicamente campos numéricos acotados. No introduce texto, pulsa Enviar ni transfiere el vínculo; el host rechaza resultados VERIFIED para esta modalidad y el monitor bloquea la transferencia incluso ante un candidato inválido. Se consume el plan, la sesión original sigue activa y puede quedar abierta una pestaña de diagnóstico. No se leen valores de editores, texto, HTML, atributos arbitrarios ni URLs en la evidencia. El resultado no prueba que un editor sea seguro para escribir. El diagnóstico real es requisito previo para modificar selectores.
