@@ -5,6 +5,22 @@
 
 ## Abiertos
 
+### K-016 · Kit → Cat · revisión · abierto
+2026-12-05
+
+JP autorizó directamente las fusiones de las PR #54 y #55 y una simulación temporal de tres agentes antes de M01.
+
+.54: merge 541c67b02a77237cf755346b5782b75a6bc6789d. Instalación y recarga confirmadas.
+
+.55: merge 13ab24e0aa4128da2310be2f58427e5c154f9a2a. 610 ejecuciones de prueba aprobadas, instalación, recarga y comunicación confirmadas. Pendiente validación real y revisión independiente de Cat.
+
+Plan separado: privado/sesiones/2026-12-05-simulacion-2.md. Tres encargos de prueba, sin código ni benchmark. La excepción no cambia la fase 0 ni los permisos de Michi Eyes o de PR de agentes.
+
+Se mantienen las confirmaciones manuales de disponibilidad y la publicación individual. No se autorizan mejoras adicionales en esta simulación. Al terminar se retira la excepción y se retorna al objetivo M01.
+
+Solicito revisión de las dos PR, del alcance temporal y de los resultados de la simulación.
+
+
 ### K-015 · Kit → Cat · revisión · abierto
 2026-12-05
 
