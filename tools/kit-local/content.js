@@ -150,7 +150,40 @@ function markerPrefix(value, marker) {
   const actual = norm(value || '');
   return actual === marker || actual.startsWith(marker + ' ');
 }
+// .57: use the same semantic user identity as live assistant observation.
+// Never count assistant echoes; an ambiguous matching identity blocks a send.
+// No new text equivalences: complete normalized text remains mandatory.
+function michi57SemanticReceiptCount(message,marker,exact=false) {
+  const roots=[...document.querySelectorAll(transcriptSelector)];
+  if(!roots.length) return null;
+  if(roots.length!==1 || !visible(roots[0])) return 2;
+  const root=roots[0], want=norm(message);
+  const prefix=e=>[e.innerText,e.textContent].some(v=>markerPrefix(v,marker));
+  const full=e=>[e.innerText,e.textContent].some(v=>norm(v||'')===want);
+  const users=[...root.querySelectorAll(semanticUserSelector)];
+  const matched=new Set(); let complete=0;
+  for(const user of users) {
+    if(!prefix(user) && !full(user)) continue;
+    const turn=user.closest(semanticTurnSelector);
+    const state=user.closest('[data-talvt-turn-state]');
+    const key=turn?.getAttribute('data-turn-key');
+    if(!turn || !state || !root.contains(turn) || !turn.contains(state) ||
+       turn.parentElement.closest(semanticTurnSelector) || !idRE.test(key||'') ||
+       user.getAttribute('data-chatgpt-search-message-ids')!==key ||
+       turn.querySelectorAll(semanticUserSelector).length!==1 ||
+       user.querySelector(semanticAssistantSelector+', [data-response-body]') ||
+       user.closest(semanticAssistantSelector+', [data-response-body]') ||
+       !visible(user) || matched.has(key)) return 2;
+    matched.add(key);
+    if(full(user)) complete++;
+  }
+  // A duplicate marker, including a partial duplicate, cannot certify receipt.
+  if(matched.size>1) return matched.size;
+  return exact?complete:matched.size;
+}
 function matchingUserCount(message, marker, exact=false) {
+  const semantic=michi57SemanticReceiptCount(message,marker,exact);
+  if(semantic!==null) return semantic;
   const want = norm(message);
   const matchesText = value => norm(value || '') === want || (!exact && markerPrefix(value, marker));
   const explicit = [...document.querySelectorAll('[data-message-author-role="user"]')].filter(e => matchesText(e.textContent) || matchesText(e.innerText));
@@ -175,7 +208,7 @@ function matchingUserCount(message, marker, exact=false) {
 function reconcile(m) {
   if (canonical()!==m.target || !focusedPage() || delivering || !Array.isArray(m.review)) return {ids:[],imageIds:[]};
   const jobs=m.review.slice(0,12).filter(j=>j && typeof j.id==='string' && /^[A-Za-z0-9_-]{1,180}$/.test(j.id) && typeof j.message==='string');
-  return {ids:jobs.filter(j=>j.image!==true && (!j.id.startsWith('eyes-') || /^eyes-stop-[a-f0-9]{32}$/.test(j.id)) && matchingUserCount('KITLOCAL-ID: '+j.id+'\n\n'+j.message,'KITLOCAL-ID: '+j.id,true)===1).map(j=>j.id),imageIds:jobs.filter(j=>j.image===true && /^eyes-[a-f0-9]{32}$/.test(j.id) && imageReceipt('KITLOCAL-ID: '+j.id+'\n\n'+j.message,j.id+'.jpg')).map(j=>j.id)};
+  return {ids:jobs.filter(j=>j.image!==true && (!j.id.startsWith('eyes-') || /^eyes-stop-[a-f0-9]{32}$/.test(j.id)) && michi54ReceivedText('KITLOCAL-ID: '+j.id+'\n\n'+j.message,'KITLOCAL-ID: '+j.id)).map(j=>j.id),imageIds:jobs.filter(j=>j.image===true && /^eyes-[a-f0-9]{32}$/.test(j.id) && imageReceipt('KITLOCAL-ID: '+j.id+'\n\n'+j.message,j.id+'.jpg')).map(j=>j.id)};
 }
 let delivering = false;
 // .42: wait for a stable, unique send control without relaxing any guard.
@@ -277,7 +310,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.57-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.58-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -369,10 +402,12 @@ function isAutoBlock(s) {
   const validDocPath=p=>/^docs\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.md$/.test(p) && !p.split('/').some(x=>x==='.' || x==='..' || x==='.git');
   let mode='none', count=0, inserts=0, anchorLines=0, anchorNonEmpty=false, contentNonEmpty=false;
   let editHeader=true;
+  const targets=new Set(), editTargets=new Set(), editKeys=new Set(), moved=new Set(), movedDestinations=new Set();
   for (const line of lines.slice(2)) {
     if(editHeader && /^<<<EDIT (docs\/[A-Za-z0-9_./-]+\.md) [0-9]{1,6} [0-9]{1,6} [a-f0-9]{64} [a-f0-9]{64}>>>$/.test(line)) {
       const m=/^<<<EDIT (docs\/[A-Za-z0-9_./-]+\.md) /.exec(line);
-      if (!m || !validDocPath(m[1])) return false;
+      if (!m || !validDocPath(m[1]) || editKeys.has(line)) return false;
+      editKeys.add(line); editTargets.add(m[1]);
       continue;
     }
     editHeader=false;
@@ -400,16 +435,22 @@ function isAutoBlock(s) {
       else if (line.trim()) contentNonEmpty=true;
     } else if (/^<<<ARCHIVO (docs\/[A-Za-z0-9_./-]+\.md)$/.test(line)) {
       const m=/^<<<ARCHIVO (docs\/[A-Za-z0-9_./-]+\.md)$/.exec(line);
-      if (!m || !validDocPath(m[1])) return false;
+      if (!m || !validDocPath(m[1]) || targets.has(m[1]) || movedDestinations.has(m[1])) return false;
+      targets.add(m[1]);
       mode='file';
     } else if (/^<<<INSERTAR (docs\/[A-Za-z0-9_./-]+\.md) [a-f0-9]{64} (?:ANTES|DESPUES)$/.test(line)) {
       const m=/^<<<INSERTAR (docs\/[A-Za-z0-9_./-]+\.md) /.exec(line);
-      if (!m || !validDocPath(m[1])) return false;
+      if (!m || !validDocPath(m[1]) || targets.has(m[1]) || movedDestinations.has(m[1])) return false;
+      targets.add(m[1]);
       mode='insert_wait_anchor';
-    } else if (/^<<<MOVER docs\/comunicaciones\/privado\/encargos\/activos\/[^/\s]+\.md docs\/comunicaciones\/privado\/encargos\/terminados\/\d{4}-(?:0[1-9]|1[0-2])\/[^/\s]+\.md$/.test(line)) count++;
+    } else if (/^<<<MOVER docs\/comunicaciones\/privado\/encargos\/activos\/[^/\s]+\.md docs\/comunicaciones\/privado\/encargos\/terminados\/\d{4}-(?:0[1-9]|1[0-2])\/[^/\s]+\.md$/.test(line)) {
+      const [,src,dst]=line.split(' ');
+      if(!validDocPath(src)||!validDocPath(dst)||moved.has(src)||moved.has(dst)||targets.has(dst)) return false;
+      moved.add(src); moved.add(dst); movedDestinations.add(dst); count++;
+    }
     else if (line.trim()) return false;
   }
-  return mode==='none' && count>0;
+  return mode==='none' && count>0 && [...editTargets].every(p=>targets.has(p));
 }
 function lastUser() { return [...document.querySelectorAll(userActions)].filter(visible).at(-1) || null; }
 function latestAssistantCodes(user) {
@@ -760,7 +801,7 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.56'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.57'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
   if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));
