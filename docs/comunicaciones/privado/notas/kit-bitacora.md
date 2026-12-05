@@ -228,3 +228,29 @@ Requerir identidad exacta del candidato, comprobación de HEAD, base, SHA256, al
 La recuperación deberá respetar las verificaciones de Merge y Update existentes. Probar primero mediante bases temporales y casos controlados.
 
 Continuar después con los pendientes de la entrada 001 que todavía no estén validados. No cambiar la fase 0, los encargos ni decisiones registradas. C-E003 sigue pendiente de aceptación final por Cat.
+
+## Entrada 003 — 2026-12-04 — Michi Recovery .40
+
+PR #40.
+Head: 5ec18f50406424a68196fca01c5b765958f7d8a3.
+Base: 92c6e5b256b0f745fddceda854f924d723830f24.
+Merge: d03ec8e82db20c42012b98c19b429d912fdaf361.
+SHA256: 894e1bf8cee2a4cd84ad755158d0db19b3c27870e25c8206e8afc4867e4dc0f1.
+
+Michi Recovery implementa recuperación de candidatas registradas entre conversaciones del mismo proyecto. Verifica identidad, cadena de commits, SHA256, componentes integrados y estado remoto. Nueva confirmación cancelable de 30 segundos y época de vinculación. Transición atómica de registros y conservación de historial, entregas y autorizaciones anteriores.
+
+Pruebas aisladas: 16 de estabilidad y 217 de actualización por cada uno de los dos entornos; 466 ejecuciones aprobadas. Sintaxis JavaScript verificada.
+
+Revisión de Kit: identidad, alcance de seis archivos y hash del instalador comprobados independientemente en GitHub. No se repitieron las suites completas ni la comparación individual de todos los componentes integrados.
+
+Ciclo completo sin intervención manual de JP: descarga, Build, publicación, PR, Merge, Update y Reload.
+
+Ida y vuelta confirmada: test-f37b907d9fcf4f0c96026cf5159105d6.
+
+Consulta real de Recovery: michi-query-b43bbeec9b4f4bdc989a8ed99d983fd0. Sin candidatas ni intentos pendientes. Consulta validada; recuperación efectiva todavía no probada.
+
+Limitación identificada: una interrupción abrupta puede dejar una recuperación pendiente bloqueada. Siguiente mejora: conciliación controlada que compruebe el estado de la transacción y preserve las barreras contra repetición y traslado de permisos.
+
+Validar Recovery con una candidata posterior real y cambio de conversación autorizado. No manipular registros históricos ni generar evidencias artificiales.
+
+Mantener los demás pendientes de las entradas anteriores y la revisión de Cat. No cambiar fase ni encargos.

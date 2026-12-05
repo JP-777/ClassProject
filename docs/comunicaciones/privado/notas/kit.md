@@ -1,5 +1,14 @@
 # Notas de contexto de Kit
 
+## Actualización de continuidad — Kit Local .40
+- .40 instalada, extensión 0.3.36.40 y comunicación bidireccional confirmadas.
+- PR #40 merge d03ec8e82db20c42012b98c19b429d912fdaf361. SHA256 894e1bf8cee2a4cd84ad755158d0db19b3c27870e25c8206e8afc4867e4dc0f1.
+- 466 ejecuciones de prueba aprobadas; actualización completa sin intervención manual.
+- Michi Recovery: consulta real operativa; traspaso efectivo pendiente.
+- Leer entrada 003 de kit-bitacora.md.
+- Siguiente .41: conciliación de recuperaciones interrumpidas y validación con candidata real.
+- Conservar demás pendientes. No declarar autonomía integral ni cambiar fase 0, encargos o decisiones de Cat.
+
 ## Actualización de continuidad — 2026-12-04, 21:02
 - Nuevo chat vinculado; Kit Local .39 instalado, extensión 0.3.36.39 y comunicación confirmadas.
 - PR #39 merge 6917c2b45f117db1d94b2f4053e1b2a58dc1ac2b. SHA256 57adb8bbb5be9fbdce15500b9e573ab5331a68c694d430a2d8014d306866748d.
