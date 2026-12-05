@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.53')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.54')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.53')
+        self.assertEqual(manifest['version'],'0.3.36.54')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.54-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.53-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.55-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.54-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.53',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.54',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.54'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.55'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.53','contentVersion':'0.3.36.53'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.54','contentVersion':'0.3.36.54'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -3872,5 +3872,33 @@ class Michi53CloseDiagnostic(unittest.TestCase):
         self.assertEqual(result,{'konsole':'verified','foreground_pid_method':'advertised'})
         self.assertEqual(run.call_count,2)
         self.assertEqual(run.call_args.args[0][-1],'org.freedesktop.DBus.Introspectable.Introspect')
+
+
+
+class Michi54TextReceipt(unittest.TestCase):
+    def test_partial_and_duplicate_receipts_never_confirm(self):
+        import shutil
+        if not shutil.which('node'): self.skipTest('node no disponible')
+        js=kit.FIREFOX_FILES['content.js']
+        helper=js[js.index('function michi54ReceivedText('):js.index('async function deliver(m)')]
+        mock=r"""const assert=require('node:assert/strict');
+let prefix=0,exact=0;
+const matchingUserCount=(m,k,isExact=false)=>isExact?exact:prefix;
+"""
+        checks=r"""
+for(const [p,e,want] of [[0,0,false],[1,0,false],[1,1,true],[2,1,false],[2,2,false],[0,1,false],[1,2,false]]) {
+  prefix=p;exact=e;assert.equal(michi54ReceivedText('full body','marker'),want);
+}
+"""
+        subprocess.run(['node','-e',mock+helper+checks],check=True,timeout=15)
+    def test_postclick_uses_complete_receipt_without_replay(self):
+        js=kit.FIREFOX_FILES['content.js']
+        body=js[js.index('async function deliver(m)'):js.index('// Autocopy is deliberately restricted')]
+        self.assertEqual(body.count('button.click()'),1)
+        after=body[body.index('button.click()'):]
+        self.assertIn('michi54ReceivedText(m.message,marker)',after)
+        self.assertNotIn('matchingUserCount(m.message, marker) > previous',after)
+        self.assertIn("state:'uncertain'",after)
+        self.assertIn('no repetir',after)
 
 if __name__=='__main__': unittest.main(verbosity=2)
