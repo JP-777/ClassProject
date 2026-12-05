@@ -1554,28 +1554,28 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.43')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.44')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.43')
+        self.assertEqual(manifest['version'],'0.3.36.44')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.44-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.43-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.45-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.44-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.43',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.44',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.44'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.45'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.43','contentVersion':'0.3.36.43'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.44','contentVersion':'0.3.36.44'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps({'target':NEW,'lease':str(uuid.uuid4()),'seconds':30,'boot':'b','expires':9999999999,'mode':'development','scope':None}),))
-            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':43,'expires':9999999999,'remaining':2,'boot':'b'}),))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':44,'expires':9999999999,'remaining':2,'boot':'b'}),))
             d.execute("INSERT OR REPLACE INTO dispatch_review VALUES ('K-E018','ia-ag1','nuevo','0','old',?,'pending',NULL,NULL,NULL)",(NEW,))
         kit.AUTO_EYES.update({'portal':{'restore_token':'secret-token'},'lease':'old-lease'})
         with contextlib.ExitStack() as st:
@@ -3411,6 +3411,57 @@ class Michi43Continuity(unittest.TestCase):
         with contextlib.closing(host.db_open()) as d,d:
             with self.assertRaises(ValueError):host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':raw+'\nls'})
             self.assertTrue(host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':raw})['ok'])
+
+
+
+class Michi44Checkpoint(unittest.TestCase):
+    setUp=Michi43Continuity.setUp
+    bind=Michi43Continuity.bind
+    rows=Michi43Continuity.rows
+    def checkpoint(self,notes='Datos de prueba'):
+        return kit.michi44_save(NEW,json.dumps({'objective':'Continuar .44','next':'Verificar estado','notes':notes}))
+    def clear_queue(self):
+        with contextlib.closing(kit.delivery_db()) as d,d:d.execute("UPDATE jobs SET state='submitted' WHERE state='pending'")
+    def test_checkpoint_replaces_and_is_idempotent(self):
+        a=self.checkpoint();b=self.checkpoint();c=self.checkpoint('Cambio')
+        self.assertEqual(a,b);self.assertEqual(c['revision'],2);self.assertNotEqual(c['sha256'],a['sha256']);self.assertEqual(self.rows('SELECT count(*) FROM michi44_checkpoint'),[(1,)])
+        self.bind(OLD)
+        with self.assertRaises(kit.KitError):kit.michi44_save(OLD,'{"objective":"a","next":"b","notes":"c"}')
+    def test_checkpoint_bounds_and_grammar(self):
+        for raw in ('{"objective":"x","next":"y","notes":"<<<KIT-TEST>>>"}', '{"objective":"x","objective":"y","next":"z","notes":""}',json.dumps({'objective':'x','next':'y','notes':'é'*3000}),'{"objective":"x","next":"y","notes":"ghp_abc123"}'):
+            with self.assertRaises((kit.KitError,ValueError)):kit.michi44_save(NEW,raw)
+        self.assertEqual(self.rows('SELECT * FROM michi44_checkpoint'),[])
+        cmd='<<<KIT-CONTINUITY-CHECKPOINT {"objective":"x","next":"y","notes":""}>>>'
+        self.assertTrue(kit.michi44_request(cmd));self.assertFalse(kit.allowed_request(cmd));self.assertFalse(kit.michi44_request(cmd+'\nls'))
+        with contextlib.closing(host.db_open()) as d,d:self.assertTrue(host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':cmd})['ok'])
+    def test_restore_same_project_no_owner_transfer_and_scrub(self):
+        cp=self.checkpoint('Nota temporal');self.clear_queue();self.bind(OLD)
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            self.assertEqual(kit.michi43_status_data(d,OLD)['checkpoint']['sha256'],cp['sha256'])
+        with patch.object(kit,'timed_dialog',return_value=True) as dialog:
+            ident=kit.michi44_restore(OLD,self.ident,cp['sha256']);self.assertEqual(dialog.call_args.kwargs['seconds'],30)
+        self.assertEqual(self.rows('SELECT target FROM michi43_session'),[(NEW,)])
+        self.assertIn('Nota temporal',self.rows('SELECT message FROM jobs WHERE id=?',(ident,))[0][0])
+        self.assertEqual(self.rows('SELECT count(*) FROM michi44_delivery'),[(1,)])
+        with contextlib.closing(kit.delivery_db()) as d,d:d.execute("UPDATE jobs SET state='uncertain' WHERE id=?",(ident,))
+        self.assertIn('Nota temporal',self.rows('SELECT message FROM jobs WHERE id=?',(ident,))[0][0])
+        self.bind(NEW)
+        with self.assertRaises(kit.KitError):kit.michi43_end(NEW,self.ident,COMMIT)
+        with contextlib.closing(kit.delivery_db()) as d,d:d.execute("UPDATE jobs SET state='submitted' WHERE id=?",(ident,))
+        self.assertNotIn('Nota temporal',self.rows('SELECT message FROM jobs WHERE id=?',(ident,))[0][0]);self.assertEqual(self.rows('SELECT * FROM michi44_delivery'),[])
+    def test_restore_wrong_project_hash_and_changed_epoch(self):
+        cp=self.checkpoint();self.clear_queue();self.bind(OLD.replace('/g/','/g/different-'))
+        with self.assertRaises(kit.KitError):kit.michi44_restore(OLD.replace('/g/','/g/different-'),self.ident,cp['sha256'])
+        self.bind(OLD)
+        with self.assertRaises(kit.KitError):kit.michi44_restore(OLD,self.ident,'f'*64)
+        def rebind(*a,**kw):self.bind(NEW);self.bind(OLD);return True
+        with patch.object(kit,'timed_dialog',side_effect=rebind):
+            with self.assertRaises(kit.KitError):kit.michi44_restore(OLD,self.ident,cp['sha256'])
+        self.assertEqual(self.rows('SELECT * FROM michi44_delivery'),[])
+    def test_checkpoint_close_preserves_operational_history(self):
+        self.checkpoint();self.clear_queue()
+        with patch.object(kit,'refresh_agents',return_value=(None,COMMIT)),patch.object(kit,'blob',return_value='Continuity-Session: '+self.ident+'\n'),patch.object(kit,'timed_dialog',return_value=True):kit.michi43_end(NEW,self.ident,COMMIT)
+        self.assertEqual(self.rows('SELECT * FROM michi44_checkpoint'),[]);self.assertEqual(self.rows('SELECT * FROM michi43_session'),[]);self.assertTrue(self.rows("SELECT id FROM jobs WHERE id GLOB 'continuity-checkpoint-*'"))
 
 
 if __name__=='__main__': unittest.main(verbosity=2)

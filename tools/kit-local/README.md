@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.43
+# Kit Local 0.3.0-pre2.36.44
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.43.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.44.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.43 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.44 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -365,3 +365,12 @@ La entrega de texto espera hasta 50 observaciones separadas por 120 ms (antes 25
 Primera etapa, no traspaso automático. `KIT-CONTINUITY-START` (solo conversación de proyecto vinculada, confirmación cancelable de 15 s) abre un único índice de sesión, sin importar historial previo. `KIT-CONTINUITY-STATUS` informa estado, ID propio, conteos y desbordamiento; otro chat solo recibe held_other_chat. No inicia otra sesión ni cambia vínculo. Las solicitudes y recibos nuevos del propietario se indexan automáticamente por identificador y estado mediante triggers SQLite; el límite de 2048 señala overflow sin interrumpir operaciones ni eliminar evidencias previas. No copia payload, texto libre, imágenes, credenciales, tokens, notas brutas ni historial de otros chats; los registros operativos originales permanecen intactos. Reinicios y desvinculación no eliminan el índice. No se activa por defecto.
 
 Para cierre, documentar resultados en `docs/comunicaciones/privado/notas/kit-bitacora.md` con una línea única `Continuity-Session: ID` y publicar; resolver operaciones pendientes o inciertas, finalizar permisos de trabajo si corresponde, y emitir `KIT-CONTINUITY-END ID MAIN_SHA`. Verifica main y marcador antes y después de confirmación cancelable de 15 s, bloqueos, propietario y época. Elimina únicamente las filas del índice y sesión de forma atómica; conserva trabajos, solicitudes, recibos y auditorías originales. No se afirma borrado forense del archivo SQLite. No se cierra por agotar chat ni por reinicio. El registro conversacional, checkpoints, recuperación del índice desde otro chat, detección de límite y apertura/vinculación automática quedan para versiones posteriores. No se resuelve todavía el fallo de vinculación real de .42.
+
+
+## .44 — Michi Continuity: checkpoint temporal y lectura de contexto
+
+Mantiene la sesión .43 durante la actualización. `KIT-CONTINUITY-CHECKPOINT {"objective":"...","next":"...","notes":"..."}` (JSON en una línea, tres campos exactos, propietario de sesión activa) sustituye un único checkpoint local. Objetivo y siguiente paso obligatorios; límites UTF-8 1024/2048/4096 bytes y 8192 bytes de JSON. No incluir secretos, bloques ejecutables, transcripciones completas ni datos ajenos. Rechaza claves duplicadas y algunos patrones reconocibles de secretos, sin prometer detección universal. Repetición idéntica conserva revisión y hash. El estado añade identidad del checkpoint para su recuperación.
+
+`KIT-CONTINUITY-RESTORE SESSION SHA256` recupera notas explícitas y metadatos actuales de eventos (hasta 32 recientes y 32 abiertos, conteos y omisiones). Valida identidad, hash, ámbito y cola del destino. Otro chat del mismo proyecto requiere confirmación local cancelable de 30 s con foco y revalidación de época y propietario. No reasigna sesión, no crea chat, no ejecuta historial ni traslada permisos. El resultado es JSON de datos con ángulos escapados, una única entrega acotada. No copia cuerpos de recibos, imágenes, payloads históricos, URLs ni tokens. Los estados operativos no prueban efectos externos; contrastar main y recibos originales.
+
+Solo una entrega de contexto pendiente; al confirmar submitted o cancelled se retira su cuerpo de la cola local conservando estado e ID. No se reenvían entregas inciertas ni se eliminan antes de resolverlas. El cierre documentado de .43 bloquea entregas de contexto sin resolver y elimina el checkpoint en la misma transacción que el índice. Esto no elimina mensajes ya enviados a ChatGPT ni garantiza borrado forense de SQLite. La captura automática de mensajes, detección del límite, nueva vinculación y supervisión de progreso siguen pendientes. No altera autorizaciones existentes ni resuelve la incidencia intermitente de reconocimiento de comandos.
