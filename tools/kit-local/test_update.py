@@ -1554,28 +1554,28 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.39')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.40')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.39')
+        self.assertEqual(manifest['version'],'0.3.36.40')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.40-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.39-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.41-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.40-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.39',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.40',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.40'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.41'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.39','contentVersion':'0.3.36.39'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.40','contentVersion':'0.3.36.40'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps({'target':NEW,'lease':str(uuid.uuid4()),'seconds':30,'boot':'b','expires':9999999999,'mode':'development','scope':None}),))
-            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':39,'expires':9999999999,'remaining':2,'boot':'b'}),))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':40,'expires':9999999999,'remaining':2,'boot':'b'}),))
             d.execute("INSERT OR REPLACE INTO dispatch_review VALUES ('K-E018','ia-ag1','nuevo','0','old',?,'pending',NULL,NULL,NULL)",(NEW,))
         kit.AUTO_EYES.update({'portal':{'restore_token':'secret-token'},'lease':'old-lease'})
         with contextlib.ExitStack() as st:
@@ -3119,6 +3119,84 @@ class Michi39Diagnostics(unittest.TestCase):
         with patch.object(kit,'run',return_value=types.SimpleNamespace(returncode=0,stdout='LoadState=not-found\nActiveState=inactive\n')):
             result=kit.michi39_unit('xdg-desktop-portal-kde')
         self.assertEqual(result['status'],'ok');self.assertEqual(result['properties']['LoadState'],'not-found');self.assertEqual(result['properties']['ActiveState'],'inactive');self.assertEqual(result['properties']['NRestarts'],'unknown')
+
+
+
+class Michi40Recovery(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        for obj,name,value in ((kit,'DATA',pathlib.Path(self.tmp.name)),(host,'DATA',pathlib.Path(self.tmp.name)),(host,'gui_busy',lambda:False),(kit,'flow_gui_free',lambda:True)):
+            p=patch.object(obj,name,value);p.start();self.addCleanup(p.stop)
+        self.head='a'*40;self.base='b'*40;self.digest='c'*64;self.nonce='d'*32;self.number=50
+        self.branch='kit-local/pre2.36.'+str(kit.update_version_number(kit.UPDATE_VERSION)+1)
+        self.raw=f'<<<KIT-PR-RECOVER {self.number} {self.head} {self.base} {self.digest} {self.nonce}>>>'
+        self.bind(NEW)
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            kit.michi40_tables(d)
+            d.execute('INSERT INTO michi_pr(number,target,branch,head,base,digest,state) VALUES (?,?,?,?,?,?,?)',(self.number,OLD,self.branch,self.head,self.base,self.digest,'review'))
+            d.execute('INSERT INTO michi21_build VALUES (?,?,?,?,?,?)',(self.head,OLD,self.branch,self.base,self.digest,'registered'))
+            d.execute("INSERT INTO jobs(id,target,message,state) VALUES ('old-job',?,'old evidence','uncertain')",(OLD,))
+    def bind(self,target):
+        with contextlib.closing(host.db_open()) as d,d: host.handle(d,{'op':'bind','url':target})
+    def rows(self,q,args=()):
+        with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
+    def run_recovery(self,approve=True,verify=None):
+        with patch.object(kit,'michi40_verify',side_effect=verify) as check,patch.object(kit,'timed_dialog',return_value=approve) as dialog:
+            kit.michi40_recover(self.raw,NEW)
+        return check,dialog
+    def test_michi40_native_only_exact_grammar(self):
+        self.assertTrue(kit.MICHI40_RECOVER_RE.fullmatch(self.raw));self.assertFalse(kit.allowed_request(self.raw));self.assertFalse(kit.allowed_request(kit.MICHI40_STATUS))
+        with self.assertRaises(kit.KitError): kit.michi40_recover(self.raw,None)
+        with contextlib.closing(host.db_open()) as d,d:
+            for raw in (self.raw+'\nls',self.raw.replace(self.head,'a'*39),self.raw.replace('50','0',1)):
+                with self.assertRaises(ValueError):host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':raw})
+            self.assertTrue(host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':self.raw})['ok'])
+    def test_michi40_atomic_recovery_and_no_replay(self):
+        check,dialog=self.run_recovery();self.assertEqual(check.call_count,2);dialog.assert_called_once();self.assertEqual(dialog.call_args.kwargs['seconds'],30);self.assertTrue(dialog.call_args.kwargs['focus_required'])
+        self.assertEqual(self.rows('SELECT target,state,merged FROM michi_pr'),[(NEW,'review','')]);self.assertEqual(self.rows('SELECT target,state FROM michi21_build'),[(NEW,'registered')]);self.assertEqual(self.rows('SELECT origin,target,state FROM michi40_recovery'),[(OLD,NEW,'completed')]);self.assertEqual(self.rows("SELECT target,state FROM jobs WHERE id='old-job'"),[(OLD,'uncertain')]);self.assertEqual(self.rows("SELECT target,state FROM jobs WHERE id=?",('recovery-completed-'+self.nonce,)),[(NEW,'pending')]);self.assertFalse(kit.michi_reviewed_update({'target':NEW,'commit':self.base},self.digest))
+        with self.assertRaises(kit.KitError):self.run_recovery()
+        self.assertEqual(len(self.rows('SELECT nonce FROM michi40_recovery')),1)
+    def test_michi40_cancel_preserves_records_and_nonce(self):
+        self.run_recovery(approve=False)
+        self.assertEqual(self.rows('SELECT target FROM michi_pr'),[(OLD,)]);self.assertEqual(self.rows('SELECT state FROM michi40_recovery'),[('cancelled',)])
+        with self.assertRaises(kit.KitError): self.run_recovery()
+    def test_michi40_reject_other_project_and_uncertain(self):
+        for sql,args in (("UPDATE michi_pr SET target=?",(OLD.replace('project-test','other-project'),)),("UPDATE michi_pr SET target=?,state='merging'",(OLD,)),("UPDATE michi_pr SET state='review'",())):
+            with contextlib.closing(kit.delivery_db()) as d,d: d.execute(sql,args)
+            if 'state=\'review\'' in sql:
+                with contextlib.closing(kit.delivery_db()) as d,d: d.execute("INSERT INTO michi21_exec VALUES (?,?,?,?,?,'uncertain')",('t',OLD,self.head,'{}',0))
+            with patch.object(kit,'michi40_verify') as verify,patch.object(kit,'timed_dialog') as dialog:
+                with self.assertRaises(kit.KitError):kit.michi40_recover(self.raw,NEW)
+                verify.assert_not_called();dialog.assert_not_called()
+        self.assertEqual(self.rows('SELECT nonce FROM michi40_recovery'),[])
+    def test_michi40_wrong_identity_no_dialog(self):
+        with patch.object(kit,'michi40_verify') as verify,patch.object(kit,'timed_dialog') as dialog:
+            with self.assertRaises(kit.KitError):kit.michi40_recover(self.raw.replace(self.digest,'e'*64),NEW)
+            verify.assert_not_called();dialog.assert_not_called()
+    def test_michi40_binding_epoch_changes_even_if_returned(self):
+        def change(*args,**kwargs): self.bind(OLD);self.bind(NEW);return True
+        with patch.object(kit,'michi40_verify'),patch.object(kit,'timed_dialog',side_effect=change):
+            with self.assertRaises(kit.KitError):kit.michi40_recover(self.raw,NEW)
+        self.assertEqual(self.rows('SELECT target FROM michi_pr'),[(OLD,)]);self.assertEqual(self.rows('SELECT state FROM michi40_recovery'),[('failed',)])
+    def test_michi40_remote_change_after_dialog(self):
+        with self.assertRaises(kit.KitError):self.run_recovery(verify=[None,kit.KitError('base changed')])
+        self.assertEqual(self.rows('SELECT target FROM michi_pr'),[(OLD,)]);self.assertEqual(self.rows('SELECT state FROM michi40_recovery'),[('failed',)])
+    def test_michi40_revision_in_flight_blocks(self):
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("INSERT INTO michi31_revisions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",('g',OLD,self.number,self.branch,self.head,self.base,self.digest,'boot',0,0,'pushing',None,None))
+        with self.assertRaises(kit.KitError):self.run_recovery()
+        self.assertEqual(self.rows('SELECT nonce FROM michi40_recovery'),[])
+    def test_michi40_status_is_project_scoped(self):
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute('INSERT INTO michi_pr(number,target,branch,head,base,digest,state) VALUES (?,?,?,?,?,?,?)',(51,OLD.replace('project-test','other-project'),self.branch,'e'*40,self.base,self.digest,'review'))
+        with patch.object(kit,'queue_delivery') as queue:
+            kit.michi40_status(NEW)
+        msg=queue.call_args.args[2];self.assertIn(self.head,msg);self.assertNotIn('e'*40,msg);self.assertNotIn(OLD,msg);self.assertNotIn('other-project',msg);self.assertNotIn('old evidence',msg)
+    def test_michi40_atomic_rollback_on_receipt_conflict(self):
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("INSERT INTO jobs(id,target,message,state) VALUES (?,?,?,'pending')",('recovery-completed-'+self.nonce,NEW,'conflict'))
+        with self.assertRaises(sqlite3.IntegrityError):self.run_recovery()
+        self.assertEqual(self.rows('SELECT target FROM michi_pr'),[(OLD,)]);self.assertEqual(self.rows('SELECT target FROM michi21_build'),[(OLD,)]);self.assertEqual(self.rows('SELECT state FROM michi40_recovery'),[('failed',)])
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
