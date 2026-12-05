@@ -20,7 +20,41 @@ const voiceLabel = /^(start voice|iniciar voz|iniciar modo de voz)$/i;
 const fieldEditorSelector = '.ProseMirror[data-composer-markdown][role="textbox"][contenteditable="true"][aria-label="Ask ChatGPT"], .ProseMirror[data-composer-markdown][role="textbox"][contenteditable="true"][aria-label="Pregunta a ChatGPT"]';
 const attachLabel = /^(add files and more|adjuntar archivos y más|añadir archivos y más|agregar archivos y más)$/i;
 const dictateLabel = /^(dictate|dictar)$/i;
+// .50: narrowly scoped fallback for the observed project landing composer.
+// Never use it for an ordinary conversation or an arbitrary textbox.
+function michi50LandingRoute() {
+  return /^https:\/\/chatgpt\.com\/g\/[A-Za-z0-9_-]+\/project$/.test(canonical());
+}
+function michi50Enabled(b) {
+  return !b.disabled && !b.closest('[aria-disabled="true"], [inert], fieldset[disabled]');
+}
+function michi50Root(p) {
+  if (!michi50LandingRoute() || !p?.matches('[data-composer-markdown][role="textbox"]') || !p.isContentEditable || !p.hasAttribute('contenteditable') || p instanceof HTMLTextAreaElement || editorDisabled(p)) return null;
+  const all=distinctEditors([...document.querySelectorAll(editorSelector)]);
+  if (all.length!==1 || all[0]!==p) return null;
+  const root=p.closest('fieldset');
+  if (!visible(root) || root.querySelector('[data-message-author-role], [class*="DilResponseRoot-"]')) return null;
+  const editors=distinctEditors([...root.querySelectorAll(editorSelector)]);
+  if (editors.length!==1 || editors[0]!==p) return null;
+  const buttons=[...root.querySelectorAll('button,[role="button"]')].filter(visible);
+  const attach=buttons.filter(b=>attachLabel.test(label(b)));
+  const dictate=buttons.filter(b=>dictateLabel.test(label(b)));
+  const voice=buttons.filter(b=>voiceLabel.test(label(b)));
+  const send=buttons.filter(b=>sendLabel.test(label(b))||b.getAttribute('data-testid')==='send-button');
+  if (attach.length!==1 || dictate.length>1 || voice.length>1 || send.length>1) return null;
+  // Dictation/voice may disappear when the app replaces them with Send.
+  if (dictate.length!==1 && send.length!==1) return null;
+  return root;
+}
+function michi50Idle(p,root) {
+  const buttons=[...root.querySelectorAll('button,[role="button"]')].filter(visible);
+  const voice=buttons.filter(b=>voiceLabel.test(label(b)));
+  const dictate=buttons.filter(b=>dictateLabel.test(label(b)));
+  const attach=buttons.filter(b=>attachLabel.test(label(b)));
+  return voice.length===1 && michi50Enabled(voice[0]) && dictate.length===1 && michi50Enabled(dictate[0]) && attach.length===1 && michi50Enabled(attach[0]) && !buttons.some(b=>(sendLabel.test(label(b))||b.getAttribute('data-testid')==='send-button') && michi50Enabled(b));
+}
 function fieldRoot(p) {
+  if (michi50LandingRoute() && p?.matches('[data-composer-markdown][role="textbox"]')) return michi50Root(p);
   if (!p?.matches(fieldEditorSelector)) return null;
   const root=p.closest('fieldset');
   if (!visible(root)) return null;
@@ -34,12 +68,20 @@ function modernRoot(p) { return p?.closest('[class*="ComposerLayoutRoot-"]') || 
 function editorDisabled(p) { return !!(p.disabled || p.readOnly || p.closest('[aria-disabled="true"], [inert], fieldset[disabled]')); }
 function controlsIn(p) { const root = fieldRoot(p) || p?.closest(scopeSelector); return root ? [...root.querySelectorAll('button,[role="button"]')].filter(visible) : []; }
 function modernIdle(p) {
+  if (michi50LandingRoute() && p?.matches('[data-composer-markdown][role="textbox"]')) {const root=michi50Root(p);return !!root && michi50Idle(p,root);}
   const buttons=controlsIn(p);
   if (fieldRoot(p)) return buttons.filter(b=>voiceLabel.test(label(b)) && !b.disabled && b.getAttribute('aria-disabled')!=='true').length===1 && !buttons.some(b=>sendLabel.test(label(b)) && !b.disabled && b.getAttribute('aria-disabled')!=='true');
   return !modernRoot(p) || buttons.some(b => voiceLabel.test(label(b)) || (sendLabel.test(label(b)) && (b.disabled || b.getAttribute('aria-disabled') === 'true')));
 }
 function hasAttachments(p) { return !!p && (draftPreviews(p).length>0 || imageScopes(p).some(root=>[...root.querySelectorAll('input[type="file"]')].some(e=>e.files?.length>0)) || imageScopes(p).some(root=>[...root.querySelectorAll('button,[role="button"]')].filter(visible).some(b => /^(remove|delete|cancel|quitar|eliminar|cancelar)\b.*(file|attachment|image|upload|archivo|adjunto|imagen|carga)/i.test(label(b))))); }
-function sendButtons(p) { return controlsIn(p).filter(b => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && (b.getAttribute('data-testid') === 'send-button' || sendLabel.test(label(b)))); }
+function sendButtons(p) {
+  if (michi50LandingRoute() && p?.matches('[data-composer-markdown][role="textbox"]')) {
+    const root=michi50Root(p);
+    if (!root) return [];
+    const send=[...root.querySelectorAll('button,[role="button"]')].filter(b=>visible(b)&&(b.getAttribute('data-testid')==='send-button'||sendLabel.test(label(b))));
+    return send.length===1 && michi50Enabled(send[0]) ? send : [];
+  }
+  return controlsIn(p).filter(b => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && (b.getAttribute('data-testid') === 'send-button' || sendLabel.test(label(b)))); }
 const controlSelector = 'button[data-testid="send-button"], button[data-testid="stop-button"], button#composer-submit-button, button[data-testid="voice-mode-button"], button[data-testid="composer-speech-button"]';
 function editable(p) {
   return visible(p) && (p.isContentEditable || p instanceof HTMLTextAreaElement);
@@ -50,6 +92,11 @@ function distinctEditors(elements) {
   return unique.filter(p => !unique.some(q => q !== p && q.contains(p)));
 }
 function composerInfo() {
+  if (michi50LandingRoute() && document.querySelector('[data-composer-markdown][role="textbox"]')) {
+    const editors=distinctEditors([...document.querySelectorAll(editorSelector)]);
+    if (editors.length!==1 || !michi50Root(editors[0])) return {p:null,reason:'Compositor inicial ambiguo o incompatible'};
+    return {p:editors[0],reason:''};
+  }
   const fields=distinctEditors([...document.querySelectorAll(fieldEditorSelector)]).filter(p=>p.closest('fieldset') && !p.closest('[class*="ComposerLayoutRoot-"]'));
   if (fields.length) {
     if (fields.length!==1 || distinctEditors([...document.querySelectorAll(editorSelector)]).length!==1) return {p:null,reason:'Compositor fieldset ambiguo; no se enviará'};
@@ -226,7 +273,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.50-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.51-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -667,20 +714,21 @@ function michi47Empty(project,p) {
 let michi47Sent=false;
 async function michi47Bootstrap(m) {
   const project=michi47Project(m.source), p=composer();
-  if (!project || m.project!==project || !/^[a-f0-9]{32}$/.test(m.nonce||'') || michi47Sent || !michi47Empty(project,p) || norm(text(p)||'') || !modernIdle(p)) return {ok:false};
+  const landingRoot=michi50Root(p);
+  if (!project || m.project!==project || !/^[a-f0-9]{32}$/.test(m.nonce||'') || michi47Sent || !michi47Empty(project,p) || (landingRoot && michi50Root(p)!==landingRoot) || norm(text(p)||'') || !modernIdle(p)) return {ok:false};
   // One attempt per content-script instance; background host claim is durable.
   michi47Sent=true;
   const message=michi47Text(m.nonce);
   try {
     p.focus({preventScroll:true});await sleep(120);
-    if (!michi47Empty(project,p) || !focusedEditor(p) || norm(text(p)||''))return {ok:false};
+    if (!michi47Empty(project,p) || (landingRoot && michi50Root(p)!==landingRoot) || !focusedEditor(p) || norm(text(p)||''))return {ok:false};
     if (p instanceof HTMLTextAreaElement) p.setSelectionRange(0,0);
     else {const s=document.getSelection();if(!s)return {ok:false};const range=document.createRange();range.selectNodeContents(p);range.collapse(true);s.removeAllRanges();s.addRange(range);}
-    if (!michi47Empty(project,p) || !focusedEditor(p) || norm(text(p)||''))return {ok:false};
+    if (!michi47Empty(project,p) || (landingRoot && michi50Root(p)!==landingRoot) || !focusedEditor(p) || norm(text(p)||''))return {ok:false};
     document.execCommand('insertText',false,message);
     let last=null;
     for(let i=0;i<50;i++) {
-      if(!michi47Empty(project,p) || !focusedEditor(p))return {ok:false};
+      if(!michi47Empty(project,p) || (landingRoot && michi50Root(p)!==landingRoot) || !focusedEditor(p))return {ok:false};
       if(norm(text(p)||'')!==norm(message)){if(norm(text(p)||''))return {ok:false};await sleep(120);continue;}
       const buttons=sendButtons(p), b=buttons.length===1?buttons[0]:null;
       if(b && b===last){b.click();return {ok:true};}
@@ -701,7 +749,7 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.49'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.50'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
   if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));
