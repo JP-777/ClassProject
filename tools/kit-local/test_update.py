@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.50')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.51')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.50')
+        self.assertEqual(manifest['version'],'0.3.36.51')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.51-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.50-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.52-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.51-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.50',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.51',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.51'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.52'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.50','contentVersion':'0.3.36.50'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.51','contentVersion':'0.3.36.51'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -3602,6 +3602,9 @@ class Michi47Opening(unittest.TestCase):
         self.assertEqual(self.rows('SELECT state FROM michi47_open'),[('transferred',)])
         self.assertEqual(self.rows('SELECT count(*) FROM michi44_delivery'),[(1,)])
         self.assertEqual(self.rows("SELECT target FROM jobs WHERE id LIKE 'continuity-context-%'"),[(dest,)])
+        message=self.rows("SELECT message FROM jobs WHERE id LIKE 'continuity-context-%'")[0][0]
+        self.assertIn('<<<KIT-CONTINUITY-STATUS>>>',message)
+        self.assertIn('bloque de código Markdown independiente',message)
         self.assertEqual(self.rows("SELECT count(*) FROM michi46_plan"),[(0,)])
         kit.michi47_tick();self.assertEqual(self.rows('SELECT count(*) FROM michi44_delivery'),[(1,)])
     def test_wrong_project_and_old_destination(self):
@@ -3728,5 +3731,40 @@ class Michi50LandingComposer(unittest.TestCase):
         js=kit.FIREFOX_FILES['content.js']
         helper=js[js.index('const editorSelector ='):js.index('function composer()')]
         subprocess.run(['node','-e', 'const assert=require(\'node:assert/strict\');\nconst location={origin:\'https://chatgpt.com\',pathname:\'/g/project-test/project\'};\nconst canonical=()=>location.origin+location.pathname;\nconst visible=e=>!!e&&!e.hidden;\nclass HTMLTextAreaElement {}\nlet editors=[],buttons=[],root;\nfunction makeButton(name,disabled=false,testid=\'\') {return {disabled,hidden:false,ancestorDisabled:false,getAttribute(k){return k===\'aria-label\'?name:k===\'data-testid\'?testid:null;},closest(s){return this.ancestorDisabled?{}:null;}};}\nfunction makeEditor(){return {isContentEditable:true,hidden:false,disabled:false,readOnly:false,hasAttribute(k){return k===\'contenteditable\'||k===\'data-composer-markdown\';},matches(s){return s===\'[data-composer-markdown][role="textbox"]\';},closest(s){return s===\'fieldset\'?root:null;},contains(){return false;}};}\nconst document={querySelector(s){return this.querySelectorAll(s)[0]||null;},querySelectorAll(s){if(s===editorSelector||s===\'[data-composer-markdown][role="textbox"]\')return editors;return [];}};\nfunction reset(){root={hidden:false,querySelector(){return null;},querySelectorAll(s){return s===editorSelector?editors:buttons;}};editors=[makeEditor()];buttons=[makeButton(\'Adjuntar archivos y más\'),makeButton(\'Dictar\'),makeButton(\'Iniciar voz\')];location.pathname=\'/g/project-test/project\';return editors[0];}\n'+helper+"let p=reset();assert.equal(composerInfo().p,p);assert.equal(fieldRoot(p),root);assert.equal(modernIdle(p),true);assert.deepEqual(sendButtons(p),[]);\nbuttons=[buttons[0],makeButton('Enviar mensaje')];assert.equal(composerInfo().p,p);assert.equal(fieldRoot(p),root);assert.equal(modernIdle(p),false);assert.equal(sendButtons(p).length,1);\nbuttons[1].ancestorDisabled=true;assert.equal(sendButtons(p).length,0);buttons[1].ancestorDisabled=false;\nbuttons.push(makeButton('Enviar mensaje',true));assert.equal(composerInfo().p,null);assert.deepEqual(sendButtons(p),[]);\np=reset();editors.push(makeEditor());assert.equal(composerInfo().p,null);assert.equal(fieldRoot(p),null);\np=reset();p.disabled=true;assert.equal(composerInfo().p,null);\np=reset();buttons[2].disabled=true;assert.equal(modernIdle(p),false);\np=reset();buttons[0].hidden=true;assert.equal(composerInfo().p,null);\np=reset();buttons.push(makeButton('Dictar'));assert.equal(composerInfo().p,null);\np=reset();location.pathname='/g/project-test/c/old-chat-1234';assert.equal(michi50Root(p),null);assert.equal(composerInfo().p,null);\np=reset();p.hasAttribute=()=>false;assert.equal(composerInfo().p,null);\n"],check=True,timeout=15)
+
+
+
+class Michi51Protocol(unittest.TestCase):
+    def test_narrow_missing_delimiters_classifier(self):
+        import shutil
+        if not shutil.which('node'): self.skipTest('node no disponible')
+        js=kit.FIREFOX_FILES['content.js']
+        helper=js[js.index('function michi21Assessment'):js.index('function michi21Alert')]
+        script="const assert=require('node:assert/strict'); const isAutoBlock=x=>x==='<<<KIT-CONTINUITY-STATUS>>>';\n"+helper+r"""
+const bare='KIT-CONTINUITY-STATUS';
+assert.equal(michi21Assessment([bare]),'MISSING_DELIMITERS');
+assert.equal(michi21Assessment([],bare),'MISSING_DELIMITERS');
+assert.equal(michi21Assessment([' '+bare+' ']),'MISSING_DELIMITERS');
+assert.equal(michi21Assessment(['<<<'+bare+'>>>']),null);
+assert.equal(michi21Assessment(['<<<'+bare]),'INVALID_COMMAND');
+assert.equal(michi21Assessment([], 'El comando '+bare+' es de lectura.'),null);
+assert.equal(michi21Assessment([], 'Ejemplo histórico:\n'+bare+'\nNo ejecutar.'),null);
+assert.equal(michi21Assessment(['KIT-CONTINUITY-OPEN']),null);
+assert.equal(michi21Assessment(['otro ejemplo',bare]),null);
+assert.equal(michi21Assessment(['<<<'+bare+'>>>',bare]),'AMBIGUOUS_BLOCK');
+"""
+        subprocess.run(['node','-e',script],check=True,timeout=15)
+    def test_native_notice_once_and_never_execute_bare(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(host,'DATA',pathlib.Path(td)):
+            with contextlib.closing(host.db_open()) as d,d:
+                host.handle(d,{'op':'bind','url':NEW})
+                msg={'op':'validatorError','url':NEW,'id':'op-'+str(uuid.uuid4()),'responseId':'response-1234','code':'MISSING_DELIMITERS'}
+                self.assertTrue(host.handle(d,msg)['ok'])
+                self.assertTrue(host.handle(d,msg)['ok'])
+                self.assertEqual(d.execute('SELECT count(*) FROM validator_alerts').fetchone(),(1,))
+                self.assertEqual(d.execute("SELECT count(*) FROM jobs WHERE id LIKE 'validator-error-%'").fetchone(),(1,))
+                with self.assertRaises(ValueError): host.handle(d,dict(msg,url=OLD))
+                with self.assertRaises(ValueError): host.handle(d,{'op':'submitBlock','url':NEW,'id':'op-'+str(uuid.uuid4()),'payload':'KIT-CONTINUITY-STATUS'})
+                self.assertEqual(d.execute('SELECT count(*) FROM outgoing').fetchone(),(0,))
 
 if __name__=='__main__': unittest.main(verbosity=2)

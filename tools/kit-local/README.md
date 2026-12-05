@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.50
+# Kit Local 0.3.0-pre2.36.51
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.50.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.51.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.50 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.51 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -412,3 +412,7 @@ Preparar con el motivo `composer-probe` y utilizar la apertura normal con el nue
 ## .50 — Michi Composer: reconocimiento inicial
 
 Añade una alternativa limitada a la ruta inicial del proyecto y a un editor contenteditable único con data-composer-markdown, role textbox y fieldset visible. Exige controles de adjuntos y dictado/voz o envío inequívocos; en reposo, adjuntos, dictado y voz habilitados y ningún envío habilitado. Se comprueba el mismo fieldset durante el bootstrap y se exige un único envío visible y habilitado dentro de él. No cambia los selectores de las conversaciones normales. La ausencia de un control reconocido detiene el intento, sin reintento automático; puede quedar un borrador de bootstrap. Validación real pendiente.
+
+## .51 — Michi Continuity: formato y diagnóstico del protocolo
+
+El recibo de transferencia recuerda el formato exacto de la consulta inicial de estado en un bloque de código independiente. Michi Validator distingue la omisión de ambos delimitadores únicamente para la consulta de estado aislada (MISSING_DELIMITERS); un bloque válido junto con esa consulta incompleta se considera ambiguo. No se amplía la gramática de ejecución, no se corrige ni ejecuta texto ordinario y se conservan las guardas de turno nuevo completo, foco, estabilidad, vinculación y deduplicación. No se añade un disparador de traspaso, ni se detecta el agotamiento del contexto. La observación real del diagnóstico y la causa de otros fallos intermitentes siguen pendientes.
