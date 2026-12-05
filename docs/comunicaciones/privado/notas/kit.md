@@ -16,6 +16,14 @@
 - Un recibo intermedio no equivale a terminar el trabajo. No limitarse a confirmar su recepción cuando ya sea posible realizar la siguiente acción.
 - Antes de finalizar una respuesta, comprobar si corresponde emitir una consulta, publicar documentación, revisar una PR, preparar una candidata o realizar otra acción autorizada.
 - Emitir las operaciones de Kit Local dentro de un único bloque de código Markdown independiente, con delimitadores completos y parámetros verificados.
+- Los comandos nativos simples deben comenzar con tres signos de menor que y terminar con tres signos de mayor que, sin espacios adicionales en los delimitadores.
+- Las cercas Markdown no sustituyen los delimitadores nativos.
+- Consultar README.md de tools/kit-local y el reconocedor isAutoBlock de content.js para verificar la sintaxis exacta.
+- Emitir una sola operación por respuesta, en un bloque Markdown independiente, sin bloques anidados ni ejemplos ejecutables adicionales.
+- Verificar parámetros, autorización, base, hashes y terminadores antes de emitir operaciones.
+- Preferir respuestas operativas compactas y no fragmentadas.
+- Si la extensión muestra signo de interrogación y límites del turno no inequívocos, no asumir ejecución ni repetir escrituras sin comprobar main.
+- El 2026-12-05 se observó este bloqueo después de respuestas fragmentadas. La comunicación se recuperó mediante una consulta STATUS compacta cuando la extensión volvió a RDY. La causa estructural exacta permanece sin confirmar.
 - Si una operación ya está en curso, no duplicarla. Identificar el recibo necesario para avanzar.
 - Si existe un bloqueo, diagnosticarlo primero mediante consultas de solo lectura. Solicitar intervención de JP solamente cuando sea indispensable o corresponda una autorización explícita.
 - Nunca convertir esta regla en permiso para ejecutar historial, repetir efectos inciertos, eludir confirmaciones, trasladar permisos o cambiar decisiones registradas.
