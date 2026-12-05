@@ -159,7 +159,7 @@ function michi57SemanticReceiptCount(message,marker,exact=false) {
   if(roots.length!==1 || !visible(roots[0])) return 2;
   const root=roots[0], want=norm(message);
   const prefix=e=>[e.innerText,e.textContent].some(v=>markerPrefix(v,marker));
-  const full=e=>[e.innerText,e.textContent].some(v=>norm(v||'')===want) || michi59RenderedText(e,want);
+  const full=e=>[e.innerText,e.textContent].some(v=>norm(v||'')===want) || michi59RenderedText(e,want) || michi61TrailingControl(e,want);
   const users=[...root.querySelectorAll(semanticUserSelector)];
   const matched=new Set(); let complete=0;
   for(const user of users) {
@@ -273,6 +273,48 @@ function michi60Difference(want,actual) {
   const kind=c=>c===undefined?'e':/\s/u.test(c)?'s':/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u.test(c)?'z':/[A-Za-z0-9]/.test(c)?'a':/[\x21-\x7e]/.test(c)?'p':'u';
   return [actual.length,p,q,kind(want[p])+kind(actual[p])].join(':');
 }
+// .61: accept only an exact payload after removing one independently identified
+// trailing UI expansion control. Never strip arbitrary suffix text.
+function michi61ExpansionLabel(s) {
+  const v=norm(s||'').toLowerCase();
+  if (/^(show more|show less|read more|read less|see more|see less|view more|view less|mostrar m[aá]s|mostrar menos|ver m[aá]s|ver menos|leer m[aá]s|leer menos)$/.test(v)) return v;
+  return '';
+}
+function michi61TrailingControl(user,want,checkVisible=visible) {
+  if (!user?.querySelectorAll || !user?.cloneNode) return false;
+  const actual=norm(user.textContent||'');
+  if (!actual.startsWith(want) || actual===want) return false;
+  const label=michi61ExpansionLabel(actual.slice(want.length));
+  if (!label) return false;
+  const selector='button,[role="button"]';
+  const controls=[...user.querySelectorAll(selector)];
+  if (controls.length>100) return false;
+  const matching=controls.filter(n=>checkVisible(n) && michi61ExpansionLabel(n.textContent)===label &&
+    (!n.getAttribute('aria-label') || michi61ExpansionLabel(n.getAttribute('aria-label'))===label) &&
+    !n.querySelector('input,textarea,select,a,[contenteditable="true"],button,[role="button"]'));
+  if(matching.length!==1) return false;
+  // No nonempty text may follow the control anywhere within the user unit.
+  for(let n=matching[0];n!==user;n=n.parentNode) {
+    if(!n || !n.parentNode) return false;
+    for(let p=n.nextSibling;p;p=p.nextSibling) if(norm(p.textContent||'')) return false;
+  }
+  const clone=user.cloneNode(true), copies=[...clone.querySelectorAll(selector)];
+  if(copies.length!==controls.length) return false;
+  const copy=copies[controls.indexOf(matching[0])];
+  if(!copy || michi61ExpansionLabel(copy.textContent)!==label) return false;
+  copy.remove();
+  return norm(clone.textContent||'')===want;
+}
+function michi61TailMetadata(user,want) {
+  if(!user?.querySelectorAll) return '';
+  const actual=norm(user.textContent||'');
+  if(!actual.startsWith(want) || actual===want) return '';
+  const label=michi61ExpansionLabel(actual.slice(want.length));
+  if(!label) return ' c=unknown';
+  const controls=[...user.querySelectorAll('button,[role="button"]')];
+  const found=controls.filter(n=>michi61ExpansionLabel(n.textContent)===label);
+  return ' c='+(!found.length?'label-only':found.length>1?'ambiguous':found[0].tagName==='BUTTON'?'native':'role');
+}
 function michi60ReceiptDetail(message,marker) {
   // Never inspect unrelated jobs, never transmit any text or character value.
   if(!/^KITLOCAL-ID: op-status-[a-f0-9]{32}$/.test(marker)) return '';
@@ -284,7 +326,7 @@ function michi60ReceiptDetail(message,marker) {
     const want=norm(message), u=users[0];
     const a=norm(u.innerText||''), b=norm(u.textContent||'');
     if(Math.max(want.length,a.length,b.length)>99999) return '';
-    return ' w='+want.length+' i='+michi60Difference(want,a)+' t='+michi60Difference(want,b);
+    return ' w='+want.length+' i='+michi60Difference(want,a)+' t='+michi60Difference(want,b)+michi61TailMetadata(u,want);
   } catch (_) {return '';}
 }
 function michi58ReceiptDiagnostic(message,marker) {
@@ -372,7 +414,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.61-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.62-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -863,7 +905,7 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.60'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.61'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
   if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));

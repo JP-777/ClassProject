@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.60')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.61')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.60')
+        self.assertEqual(manifest['version'],'0.3.36.61')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.61-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.60-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.62-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.61-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.60',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.61',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.61'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.62'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.60','contentVersion':'0.3.36.60'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.61','contentVersion':'0.3.36.61'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -3980,7 +3980,7 @@ class Michi57SemanticReceipt(unittest.TestCase):
 const transcriptSelector='root', semanticUserSelector='user', semanticTurnSelector='turn', semanticAssistantSelector='assistant', idRE=/^[A-Za-z0-9_-]{8,128}$/;
 const norm=s=>s.replace(/\s+/g,' ').trim(); const markerPrefix=(s,m)=>norm(s||'')===m||norm(s||'').startsWith(m+' ');
 let roots=[], users=[]; const document={querySelectorAll:()=>roots}; const visible=e=>!e.hidden;
-const root={querySelectorAll:()=>users,contains:()=>true};
+const root={querySelectorAll:()=>users,contains:()=>true};const michi61TrailingControl=()=>false;
 function make(key,body,opts={}) {
   const state={};const turn={parentElement:{closest:()=>null},contains:()=>true,getAttribute:()=>key,querySelectorAll:()=>[u]};
   const u={innerText:body,textContent:body,hidden:opts.hidden,getAttribute:()=>opts.bad?'wrong':key,querySelector:()=>opts.echo?{}:null,closest:q=>q==='turn'?turn:q==='[data-talvt-turn-state]'?state:null};return u;
@@ -4105,5 +4105,49 @@ const m='KITLOCAL-ID: op-status-'+'a'.repeat(32),w=m+' abc';users=[{innerText:m+
 const r=michi60ReceiptDetail(w,m);assert.match(r,/^ w=\d+ i=\d+:\d+:\d+:[eszapu]{2} t=\d+:\d+:\d+:[eszapu]{2}$/);assert.ok(!r.includes('abc'));assert.equal(michi60ReceiptDetail(w,'KITLOCAL-ID: other'),'');users.push(users[0]);assert.equal(michi60ReceiptDetail(w,m),'');
 '''
         subprocess.run(['node','-e',mock+helper+checks],check=True,timeout=15)
+
+
+
+class Michi61TrailingReceipt(unittest.TestCase):
+    def test_control_exact_removal(self):
+        import shutil
+        if not shutil.which('node'): self.skipTest('node no disponible')
+        js=kit.FIREFOX_FILES['content.js']; helper=js[js.index('function michi61ExpansionLabel('):js.index('function michi60ReceiptDetail(')]
+        mock=r'''const assert=require('node:assert/strict'); const norm=s=>s.replace(/\s+/g,' ').trim();const visible=n=>!n.hidden;
+class E {
+  constructor(tag, children=[], attrs={}) {this.tagName=tag;this.children=children;this.attrs=attrs;for(const c of children)c.parentNode=this;}
+  get textContent(){return this.children.map(c=>c.textContent).join('');}
+  get nextSibling(){if(!this.parentNode)return null;return this.parentNode.children[this.parentNode.children.indexOf(this)+1]||null;}
+  getAttribute(k){return this.attrs[k]||null;}
+  querySelectorAll(sel){let found=[];for(const c of this.children){if(c.tagName){if(c.tagName==='BUTTON'||c.attrs.role==='button')found.push(c);found.push(...c.querySelectorAll(sel));}}return found;}
+  querySelector(sel){return this.querySelectorAll(sel)[0]||null;}
+  cloneNode(){return new E(this.tagName,this.children.map(c=>c.cloneNode(true)),{...this.attrs});}
+  remove(){this.parentNode.children.splice(this.parentNode.children.indexOf(this),1);this.parentNode=null;}
+}
+class T{constructor(s){this.textContent=s;}cloneNode(){return new T(this.textContent);}get nextSibling(){return this.parentNode.children[this.parentNode.children.indexOf(this)+1]||null;}}
+const t=s=>new T(s);const e=(tag,c=[],a={})=>new E(tag,c,a);const b=(s='Show more',a={})=>e('DIV',[t(s)],{role:'button',...a});const u=(...c)=>e('DIV',c);
+'''
+        checks=r'''
+const w='KITLOCAL-ID: probe complete';
+assert.equal(michi61TrailingControl(u(t(w),b()),w),true);
+assert.equal(michi61TrailingControl(u(e('DIV',[t(w)]),e('DIV',[b()])),w),true);
+assert.equal(michi61TrailingControl(u(t(w+' '),e('BUTTON',[t('Read more')],{'aria-label':'Read more'})),w),true);
+assert.equal(michi61TrailingControl(u(t(w),t('Show more')),w),false);
+assert.equal(michi61TrailingControl(u(t(w),b('Unexpected')),w),false);
+assert.equal(michi61TrailingControl(u(t(w),b('Show more',{'aria-label':'Delete'})),w),false);
+assert.equal(michi61TrailingControl(u(t(w+' extra'),b()),w),false);
+assert.equal(michi61TrailingControl(u(t(w.slice(0,-1)),b()),w),false);
+assert.equal(michi61TrailingControl(u(t(w),b(),b()),w),false);
+assert.equal(michi61TrailingControl(u(t(w),b(),t(' extra')),w),false);
+const hidden=b();hidden.hidden=true;assert.equal(michi61TrailingControl(u(t(w),hidden),w),false);
+assert.equal(michi61TailMetadata(u(t(w),b()),w),' c=role');
+assert.equal(michi61TailMetadata(u(t(w),t('Show more')),w),' c=label-only');
+assert.equal(michi61TailMetadata(u(t(w),t('private')),w),' c=unknown');
+'''
+        subprocess.run(['node','-e',mock+helper+checks],check=True,timeout=15)
+    def test_metadata_allowlist(self):
+        good='RECEIPT58 mode=semantic prefix=1 exact=0 editor=empty w=1911 i=1921:1911:0:es t=1920:1911:0:ea c=role; no repetir'
+        self.assertEqual(kit.michi58_receipt_note(good),good.split(';')[0])
+        self.assertEqual(kit.michi58_receipt_note(good.replace('c=role','c=private')),'')
 
 if __name__=='__main__': unittest.main(verbosity=2)
