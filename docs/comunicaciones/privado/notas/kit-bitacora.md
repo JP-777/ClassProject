@@ -509,3 +509,33 @@ Resultado: bloqueo preventivo y conservación de sesión verificados. No se comp
 Siguiente .48: separar diagnóstico de disponibilidad del editor e identificación del enlace; obtener identidad de proyecto desde URL canónica vinculada y verificar ruta de destino. No depender exclusivamente de la presencia de un enlace visible exacto. Conservar comprobaciones de foco, borrador vacío, marca única, destino fresco y proyecto idéntico. Invalidar planes consumidos de manera explícita. Añadir pruebas de regresión y realizar nuevo intento controlado con plan nuevo.
 
 Mantener fase 0, C-E003 en curso y revisión de Cat. No cerrar sesión ni declarar autonomía integral.
+
+## Entrada 011 — 2026-12-05 — Michi Continuity .48
+
+PR #48.
+Head: 95fbedc52b7b0d38e6c471a84b5bb57e727e1cb7.
+Base: f9758d034db9bde1b0db4379eab5233692d29a44.
+Merge: dbb48b349d3ace8bd9846c0b06ceb5b29743250e.
+SHA256: f9f38e1964a89f315c816130ef4534de179a2fb3e3e991944a1312bfc8e2a9ed.
+
+Pruebas aisladas: 16 de estabilidad y 269 de actualización por entorno; 570 ejecuciones aprobadas. Sintaxis JavaScript verificada. Revisión independiente de código, hash, base y siete archivos modificados. No se repitieron independientemente las suites completas.
+
+Descarga, Build, PR, Merge, Update y Reload completados. Servicio activo y extensión 0.3.36.48 confirmados. Ida y vuelta test-5bc383389188443db3635a0364069c24.
+
+Correcciones: identificación de proyecto mediante URL canónica del chat vinculado sin exigir enlace visible; diagnósticos diferenciados de origen y página inicial; invalidación explícita de plan consumido. Conservación de verificaciones de foco, editor, adjuntos, borrador, identidad, marca única y transferencia atómica.
+
+Prueba real:
+- michi-query-46bc605fa3134f2c899463808a080a6e: sesión original conservada, 123 eventos, checkpoint revisión 3, plan anterior invalidado.
+- continuity-checkpoint-227033ff67dc4a379881bca02fe2f909: revisión 4, hash a465393ba62ada155e0f183ca6b38977850b0819b844aef1451658d6d8c581ff.
+- michi-query-c2fdcd4184f2429e95c88fb9e0b99b00: nuevo plan preventivo preparado.
+- Un único intento de apertura.
+- michi-query-11b4858ce1c34854b81cc0fdb015abaa: apertura detenida LANDING_EDITOR.
+- michi-query-70b584b010d24b97be1a6bf2f70b6f15: opening stopped, handoff consumed, 131 eventos sin desbordamiento, sesión original activa, checkpoint íntegro y restore_gate READY.
+
+Conclusión: superado bloqueo PROJECT_LINK_UNKNOWN; se alcanzó comprobación del compositor en página inicial del proyecto. Invalidación de plan consumido y conservación del vínculo original validadas realmente. No se ha completado creación de conversación, transferencia de sesión ni recuperación entre chats.
+
+Análisis: LANDING_EDITOR significa que composer() no encontró un editor inequívoco o que editorDisabled() lo consideró deshabilitado. El diagnóstico actual no permite distinguir ausencia, ambigüedad, estructura incompatible o deshabilitación. No modificar selectores a ciegas.
+
+Siguiente .49: diagnóstico acotado de solo lectura de la estructura del compositor de la página inicial del proyecto. Diferenciar candidatos, visibilidad, controles asociados, ambigüedad y deshabilitación. No registrar contenido de borradores, conversaciones, secretos ni datos de otros proyectos. No enviar mensajes ni cambiar vinculación durante diagnóstico. Utilizar evidencia real para diseñar corrección. No reutilizar nonce consumido.
+
+Mantener sesión activa, fase 0, C-E003 en curso y revisión de Cat. No declarar autonomía integral.

@@ -1,5 +1,18 @@
 # Notas de contexto de Kit
 
+## Actualización de continuidad — Kit Local .48
+- .48 instalada y comunicación confirmada. PR #48 merge dbb48b349d3ace8bd9846c0b06ceb5b29743250e.
+- SHA256 f9f38e1964a89f315c816130ef4534de179a2fb3e3e991944a1312bfc8e2a9ed.
+- 570 ejecuciones de prueba aprobadas.
+- Superado PROJECT_LINK_UNKNOWN. Segunda apertura detenida LANDING_EDITOR.
+- Plan consumido correctamente. Sesión y vínculo originales conservados.
+- Sesión activa 949f083a60e34bfeb75d9a40701ab8b7; 131 eventos sin desbordamiento.
+- Checkpoint revisión 4, hash a465393ba62ada155e0f183ca6b38977850b0819b844aef1451658d6d8c581ff.
+- Leer entrada 011 de kit-bitacora.md.
+- .49: diagnóstico estructural de solo lectura del compositor inicial del proyecto antes de corregir selectores.
+- Pendientes: creación y vinculación automática, recuperación entre chats, detección inequívoca de agotamiento y cierre documentado.
+- Mantener fase 0, C-E003 y revisión de Cat.
+
 ## Actualización de continuidad — Kit Local .47
 - .47 instalada y comunicación confirmada. PR #47 merge 73685c85494b8e98e1c83357aa90d9b30683fa0d.
 - SHA256 6b51a0434c30ce8404ca829b021f82370ba1edf2583b36407bc800cb8d44b625.
