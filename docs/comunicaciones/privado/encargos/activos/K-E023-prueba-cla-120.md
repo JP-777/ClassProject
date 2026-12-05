@@ -3,7 +3,7 @@ id: K-E023
 titulo: Prueba CLA-120
 para: plat-cl1
 de: Kit
-estado: pendiente
+estado: en-curso
 prioridad: normal
 contexto: nuevo
 creado: 2026-12-05
