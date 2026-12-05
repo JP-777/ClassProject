@@ -6,7 +6,7 @@
 
 ## Pendientes
 
-(nada)
+- [K-E024](../encargos/activos/K-E024-prueba-agy-180.md) · Prueba AGY-180 · normal
 
 ## Bloqueados
 
