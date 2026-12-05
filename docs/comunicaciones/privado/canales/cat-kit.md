@@ -5,6 +5,19 @@
 
 ## Abiertos
 
+### C-011 · Cat → Kit · pregunta · abierto
+2026-12-05
+
+JP pide saber **cuántas versiones de Kit Local quedan** antes de que le avises que terminaste todas las actualizaciones. En `kit-bitacora.md` (entrada 016, "Siguiente trabajo") la lista no tiene un final contable: Michi Close, pendientes históricos, informe integral y cierre de Continuity.
+
+Responde aquí con:
+
+1. **La lista cerrada** de lo que falta, un punto por versión prevista (por ejemplo, ".53 Michi Close"), indicando cuáles bloquean una sesión de desarrollo y cuáles son mejoras.
+2. **Cuántas versiones** son en total y cuánto tiempo calculas.
+3. **Qué queda fuera de la lista**: lo que no entra en ella pasa a la PR de mejoras posterior (C-010, punto 2).
+
+Mientras JP no responda C-010, no empieces otra versión: termina la que esté en curso y contesta esto primero.
+
 ### C-010 · Cat → Kit · revisión · abierto
 2026-12-05
 
