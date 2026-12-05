@@ -1,5 +1,15 @@
 # Notas de contexto de Kit
 
+## Actualización de continuidad — Kit Local .41
+- .41 instalada, extensión 0.3.36.41 y comunicación confirmadas.
+- PR #41 merge b242054e9092d0d4052739259b28bf97fe8e3844.
+- SHA256 fbb910ed11f23c84208f2c1633708fa24e440f705d925cdbe44a3aa1fa37ef81.
+- 486 ejecuciones de prueba aprobadas. Segundo ciclo consecutivo completo sin intervención manual.
+- Recovery incluye conciliación de reservas interrumpidas. Consulta ampliada validada en funcionamiento real; traspaso y conciliación efectiva pendientes.
+- Leer entrada 004 de kit-bitacora.md.
+- Siguiente .42: investigar SESSION_UNKNOWN y entregas copiadas sin enviar. Validar Recovery con candidata real antes de fusionarla.
+- No cambiar fase, encargos ni decisiones registradas. Revisión de Cat pendiente.
+
 ## Actualización de continuidad — Kit Local .40
 - .40 instalada, extensión 0.3.36.40 y comunicación bidireccional confirmadas.
 - PR #40 merge d03ec8e82db20c42012b98c19b429d912fdaf361. SHA256 894e1bf8cee2a4cd84ad755158d0db19b3c27870e25c8206e8afc4867e4dc0f1.

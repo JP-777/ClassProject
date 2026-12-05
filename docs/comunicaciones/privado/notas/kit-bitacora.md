@@ -254,3 +254,29 @@ Limitación identificada: una interrupción abrupta puede dejar una recuperació
 Validar Recovery con una candidata posterior real y cambio de conversación autorizado. No manipular registros históricos ni generar evidencias artificiales.
 
 Mantener los demás pendientes de las entradas anteriores y la revisión de Cat. No cambiar fase ni encargos.
+
+## Entrada 004 — 2026-12-04 — Michi Recovery .41
+
+PR #41.
+Head: b67132d1741ff8e1c2c17fa4274acab53b29dd8e.
+Base: 768a993064d7b84558b37e598f720680657740f9.
+Merge: b242054e9092d0d4052739259b28bf97fe8e3844.
+SHA256: fbb910ed11f23c84208f2c1633708fa24e440f705d925cdbe44a3aa1fa37ef81.
+
+Implementada conciliación de recuperaciones interrumpidas mediante KIT-PR-RECOVERY-RECONCILE. Verifica reserva, propietario original, identidad remota, ausencia de recibo de transferencia y operaciones incompatibles. Requiere confirmación cancelable de 30 segundos. Transición atómica a interrupted con auditoría separada. No modifica Git, no traslada candidatas y no repite operaciones.
+
+Pruebas: 16 de estabilidad y 227 de actualización en cada uno de los dos entornos aislados. Total 486 ejecuciones aprobadas. Sintaxis JavaScript verificada.
+
+Kit revisó el código publicado, las nuevas pruebas, los seis archivos modificados, el estado de la PR y calculó independientemente el SHA256 del instalador. No repitió las suites completas.
+
+Ciclo completo de descarga, Build, PR, Merge, Update y Reload sin intervención manual de JP.
+
+Ida y vuelta confirmada: test-4bb1ea4386f349b28527a70564d475c8.
+
+Consulta real de Recovery: michi-query-4a89a14b41d14e2d8beea39eabb18884. Sin candidatas, intentos ni conciliaciones pendientes.
+
+Conciliación probada en aislamiento, todavía no en una interrupción real. No provocar fallos destructivos ni manipular registros de producción para fabricar evidencia.
+
+Siguiente prioridad .42: investigar incidencias de SESSION_UNKNOWN y entregas copiadas sin enviar. Usar la próxima candidata real para validar Recovery mediante un cambio autorizado de conversación antes de fusionarla.
+
+Mantener fase 0, encargos existentes y decisiones pendientes de revisión por Cat.
