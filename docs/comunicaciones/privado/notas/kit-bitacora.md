@@ -539,3 +539,33 @@ Análisis: LANDING_EDITOR significa que composer() no encontró un editor inequ�
 Siguiente .49: diagnóstico acotado de solo lectura de la estructura del compositor de la página inicial del proyecto. Diferenciar candidatos, visibilidad, controles asociados, ambigüedad y deshabilitación. No registrar contenido de borradores, conversaciones, secretos ni datos de otros proyectos. No enviar mensajes ni cambiar vinculación durante diagnóstico. Utilizar evidencia real para diseñar corrección. No reutilizar nonce consumido.
 
 Mantener sesión activa, fase 0, C-E003 en curso y revisión de Cat. No declarar autonomía integral.
+
+## Entrada 012 — 2026-12-05 — Michi Composer .49
+
+PR #49.
+Head: d3de09a163ebf9b63273d959712a4b1759bb3e62.
+Base: b205477a7b0de014c4f4f83cfc0836631010ca57.
+Merge: 36768a99c44d6a79c4850e79620e94eb74e7869b.
+SHA256: b8594b6c438b0e98cbfd1a47e64463374cb473665f53ecedc7cf9f5902a7eb0b.
+
+Pruebas aisladas: 16 de estabilidad y 273 de actualización por entorno; 578 ejecuciones aprobadas. Sintaxis JavaScript verificada. Revisión independiente de cambios, hash, base y siete archivos modificados. No se repitieron independientemente las suites completas.
+
+Descarga, Build, PR, Merge, Update y Reload completados. Servicio activo y extensión 0.3.36.49 confirmados. Ida y vuelta test-5da8ba7b70f54e02b62d3f99a5d7d6c7.
+
+Nueva modalidad composer-probe: apertura controlada de página inicial del mismo proyecto, dos observaciones estructurales coincidentes, 20 indicadores numéricos acotados, sin envío de mensajes ni transferencia. Doble bloqueo de transferencia en host y monitor. No se recopila texto de editores, borradores ni capturas.
+
+Prueba real:
+- michi-query-3e1c68bdeb094d9cabf18e340fcfcc28: 148 eventos, checkpoint revisión 4 conservado, restore_gate READY.
+- michi-query-dd736706ab5d4adf82d969696642f024: plan exclusivo composer-probe preparado.
+- Un único intento.
+- michi-query-b7bcb0ddc0414dfbb1c118190aeb3c90: diagnóstico real satisfactorio.
+- Resultado: {"attach":1,"controls":0,"dictate":1,"disabled":0,"editors":1,"exact":0,"field":0,"field_root":0,"fieldsets":1,"layout_root":0,"markdown":1,"modern":0,"scoped":1,"selected":0,"selected_disabled":0,"send":0,"send_enabled":0,"textarea":0,"textbox":1,"voice":1}.
+- michi-query-988aae131ea44c1abb79f09496572ff2: 154 eventos, opening stopped COMPOSER_DIAG, handoff consumed, checkpoint íntegro, restore_gate READY, sin desbordamiento.
+
+Conclusión: Michi Composer validado en Firefox real. El compositor inicial contiene un editor visible único, no deshabilitado, con data-composer-markdown, role textbox, fieldset y controles de adjuntos, dictado y voz reconocibles. Los selectores existentes no lo identifican. No se conoce todavía qué atributo concreto impide coincidencia con fieldEditorSelector y modernSelector. No se ha observado el control de envío después de introducir texto.
+
+Siguiente .50: reconocimiento estructural acotado a ruta inicial del proyecto. Exigir editor inequívoco, fieldset visible y controles asociados únicos. Conservar guardas de foco, identidad, ausencia de turnos, borrador y adjuntos, control único de envío y verificación de destino. No generalizar a editores arbitrarios. Revisar interacción con fieldRoot, controlsIn, modernIdle, hasAttachments y bootstrap. Comprobar regresiones de ambigüedad y controles deshabilitados. Realizar nuevo intento con nonce fresco.
+
+El modo diagnóstico no cambió vínculo ni envió mensaje. Puede haber pestañas de prueba abiertas; no cerrarlas indiscriminadamente.
+
+Mantener sesión activa, fase 0, C-E003 en curso y revisión de Cat. No declarar autonomía integral.

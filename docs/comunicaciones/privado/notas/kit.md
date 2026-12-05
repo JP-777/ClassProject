@@ -1,5 +1,17 @@
 # Notas de contexto de Kit
 
+## Actualización de continuidad — Kit Local .49
+- .49 instalada y comunicación confirmada. PR #49 merge 36768a99c44d6a79c4850e79620e94eb74e7869b.
+- SHA256 b8594b6c438b0e98cbfd1a47e64463374cb473665f53ecedc7cf9f5902a7eb0b.
+- 578 ejecuciones de prueba aprobadas.
+- Michi Composer validado realmente; plan consumido, sin envío ni cambio de vínculo.
+- LANDING_EDITOR localizado: editor único visible no deshabilitado, markdown=1, textbox=1, fieldsets=1, attach=1, dictate=1, voice=1, selected=0. Consultar diagnóstico completo en entrada 012 de kit-bitacora.md.
+- Sesión activa 949f083a60e34bfeb75d9a40701ab8b7; 154 eventos sin desbordamiento.
+- Checkpoint revisión 4, hash a465393ba62ada155e0f183ca6b38977850b0819b844aef1451658d6d8c581ff.
+- .50: corregir reconocimiento estructural del compositor inicial, sin relajar guardas de seguridad.
+- Pendientes: traspaso real completo, reconocimiento intermitente, detección inequívoca de agotamiento y cierre documentado.
+- Mantener fase 0, C-E003 y revisión de Cat.
+
 ## Actualización de continuidad — Kit Local .48
 - .48 instalada y comunicación confirmada. PR #48 merge dbb48b349d3ace8bd9846c0b06ceb5b29743250e.
 - SHA256 f9f38e1964a89f315c816130ef4534de179a2fb3e3e991944a1312bfc8e2a9ed.
