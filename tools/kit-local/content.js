@@ -226,7 +226,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.44-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.45-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -281,6 +281,7 @@ function michi21Alert(a,m,s,code) {
 }
 
 function isAutoBlock(s) {
+  if (/^<<<KIT-CONTINUITY-CHECKPOINT \{[^\r\n]{1,8192}\}>>>$/.test(s) || /^<<<KIT-CONTINUITY-RESTORE [a-f0-9]{32} [a-f0-9]{64}>>>$/.test(s)) return true;
   if (s==='<<<KIT-CONTINUITY-START>>>' || s==='<<<KIT-CONTINUITY-STATUS>>>' || /^<<<KIT-CONTINUITY-END [a-f0-9]{32} [a-f0-9]{40}>>>$/.test(s)) return true;
   if (/^<<<KIT-PR-RECOVERY-RECONCILE ([a-f0-9]{32})>>>$/.test(s)) return true;
   if (s==='<<<KIT-PR-RECOVERY-STATUS>>>' || /^<<<KIT-PR-RECOVER ([1-9][0-9]{0,8}) ([a-f0-9]{40}) ([a-f0-9]{40}) ([a-f0-9]{64}) ([a-f0-9]{32})>>>$/.test(s)) return true;
@@ -581,7 +582,7 @@ async function autoScan(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.43'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.44'});
   if (m.op === 'watchdogProbe') return Promise.resolve(michi26Probe(m));
   if (m.op === 'autoScan') return autoScan(m);
   if (m.op === 'downloadClick') return Promise.resolve(downloadClick(m));
