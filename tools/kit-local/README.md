@@ -1,12 +1,12 @@
-# Kit Local 0.3.0-pre2.36.40
+# Kit Local 0.3.0-pre2.36.41
 
-Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.40.
+Puente local de ClassProject para KDE/Wayland y Firefox. Extensión 0.3.36.41.
 
 ## Instalación y uso
 
 1. Desde la sesión gráfica, cerrar Firefox o desactivar la extensión temporal. Comprobar que no hay entregas `claimed`, solicitudes `processing` ni publicaciones inciertas. Conservar las bases y los respaldos de `~/.local/share/kit-local/`.
 2. Ejecutar `python3 tools/kit-local/kit-local.py install` desde el repositorio, o el instalador descargado de esta versión. El instalador respalda el Python anterior, extrae los componentes Firefox y reinicia el servicio de usuario. No requiere root. El reinicio revoca autorizaciones autónomas; no restaurarlas automáticamente.
-3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.40 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
+3. En Firefox, abrir `about:debugging#/runtime/this-firefox`, recargar o cargar temporalmente `~/.local/share/kit-local/firefox/manifest.json`. Verificar versión 0.3.36.41 y vinculación. Si ya está vinculado no pulsar el botón para desvincular. Dejar el chat con editor vacío.
 4. Ejecutar `python3 ~/.local/share/kit-local/kit-local.py desktop-check`. Probar comunicación con `<<<KIT-ROUNDTRIP-TEST>>>` en el chat vinculado.
 
 El compositor semántico reconoce el ProseMirror/fieldset compatible y conserva rutas anteriores. La detección de un turno nuevo, estabilidad del bloque, foco real y ausencia de borrador son obligatorios. No se amplían permisos de Firefox. El indicador del host distingue entregas pendientes y solicitudes salientes.
@@ -344,3 +344,10 @@ Revisión de .39: las consultas de unidad devuelven unconfirmed si LoadState o A
 `KIT-PR-RECOVERY-STATUS` muestra hasta 20 candidatas locales pendientes de la siguiente versión registradas por Build, limitadas a otros chats del mismo proyecto canónico, y ocho intentos propios. No devuelve URLs, contenido, entregas ni autorizaciones de otros chats. El informe no certifica estado remoto. `KIT-PR-RECOVER NUM HEAD BASE SHA256 NONCE` exige identidad exacta y nonce hexadecimal de 32 caracteres, transporte nativo, vinculación nueva con identidad de época y el mismo proyecto; chats independientes no se consideran equivalentes.
 
 La recuperación requiere estado `review` de PR y `registered` de Build, ausencia de escritura o revisión pendiente y de operaciones incompatibles, verificación de repositorio, rama, HEAD, base actual de main, cadena lineal de cambios confinados, tablero/procesos, hash del instalador y componentes integrados. Se muestra aprobación local cancelable de 30 s con foco requerido; se repiten verificaciones y se comprueba la época de vínculo antes de una transacción SQLite. Se conserva el propietario anterior en la auditoría y se reasignan solo los dos registros de candidata. Recibo y transición son atómicos; nonce utilizado, cancelado o fallido no se repite. Un intento interrumpido pendiente bloquea otro intento del mismo HEAD. No se migran mensajes, imágenes, historial de revisión, tokens, permisos de descarga, Watchdog ni autorizaciones de otro chat. No crea PR, no hace push, merge ni instalación; se requiere revisión independiente nueva y `KIT-MERGE` separado con sus barreras existentes. No permite recuperar una fusión o actualización ya iniciada/ambigua. Pruebas temporales no demuestran todavía recuperación real entre chats.
+
+
+## .41 — Conciliación de Michi Recovery
+
+`KIT-PR-RECOVERY-STATUS` añade `pending_reconciliation`, metadatos acotados de reservas pendientes correspondientes a candidatas locales recuperables de la siguiente versión del mismo proyecto. No muestra URLs ni contenido de otros chats, no garantiza estado remoto y no autoriza escrituras. `KIT-PR-RECOVERY-RECONCILE NONCE` acepta solo un nonce hexadecimal exacto de 32 caracteres. No modifica una recuperación completada, fallida o cancelada ni una candidata ya fusionada, revisada de nuevo o de otro proyecto.
+
+La conciliación toma el mismo bloqueo de flujo que Recovery, comprueba que la reserva pendiente es única y que PR/Build conservan el propietario, estado e identidad originales, sin recibo de transferencia completada ni otra operación incompatible. Verifica el remoto y la candidata mediante las comprobaciones existentes antes y después de una nueva confirmación cancelable de 30 s con foco requerido. Revalida época de vínculo y evidencia local dentro de una transacción; marca exclusivamente el intento histórico como `interrupted` y añade auditoría y recibo atómicos. No reasigna candidata, no modifica entregas anteriores, no cancela operaciones ajenas, no recupera permisos, no escribe Git ni ejecuta un reintento. Una recuperación posterior exige un nonce y autorización nuevos. Si la conciliación se interrumpe, la transacción permanece intacta o completa, sin reserva adicional. Los casos ambiguos se rechazan. Pruebas con SQLite temporal no sustituyen la validación real entre chats.

@@ -1554,28 +1554,28 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.40')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.41')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.40')
+        self.assertEqual(manifest['version'],'0.3.36.41')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.41-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.40-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.42-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.41-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.40',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.41',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.41'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.42'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.40','contentVersion':'0.3.36.40'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.41','contentVersion':'0.3.36.41'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
         with contextlib.closing(kit.delivery_db()) as d,d:
             d.execute("INSERT OR REPLACE INTO settings VALUES ('watchdog_session',?)",(json.dumps({'target':NEW,'lease':str(uuid.uuid4()),'seconds':30,'boot':'b','expires':9999999999,'mode':'development','scope':None}),))
-            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':40,'expires':9999999999,'remaining':2,'boot':'b'}),))
+            d.execute("INSERT OR REPLACE INTO settings VALUES ('download_cycle',?)",(json.dumps({'target':NEW,'version':41,'expires':9999999999,'remaining':2,'boot':'b'}),))
             d.execute("INSERT OR REPLACE INTO dispatch_review VALUES ('K-E018','ia-ag1','nuevo','0','old',?,'pending',NULL,NULL,NULL)",(NEW,))
         kit.AUTO_EYES.update({'portal':{'restore_token':'secret-token'},'lease':'old-lease'})
         with contextlib.ExitStack() as st:
@@ -3197,6 +3197,99 @@ class Michi40Recovery(unittest.TestCase):
             d.execute("INSERT INTO jobs(id,target,message,state) VALUES (?,?,?,'pending')",('recovery-completed-'+self.nonce,NEW,'conflict'))
         with self.assertRaises(sqlite3.IntegrityError):self.run_recovery()
         self.assertEqual(self.rows('SELECT target FROM michi_pr'),[(OLD,)]);self.assertEqual(self.rows('SELECT target FROM michi21_build'),[(OLD,)]);self.assertEqual(self.rows('SELECT state FROM michi40_recovery'),[('failed',)])
+
+
+    def prepare_interrupted(self,nonce=None,target=NEW):
+        nonce=nonce or self.nonce
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            epoch=d.execute("SELECT value FROM settings WHERE key='michi40_binding_epoch'").fetchone()[0]
+            d.execute("INSERT INTO michi40_recovery VALUES (?,?,?,?,?,?,?,?,'pending')",(nonce,self.number,self.head,self.base,self.digest,OLD,target,epoch))
+        return '<<<KIT-PR-RECOVERY-RECONCILE '+nonce+'>>>'
+    def reconcile(self,raw,target=NEW,approve=True,verify=None):
+        with patch.object(kit,'michi40_verify',side_effect=verify) as check,patch.object(kit,'timed_dialog',return_value=approve) as dialog:
+            kit.michi41_reconcile(raw,target)
+        return check,dialog
+    def test_michi41_reconcile_then_fresh_recovery(self):
+        raw=self.prepare_interrupted()
+        with self.assertRaises(kit.KitError): self.run_recovery()
+        check,dialog=self.reconcile(raw)
+        self.assertEqual(check.call_count,2);dialog.assert_called_once()
+        self.assertTrue(dialog.call_args.kwargs['focus_required'])
+        self.assertEqual(self.rows('SELECT target,state FROM michi_pr'),[(OLD,'review')])
+        self.assertEqual(self.rows('SELECT target,state FROM michi21_build'),[(OLD,'registered')])
+        self.assertEqual(self.rows('SELECT target,state FROM michi40_recovery'),[(NEW,'interrupted')])
+        self.assertEqual(self.rows('SELECT target FROM michi41_reconciled'),[(NEW,)])
+        self.assertEqual(self.rows("SELECT target,state FROM jobs WHERE id='old-job'"),[(OLD,'uncertain')])
+        with self.assertRaises(kit.KitError): self.reconcile(raw)
+        with self.assertRaises(kit.KitError): self.run_recovery()
+        self.raw=self.raw.replace(self.nonce,'e'*32)
+        self.run_recovery()
+        self.assertEqual(self.rows('SELECT target FROM michi_pr'),[(NEW,)])
+        self.assertEqual(self.rows('SELECT state FROM michi40_recovery ORDER BY rowid'),[('interrupted',),('completed',)])
+    def test_michi41_reconcile_other_chat_same_project(self):
+        raw=self.prepare_interrupted();third=NEW.replace('new-chat-1234','third-chat-1234')
+        self.bind(third);self.reconcile(raw,third)
+        self.assertEqual(self.rows('SELECT target,state FROM michi40_recovery'),[(NEW,'interrupted')])
+        self.assertEqual(self.rows('SELECT target FROM michi41_reconciled'),[(third,)])
+    def test_michi41_reject_other_project(self):
+        raw=self.prepare_interrupted();third=NEW.replace('project-test','other-project')
+        self.bind(third)
+        with patch.object(kit,'michi40_verify') as check,patch.object(kit,'timed_dialog') as dialog:
+            with self.assertRaises(kit.KitError): kit.michi41_reconcile(raw,third)
+            check.assert_not_called();dialog.assert_not_called()
+        self.assertEqual(self.rows('SELECT state FROM michi40_recovery'),[('pending',)])
+    def test_michi41_cancel_and_remote_change(self):
+        raw=self.prepare_interrupted();self.reconcile(raw,approve=False)
+        with self.assertRaises(kit.KitError): self.reconcile(raw,verify=[None,kit.KitError('base changed')])
+        self.assertEqual(self.rows('SELECT target FROM michi_pr'),[(OLD,)])
+        self.assertEqual(self.rows('SELECT state FROM michi40_recovery'),[('pending',)])
+    def test_michi41_binding_epoch_changed(self):
+        raw=self.prepare_interrupted()
+        def change(*args,**kw): self.bind(OLD);self.bind(NEW);return True
+        with patch.object(kit,'michi40_verify'),patch.object(kit,'timed_dialog',side_effect=change):
+            with self.assertRaises(kit.KitError): kit.michi41_reconcile(raw,NEW)
+        self.assertEqual(self.rows('SELECT state FROM michi40_recovery'),[('pending',)])
+    def test_michi41_receipt_conflict_rolls_back(self):
+        raw=self.prepare_interrupted()
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("INSERT INTO jobs(id,target,message,state) VALUES (?,?,?,'pending')",('recovery-interrupted-'+self.nonce,NEW,'conflict'))
+        with self.assertRaises(sqlite3.IntegrityError):self.reconcile(raw)
+        self.assertEqual(self.rows('SELECT state FROM michi40_recovery'),[('pending',)])
+        self.assertEqual(self.rows('SELECT target FROM michi_pr'),[(OLD,)])
+    def test_michi41_completed_receipt_or_changed_owner_rejected(self):
+        raw=self.prepare_interrupted()
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("INSERT INTO jobs(id,target,message,state) VALUES (?,?,?,'submitted')",('recovery-completed-'+self.nonce,NEW,'prior completion'))
+        with patch.object(kit,'michi40_verify') as check,patch.object(kit,'timed_dialog') as dialog:
+            with self.assertRaises(kit.KitError):kit.michi41_reconcile(raw,NEW)
+            check.assert_not_called();dialog.assert_not_called()
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("DELETE FROM jobs WHERE id=?",('recovery-completed-'+self.nonce,))
+            d.execute("UPDATE michi_pr SET target=?",(NEW,))
+        with self.assertRaises(kit.KitError):self.reconcile(raw)
+        self.assertEqual(self.rows('SELECT state FROM michi40_recovery'),[('pending',)])
+    def test_michi41_active_lock_prevents_reconciliation(self):
+        import fcntl
+        raw=self.prepare_interrupted()
+        with (kit.DATA/'auto-flow.lock').open('a') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            with self.assertRaises(kit.KitError):self.reconcile(raw)
+        self.assertEqual(self.rows('SELECT state FROM michi40_recovery'),[('pending',)])
+    def test_michi41_status_scoped_and_native_grammar(self):
+        raw=self.prepare_interrupted();third=NEW.replace('new-chat-1234','third-chat-1234');self.bind(third)
+        with patch.object(kit,'queue_delivery') as queue:kit.michi40_status(third)
+        msg=queue.call_args.args[2];self.assertIn('pending_reconciliation',msg);self.assertIn(self.nonce,msg);self.assertNotIn(OLD,msg);self.assertNotIn(NEW,msg)
+        self.assertFalse(kit.allowed_request(raw));self.assertTrue(kit.MICHI41_RECONCILE_RE.fullmatch(raw))
+        with contextlib.closing(host.db_open()) as d,d:
+            for invalid in (raw+'\nls',raw.replace(self.nonce,'d'*31),raw.replace(self.nonce,'D'*32)):
+                with self.assertRaises(ValueError):host.handle(d,{'op':'submitBlock','url':third,'id':'op-'+str(uuid.uuid4()),'payload':invalid})
+            self.assertTrue(host.handle(d,{'op':'submitBlock','url':third,'id':'op-'+str(uuid.uuid4()),'payload':raw})['ok'])
+    def test_michi41_other_target_pending_request_rejected(self):
+        raw=self.prepare_interrupted();third=NEW.replace('new-chat-1234','third-chat-1234');self.bind(third)
+        with contextlib.closing(kit.delivery_db()) as d,d:
+            d.execute("INSERT INTO outgoing VALUES (?,?,?,'processing','test')",('op-test',NEW,'test'))
+        with self.assertRaises(kit.KitError):self.reconcile(raw,third)
+        self.assertEqual(self.rows('SELECT state FROM michi40_recovery'),[('pending',)])
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
