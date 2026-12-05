@@ -79,3 +79,18 @@ Primer bloque: estabilidad del flujo.
 - P10: preflight estructural incorporado en .57. Publicación de reglas con base, hash y ancla verificados completada correctamente.
 - No se modifican todavía las casillas de aceptación definitiva.
 - Mantener fase 0 y revisión independiente de Cat.
+
+## Avance .62
+
+- PR 62 revisada por Kit, fusionada e instalada mediante Michi.
+- Build: 660 ejecuciones satisfactorias, distribuidas en 32 de estabilidad y 628 de actualización y regresión.
+- P01: flujo ordinario de actualización completado sin intervención manual comunicada en sus confirmaciones.
+- P03: recarga, ida y vuelta y nueva lectura extensa satisfactorias.
+- P04: diagnóstico del proceso en primer plano incorporado. Prueba real devuelve shell_name para ia-ag1 sin seleccionar su pestaña ni enviar instrucciones. Falta validar interfaz activa. El nombre del proceso no certifica identidad del ejecutable ni disponibilidad.
+- P08: cierre correctamente bloqueado incluso con tablero vacío y protecciones despejadas.
+- P09: descarga inicialmente no registrada; consulta confirmó ausencia de intento. Reemisión conjunta del archivo y comando completó descarga verificada.
+- P16: actualización ordinaria, recarga y recuperación automática de Watchdog verificadas. Recuperación de actualización interrumpida aún pendiente.
+- P19: portal v6 con restauración disponible, pero sin garantía de identidad. No automatizar selección inicial.
+- P20: generador distribuido a Kit Local con integridad verificada. Distribución a agentes aún pendiente.
+- P10: validador rechazó correctamente una inserción con formato final incompatible; base intacta y corrección acotada.
+- No se modifican las casillas de aceptación definitiva.

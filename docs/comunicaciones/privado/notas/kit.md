@@ -1,5 +1,20 @@
 # Notas de contexto de Kit
 
+## Estado vigente — Kit Local .62
+
+- Esta sección prevalece sobre los estados anteriores.
+- PR 62 fusionada en 4ea3586ae45f935fb8a955ae9feea8eab432c78c.
+- .62 instalada, servicio activo, extensión recargada y comunicación bidireccional comprobada.
+- 660 ejecuciones de prueba satisfactorias en Build; sintaxis JavaScript verificada.
+- Watchdog recuperado automáticamente tras actualización, sin ampliar permisos ni vencimiento original.
+- P04: diagnóstico real de ia-ag1 devuelve shell_name con identidad verificada. Falta contrastar con interfaz de agente activa.
+- P08: cierre permanece bloqueado; inactividad, contexto y trabajo local sin verificar.
+- P19: portal v6 disponible, identidad de ventana no garantizada. Conservar selección inicial manual.
+- Siguiente: validar interfaz activa y recuperación acotada de ia-ag1 dentro de fase 0.
+- No modificar otras conversaciones ni repetir operaciones inciertas.
+- Mantener criterio de cierre integral y revisión independiente de Cat.
+
+
 ## Estado vigente — Kit Local .61
 - Esta sección prevalece sobre los estados históricos posteriores.
 - Objetivo autorizado por JP: completar los 20 pendientes del documento kit-local-cierre-definitivo.md antes de M01.
