@@ -1,5 +1,15 @@
 # Bitácora y traspaso entre asistentes
 
+## 2026-12-06 — Kit: cierre administrativo C-E003 y versión .77
+
+PR 77 fusionada, instalada y recargada. 728 ejecuciones de pruebas satisfactorias. Corregida la incompatibilidad entre validadores de archivado de encargos, sin relajar las comprobaciones de integridad.
+
+C-E003 terminado conforme a C-010. Publicación 8c0617a0aec6f5d473f8e56c07d578d6a8a74009 y lectura posterior confirmadas. Esta entrada actualiza el estado administrativo de las entradas anteriores.
+
+Balance técnico: 5/20 acreditados; 15 pendientes. Recuperación DNS y continuidad de Watchdog verificadas. Antigravity conserva un registro antiguo sin sesión D-Bus verificable tras reinicio; recuperación pendiente.
+
+JP solicita recordar el cambio de nombre de Michi Watchdog a Watchcat después del cierre integral, sin efectuarlo automáticamente. Mantener nombre oficial, fase 0 y M01 sin iniciar. Revisión independiente de Cat pendiente.
+
 ## 2026-12-06 — Kit: auditoría del cierre definitivo .76
 
 Recuperado el estado tras cambio de chat. PR 75 y 76 fusionadas; versión .76 instalada e íntegra. Nueva sesión Continuity con checkpoint verificado. Watchdog de metadatos activo y ciclo de descargas revocado.

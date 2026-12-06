@@ -22,6 +22,15 @@ Las acreditaciones técnicas no sustituyen la aceptación definitiva. Se mantien
 
 Evidencias detalladas: kit-local-auditoria-cierre-76.md.
 
+### Validación complementaria .77
+
+- PR 77 fusionada en bd0c2741c71dd9d32e445778dae8527b4ee4cc42; instalada y recargada correctamente.
+- 728 ejecuciones satisfactorias de pruebas aisladas.
+- P09 y P10: identificada y corregida la incompatibilidad estructural de MOVER con ARCHIVO de destino. Validación reforzada mediante EDIT contra el documento original.
+- C-E003 archivado en 8c0617a0aec6f5d473f8e56c07d578d6a8a74009 mediante temporizador de 30 s. Lectura posterior confirma estado terminado y tablero libre.
+- Recuperación automática de DNS tras tres fallos consecutivos y continuidad de Watchdog tras actualización verificadas.
+- Balance técnico sin cambios: 5/20 acreditados, 15 pendientes. Cat debe revisar las evidencias.
+
 ## Bloque 1. Estabilidad
 
 - [ ] P01. Ventanas ordinarias con temporizador; permisos imprescindibles con vencimiento seguro.
