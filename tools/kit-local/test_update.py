@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.76')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.77')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.76')
+        self.assertEqual(manifest['version'],'0.3.36.77')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.77-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.76-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.78-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.77-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.76',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.77',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.77'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.78'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.76','contentVersion':'0.3.36.76'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.77','contentVersion':'0.3.36.77'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -4013,6 +4013,25 @@ const edit='<<<EDIT docs/b.md 0 1 '+'a'.repeat(64)+' '+'b'.repeat(64)+'>>>\n';
 assert.equal(isAutoBlock(base+edit+file('docs/a.md')),false);
 assert.equal(isAutoBlock(base+edit+edit+file('docs/b.md')),false);
 assert.equal(isAutoBlock(base+edit+file('docs/b.md')),true);
+
+const prefix='docs/comunicaciones/privado/encargos/';
+const src=prefix+'activos/K-E999-prueba.md', dst=prefix+'terminados/2026-12/K-E999-prueba.md';
+const move='<<<MOVER '+src+' '+dst+'\n';
+const insert=p=>'<<<INSERTAR '+p+' '+'a'.repeat(64)+' DESPUES\n<<<ANCLA\nx\n>>>FIN-ANCLA\n<<<CONTENIDO\ny\n>>>FIN\n';
+const archiveEdit='<<<EDIT '+dst+' 0 1 '+'a'.repeat(64)+' '+'b'.repeat(64)+'>>>\n';
+assert.equal(isAutoBlock(base+move+file(dst)),true);
+assert.equal(isAutoBlock(base+file(dst)+move),true);
+assert.equal(isAutoBlock(base+archiveEdit+move+file(dst)),true);
+assert.equal(isAutoBlock(base+move+file(src)),false);
+assert.equal(isAutoBlock(base+file(src)+move),false);
+assert.equal(isAutoBlock(base+move+insert(dst)),false);
+assert.equal(isAutoBlock(base+insert(dst)+move),false);
+assert.equal(isAutoBlock(base+move+insert(src)),false);
+assert.equal(isAutoBlock(base+insert(src)+move),false);
+assert.equal(isAutoBlock(base+move+move),false);
+assert.equal(isAutoBlock(base+move+file(dst)+file(dst)),false);
+assert.equal(isAutoBlock(base+move.replace('terminados/2026-12/K-E999-prueba.md','terminados/2026-12/K-E998-prueba.md')),false);
+assert.equal(isAutoBlock(base+move.replace('terminados/2026-12/','terminados/2026-13/')),false);
 """
         subprocess.run(['node','-e',mock+helper+checks],check=True,timeout=15)
 
@@ -4632,6 +4651,31 @@ class Michi76ReferenceReasons(unittest.TestCase):
             source=__import__('inspect').getsource(kit.michi63_require_interface)
             self.assertNotIn('MICHI76_AGY_REASONS',source)
             self.assertIn("'close_eligible':False",__import__('inspect').getsource(kit.michi53_close_status))
+
+
+
+class Michi77ArchiveIntegrity(unittest.TestCase):
+    def test_archive_rewrite_requires_exact_original_hunks(self):
+        prefix='docs/comunicaciones/privado/encargos/'
+        src=prefix+'activos/K-E999-prueba.md'
+        dst=prefix+'terminados/2026-12/K-E999-prueba.md'
+        sha='a'*40; old='estado: en-curso\ncontexto conservado\n'; new=old.replace('en-curso','terminado')
+        head=f'<<<COMMIT kit: archive\n<<<BASE {sha}\n'
+        move=f'<<<MOVER {src} {dst}\n'
+        file=lambda text:f'<<<ARCHIVO {dst}\n{text}>>>FIN\n'
+        with patch.object(kit,'blob',side_effect=lambda r,s,p:old if p==src else None):
+            self.assertFalse(kit.michi21_validate_documents(None,sha,kit.michi21_parse(head+move+file(old)))['explicit'])
+            with self.assertRaises(kit.Michi21ValidationError) as error:
+                kit.michi21_validate_documents(None,sha,kit.michi21_parse(head+move+file(new)))
+            self.assertEqual(error.exception.validator_code,'CONTENT_LOSS')
+            a,b,oh,nh,*_=kit.michi21_hunks(old,new)[0]
+            edit=f'<<<EDIT {dst} {a} {b} {oh} {nh}>>>\n'
+            self.assertTrue(kit.michi21_validate_documents(None,sha,kit.michi21_parse(head+edit+move+file(new)))['explicit'])
+            with self.assertRaises(kit.Michi21ValidationError):
+                kit.michi21_validate_documents(None,sha,kit.michi21_parse(head+edit+move+file('estado: terminado\n')))
+        with patch.object(kit,'blob',return_value=None):
+            with self.assertRaises(kit.Michi21ValidationError):
+                kit.michi21_validate_documents(None,sha,kit.michi21_parse(head+move+file(new)))
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
