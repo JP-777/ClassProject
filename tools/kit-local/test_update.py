@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.66')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.67')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.66')
+        self.assertEqual(manifest['version'],'0.3.36.67')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.67-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.66-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.68-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.67-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.66',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.67',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.67'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.68'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.66','contentVersion':'0.3.36.66'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.67','contentVersion':'0.3.36.67'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -4330,6 +4330,40 @@ class Michi66CachedAncestry(unittest.TestCase):
         self.assertIn('if before!=sample()',s)
         self.assertIn('GIT_NO_LAZY_FETCH',s)
         self.assertIn('GIT_NO_REPLACE_OBJECTS',s)
+
+
+class Michi67ReadParts(unittest.TestCase):
+    def test_exact_reassembly_and_bounds(self):
+        import re
+        group='read-'+'a'*32
+        base='b'*40
+        body='<<<KIT-READ-RESULT>>>\nRepositorio: JP-777/ClassProject\nBase: '+base+'\n'+('á😀 texto\n'*1400)+'x'*5000+'\n<<<END-KIT-READ-RESULT>>>\n'
+        parts=kit.delivery_parts(group,body)
+        self.assertGreater(len(parts),1)
+        rebuilt=[]
+        for i,(ident,message) in enumerate(parts,1):
+            self.assertEqual(ident,f'{group}-p{i:04d}')
+            self.assertIn(f'Parte {i}/{len(parts)} · SHA {base}',message)
+            self.assertLessEqual(len(('KITLOCAL-ID: '+ident+'\n\n'+message).encode('utf-16-le'))//2,4000)
+            self.assertTrue(message.endswith('\n<<<FIN-PARTE>>>'))
+            rebuilt.append(message.split('\n<<<PARTE>>>\n',1)[1][:-len('\n<<<FIN-PARTE>>>')])
+        self.assertEqual(''.join(rebuilt),body)
+        self.assertEqual(kit.delivery_parts(group,body),parts)
+    def test_short_and_other_deliveries_unchanged(self):
+        group='read-'+'c'*32
+        short='😀'*1800
+        self.assertEqual(kit.delivery_parts(group,short),[(group,short)])
+        self.assertGreater(len(kit.delivery_parts(group,short+'😀')),1)
+        other='op-status-'+'d'*32
+        body='x'*10321
+        self.assertEqual(kit.delivery_parts(other,body),[(other,body)])
+        self.assertEqual(kit.delivery_parts('read-invalid',body),[('read-invalid',body)])
+    def test_long_single_line_and_sparse_newline(self):
+        group='read-'+'e'*32
+        body='a\n'+'😀'*5000
+        parts=kit.delivery_parts(group,body)
+        self.assertEqual(len(parts),3)
+        self.assertTrue(all(len(m.encode('utf-16-le'))//2<4000 for _,m in parts))
 
 
 if __name__=='__main__': unittest.main(verbosity=2)

@@ -478,3 +478,7 @@ KIT-CHECK-AGENT añade categorías de estado del clon fijo y relación de HEAD c
 ## .66 — Ascendencia en caché verificada
 
 Si la relación local con main es desconocida, consulta solo la caché fija agents.git ya refrescada. Exige main exacto antes y después, objeto commit presente, historial no superficial y ascendencia positiva; deshabilita reemplazos, grafts y fetch perezoso. No importa objetos ni modifica el clon, no deduce divergencia por ausencia de datos, no autoriza arranque ni cierre. Prueba real de Git en repositorio temporal y diagnóstico KDE pendiente.
+
+## .67 — Recibos de lectura acotados
+
+Los identificadores read de 32 hex mantienen la entrega única si el texto no supera 3600 unidades UTF-16. Lecturas mayores emplean el protocolo multiparte existente con fragmentos de hasta 1800 puntos de código, preferencia por saltos de línea y numeración, base y grupo conservados. Cada mensaje queda por debajo del rango de truncamiento observado en .66. La comparación diagnóstica admite también IDs de partes de lectura. No cambia la confirmación completa, la cola ordenada ni los reintentos de entregas inciertas; los demás tipos de entrega conservan sus límites. No procesar operaciones hasta recibir todas las partes. Validación real pendiente; no se afirma haber identificado la causa exacta del DOM.
