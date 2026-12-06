@@ -466,3 +466,7 @@ Consulta únicamente el método fijo foregroundProcessId de la sesión ia-ag1 ya
 ## .63 — Barrera de interfaz de ia-ag1
 
 Bloquea una shell detectada y la identidad no verificable antes de seleccionar o enviar un aviso, y repite la comprobación antes de reservar el despacho. El despacho con revisión visual automatizada requiere además agy_name; otras categorías conservan solo la vía manual existente con identidad verificada. El nombre no certifica disponibilidad y no sustituye ninguna confirmación visual. La reutilización de ia-ag1 con plan nuevo rechaza shell mediante SESSION_AGENT_SHELL, sin abrir duplicados. No se ejecuta recuperación de interfaz, no se envían comandos a la shell, no se cambia fase, ni se modifica el permiso de agentes adicionales. Si se consume una revisión antes de detectar un bloqueo, se necesita una nueva revisión por el mecanismo existente. Validación KDE real pendiente.
+
+## .64 — Diagnóstico de recibos de lectura
+
+Amplía exclusivamente la comparación local de longitudes, prefijo/sufijo común, categorías de caracteres y control final de expansión a identificadores read- de 32 hexadecimales, además de op-status. Solo ante un recibo semántico único con prefijo presente y coincidencia completa ausente. No transmite texto, cambia la confirmación, reenvía ni concede permisos. Conserva el esquema de metadatos limitado y su lista de admisión. Pendiente reproducir el fallo real para localizar la discrepancia.
