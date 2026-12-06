@@ -514,3 +514,7 @@ La prueba real de .73 confirmó el recibo mínimo con acentos graves, pero una l
 ## .75 — Coincidencia de ejecutable local AGY
 
 Diagnóstico acotado de descendientes de la shell verificada de ia-ag1. Solo un candidato agy puede obtener shell_descendant_agy_executable_match si coincide con el ejecutable resuelto por PATH del monitor, sesión y terminal de la shell, y carpeta fija del agente. Dos muestras conservan huella de metadatos de ejecutable sin divulgarla. No acredita procedencia del proveedor, identidad de conversación, disponibilidad, contexto guardado ni autorización de despacho o cierre. Si falta referencia o hay ambigüedad conserva diagnóstico por nombre. Sin leer argumentos, entorno o terminal, ni ejecutar el agente. Validación real pendiente.
+
+## .76 — Motivo acotado de referencia AGY
+
+El diagnóstico real de .75 conservó la categoría por nombre. .76 distingue la primera barrera de coincidencia mediante categorías fijas: sesión, terminal, referencia PATH, carpeta, ejecutable, metadatos o multiplicidad. Mantiene dos muestras estables y el mismo criterio de coincidencia positiva; no transmite rutas, PID, argumentos ni contenido. No altera despacho, cierre ni disponibilidad. Validación real pendiente.
