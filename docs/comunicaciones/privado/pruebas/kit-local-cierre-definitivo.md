@@ -131,3 +131,19 @@ Primer bloque: estabilidad del flujo.
 - JP delegó en Kit las autorizaciones ordinarias de Watchdog durante el desarrollo, sin ampliar permisos visuales ni eliminar protecciones.
 - Siguiente: caracterizar la relación desconocida con main y avanzar en recuperación segura.
 - No se modifican las casillas de aceptación definitiva.
+
+## Avance .66
+
+- PR 66 revisada, fusionada, instalada y recargada. Build: 684 ejecuciones satisfactorias y sintaxis JavaScript verificada.
+- P05 y P08: comprobación de ascendencia positiva mediante la caché verificada de main, sin modificar el clon.
+- Prueba real check-agent-5d83d4e52f9c45539b587c8fae6c4f56: checkout clean_snapshot, checkout_relation ancestor_main, board empty, identity verified, foreground_kind shell_name y guards clear.
+- Resuelta la incertidumbre de ascendencia observada en .65.
+- No se certifica contexto guardado ni ausencia de trabajo concurrente. El cierre continúa bloqueado.
+- P03: reincidencia real en read-1c0a063308144038ae6b964c19bb6b8b.
+- Diagnóstico RECEIPT58 mode=semantic prefix=1 exact=0 editor=empty w=10321 i=10205:10196:0:aa t=10205:10196:0:aa.
+- Discrepancia localizada cerca del final. Causa exacta todavía no demostrada.
+- Conciliación submitted aplicada mediante queue-resolution-aa0aed2f5b5e76d9504288a171ae03ea16f62803fe7785f5494a84a03e3be643 tras contrastar contenido recibido.
+- P09: publicación documental no registrada; main intacto. Reemisión después de consultar operaciones.
+- P16: instalación, recarga y recuperación automática de Watchdog verificadas.
+- Siguiente: acotar tamaño de recibos de lectura sin relajar confirmación completa y continuar recuperación segura de ia-ag1.
+- No se modifican las casillas de aceptación definitiva.

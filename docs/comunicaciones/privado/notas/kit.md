@@ -1,5 +1,22 @@
 # Notas de contexto de Kit
 
+## Estado vigente — Kit Local .66
+
+- Esta sección prevalece sobre los estados anteriores.
+- PR 66 revisada y fusionada en 8619e9261df5ab4e0ea2c07a3c98f2003afec09b.
+- .66 instalada, servicio activo y extensión recargada. Build: 684 ejecuciones satisfactorias.
+- Watchdog recuperado automáticamente, conservando autorización y vencimiento original.
+- P05 y P08: diagnóstico real confirma checkout clean_snapshot y checkout_relation ancestor_main.
+- Identidad de ia-ag1 verificada, tablero vacío, shell_name y protecciones despejadas.
+- Contexto guardado, inactividad y ausencia de trabajo concurrente todavía no demostrados.
+- P03: reincidencia de recibo extenso uncertain. Diagnóstico ampliado localiza discrepancia cerca del final: esperado 10321, observado 10205, prefijo común 10196.
+- Conciliación submitted aplicada tras contrastar contenido recibido. No se reenvió la lectura.
+- P09: publicación anterior no registrada; main intacto y operaciones consultadas antes de reemitir.
+- Siguiente: limitar el tamaño de recibos de lectura conservando identidad y comprobación completa; continuar recuperación acotada de ia-ag1.
+- No iniciar M01 ni modificar otras conversaciones.
+- Mantener criterio de cierre integral y revisión independiente de Cat.
+
+
 ## Estado vigente — Kit Local .65
 
 - Esta sección prevalece sobre los estados anteriores.
