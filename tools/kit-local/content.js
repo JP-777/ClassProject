@@ -436,7 +436,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.78-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.79-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -511,7 +511,7 @@ function isAutoBlock(s) {
   if (/^<<<KIT-AGENT-PR-REVIEW [1-9][0-9]{0,8} [a-f0-9]{40} [a-f0-9]{40}>>>$/.test(s)) return true;
   if (/^<<<KIT-AGENT-PR-MERGE [1-9][0-9]{0,8} [a-f0-9]{40} [a-f0-9]{40} [a-f0-9]{64}>>>$/.test(s)) return true;
   if (/^<<<KIT-RECOVER-FLOW (?:update-[a-f0-9]{64}|build-op-[a-f0-9-]{36}) [a-f0-9]{32}>>>$/.test(s)) return true;
-  if (/^<<<KIT-WATCHDOG-START (desarrollo|trabajo) (30|60)>>>$/.test(s) || s==='<<<KIT-WATCHDOG-STOP>>>') return true;
+  if (/^<<<KIT-WATCHDOG-START (desarrollo|desarrollo-continuo|trabajo) (30|60)>>>$/.test(s) || s==='<<<KIT-WATCHDOG-STOP>>>') return true;
   if (s==='<<<KIT-DOWNLOAD-ARM>>>') return true;
   if (/^<<<KIT-DELIVERY-RESOLVE queue-report-[a-f0-9]{32} [A-Za-z0-9_-]{1,180} (submitted|cancelled|retry)>>>$/.test(s)) return true;
   if (downloadRE.test(s)) return true;
@@ -691,6 +691,19 @@ function michi26Probe(m) {
   const metadataOnly=m.metadataOnly===true;
   if (canonical()!==m.target || delivering || busy() || (!metadataOnly && !focusedPage())) return null;
   const t=michi26Track,s=semanticSnapshot();
+  // .78: explicit opt-in metadata continuation observes the current completed
+  // turn even after reload. This is NOT evidence for autoScan or execution.
+  if (metadataOnly && m.continuation===true) {
+    if (!s?.valid || !s.complete || !s.body || !readyState(m.target,false).ok || typeof m.lease!=='string' || !Number.isFinite(m.startedAt)) return null;
+    const users=[...s.turn.querySelectorAll(semanticUserSelector)].filter(visible);
+    if (users.length!==1) return null;
+    const u=norm(users[0].innerText||users[0].textContent||'');
+    const parent=/^KITLOCAL-ID:\s*(watchdog-[a-f0-9]{32})(?:\s|$)/.exec(u)?.[1]||null;
+    const key=JSON.stringify([m.target,m.lease,m.startedAt,s.key,s.responseId||'',parent]);
+    let obs=michi26Probe.continuationObservation;
+    if (!obs || obs.key!==key) obs=michi26Probe.continuationObservation={key,at:Date.now()};
+    return {turn:s.key,reason:parent?'continuation_retry':'continuation',parent,image:false,observedAt:obs.at};
+  }
   if (!t || t.url!==m.target || !t.fresh || !readyState(m.target,!metadataOnly).ok) return null;
   if (!s?.valid) return {turn:t.fresh,reason:'ambiguous',image:false,observedAt:t.freshAt};
   if (s.key!==t.fresh || !s.complete) return null;
@@ -928,7 +941,7 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.77'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.78'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
   if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));

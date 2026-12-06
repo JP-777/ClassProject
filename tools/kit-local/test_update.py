@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.77')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.78')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.77')
+        self.assertEqual(manifest['version'],'0.3.36.78')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.78-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.77-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.79-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.78-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.77',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.78',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.78'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.79'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.77','contentVersion':'0.3.36.77'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.78','contentVersion':'0.3.36.78'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -4677,5 +4677,39 @@ class Michi77ArchiveIntegrity(unittest.TestCase):
             with self.assertRaises(kit.Michi21ValidationError):
                 kit.michi21_validate_documents(None,sha,kit.michi21_parse(head+move+file(new)))
 
+
+
+class Michi78ContinuationWatchdog(unittest.TestCase):
+    def test_opt_in_native_chain_budget_and_guards(self):
+        # Reuse the existing real host database harness, with a controlled clock.
+        h=Michi26Watchdog();h.setUp();self.addCleanup(h.doCleanups)
+        h.start()
+        self.assertFalse(h.obs(reason='continuation')['ok'])
+        with contextlib.closing(host.db_open()) as d,d:
+            x=json.loads(d.execute("SELECT value FROM settings WHERE key='watchdog_session'").fetchone()[0]);x.update(source='kit',capture_allowed=False,continuation=True,continuation_used=0)
+            d.execute("UPDATE settings SET value=? WHERE key='watchdog_session'",(json.dumps(x),))
+        self.assertTrue(h.call('peek',url=NEW)['watchdogContinuation'])
+        self.assertFalse(h.obs(reason='continuation_retry',parent='fake')['ok'])
+        self.assertEqual(h.obs(reason='continuation_retry',parent='watchdog-'+'a'*32)['action'],'continuation_parent_unverified_or_exhausted')
+        def emit(turn,parent=None):
+            m=dict(turn=turn,reason='continuation_retry' if parent else 'continuation',parent=parent)
+            self.assertEqual(h.obs(**m)['action'],'wait');h.clock+=31;h.board();self.assertEqual(h.obs(**m)['action'],'emit')
+            self.assertTrue(h.obs('watchdogEmit',image='unused',**m)['emitted']);self.assertEqual(h.obs(**m)['action'],'already_reported')
+            job=h.call('peek',url=NEW)['id'];self.assertTrue(job.startswith('watchdog-'));self.assertTrue(h.call('claim',url=NEW,id=job)['ok']);self.assertTrue(h.call('finish',id=job,state='submitted')['ok']);return job
+        one=emit('turn-abcdefgh1');two=emit('turn-abcdefgh2',one);three=emit('turn-abcdefgh3',two)
+        self.assertEqual(h.obs(turn='turn-abcdefgh4',reason='continuation_retry',parent=three)['action'],'continuation_parent_unverified_or_exhausted')
+        self.assertEqual(h.rows('SELECT count(*) FROM images'),[(0,)])
+        for i in range(9):emit('turn-more-%08d'%i)
+        self.assertEqual(h.obs(turn='turn-more-final',reason='continuation')['action'],'continuation_budget_exhausted')
+        h.call('watchdogStop',url=NEW);self.assertFalse(h.obs(reason='continuation')['ok'])
+    def test_opt_in_start_parser(self):
+        self.assertIsNotNone(kit.MICHI30_WATCHDOG_START_RE.fullmatch('<<<KIT-WATCHDOG-START desarrollo-continuo 30>>>'))
+        self.assertIsNone(kit.MICHI30_WATCHDOG_START_RE.fullmatch('<<<KIT-WATCHDOG-START trabajo-continuo 30>>>'))
+    def test_probe_baseline_and_own_receipt_only_in_opt_in(self):
+        js=kit.FIREFOX_FILES['content.js'];js=js[js.index('function michi26Probe('):js.index('// Observe without issuing operations')]
+        script=r"""const assert=require('node:assert/strict');let user='KITLOCAL-ID: read-example',ready=true,complete=true,valid=true;
+const canonical=()=> 'chat',delivering=false,busy=()=>false,focusedPage=()=>false,readyState=()=>({ok:ready}),michi26Track={url:'chat',fresh:null,freshAt:0};const semanticUserSelector='user',visible=()=>true,norm=s=>s.trim(),codeText=x=>x,isAutoBlock=()=>false,michi21Assessment=()=>false,michi26Live=()=>false;const semanticSnapshot=()=>({valid,complete,key:'turn-abcdefgh',responseId:'resp-abcdefgh',turn:{querySelectorAll:()=>[{innerText:user}]},body:{innerText:'Recibo confirmado.'},codes:[]});
+"""+js+r"""const m={target:'chat',metadataOnly:true,continuation:true,lease:'test-lease',startedAt:1};assert.equal(michi26Probe({target:'chat',metadataOnly:true}),null);let p=michi26Probe(m);assert.equal(p.reason,'continuation');assert.equal(p.image,false);assert.equal(michi26Probe(m).observedAt,p.observedAt);user='KITLOCAL-ID: watchdog-'+'a'.repeat(32)+' texto';p=michi26Probe(m);assert.equal(p.reason,'continuation_retry');assert.equal(p.parent,'watchdog-'+'a'.repeat(32));complete=false;assert.equal(michi26Probe(m),null);complete=true;valid=false;assert.equal(michi26Probe(m),null);valid=true;ready=false;assert.equal(michi26Probe(m),null);"""
+        subprocess.run(['node','-e',script],check=True,timeout=15)
 
 if __name__=='__main__': unittest.main(verbosity=2)
