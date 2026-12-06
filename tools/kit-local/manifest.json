@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Kit Local – entrega a Kit",
-  "version": "0.3.36.64",
+  "version": "0.3.36.65",
   "description": "Entrega resultados y copia bloques nuevos de Kit en el chat vinculado.",
   "browser_specific_settings": {
     "gecko": {
