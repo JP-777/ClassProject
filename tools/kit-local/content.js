@@ -414,7 +414,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.70-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.71-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -666,9 +666,10 @@ function michi26Live(s) {
   return michi26Track?.url===canonical() && michi26Track.live===s.key && michi26Track.fresh===s.key;
 }
 function michi26Probe(m) {
-  if (canonical()!==m.target || delivering || busy() || !focusedPage()) return null;
+  const metadataOnly=m.metadataOnly===true;
+  if (canonical()!==m.target || delivering || busy() || (!metadataOnly && !focusedPage())) return null;
   const t=michi26Track,s=semanticSnapshot();
-  if (!t || t.url!==m.target || !t.fresh || !readyState(m.target).ok) return null;
+  if (!t || t.url!==m.target || !t.fresh || !readyState(m.target,!metadataOnly).ok) return null;
   if (!s?.valid) return {turn:t.fresh,reason:'ambiguous',image:false,observedAt:t.freshAt};
   if (s.key!==t.fresh || !s.complete) return null;
   const users=[...s.turn.querySelectorAll(semanticUserSelector)].filter(visible);
@@ -679,8 +680,8 @@ function michi26Probe(m) {
   if (!s.body) return {turn:s.key,reason:'body_unknown',image:false,observedAt:t.freshAt};
   const candidates=s.codes.map(codeText).filter(isAutoBlock);
   // Do not alert on passive receipts answered without a new operation.
-  if (/^KITLOCAL-ID:/.test(u) && !candidates.length && !michi21Assessment(s.codes.map(codeText),s.body.innerText)) return null;
-  return {turn:s.key,reason:michi26Live(s)?(candidates.length?'no_activity':'no_command'):'turn_not_seen_live',image:true,observedAt:t.freshAt};
+  if (/^KITLOCAL-ID:/.test(u) && !candidates.length && !michi21Assessment(s.codes.map(codeText),s.body.innerText) && !(metadataOnly && /DESARROLLO EN CURSO/i.test(s.body.innerText||''))) return null;
+  return {turn:s.key,reason:michi26Live(s)?(candidates.length?'no_activity':'no_command'):'turn_not_seen_live',image:!metadataOnly,observedAt:t.freshAt};
 }
 // Observe without issuing operations, retaining a live proof only in this document.
 const michi26Observer=new MutationObserver(records=>{
@@ -905,7 +906,7 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.69'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.70'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
   if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));
