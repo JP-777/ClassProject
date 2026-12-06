@@ -1,5 +1,16 @@
 # Notas de contexto de Kit
 
+## Estado vigente — Kit Local .72
+
+- Prevalece sobre estados anteriores.
+- PR 71 y 72 fusionadas, instaladas y recargadas; 708 y 714 ejecuciones satisfactorias respectivamente.
+- Build .72: primer fallo recuperado mediante cuarentena y segunda descarga corregida.
+- Eyes: JP aprobó selección y captura; resultado queued_auto e imagen eyes-6e9e5b4678fa4088aac1a0be81a500cd recibida.
+- ia-ag1 aparentemente listo visualmente; identidad de sesión verificada, proceso AGY aún no acreditado.
+- Watchdog: avisos reales, reanudación tras actualización, vencimiento y renovación comprobados. Vigente hasta 2026-12-06 00:22:52 Lima.
+- Pendiente prueba sin foco y aceptación definitiva.
+- No duplicar agente, iniciar M01 ni ampliar fase.
+
 ## Estado vigente — Kit Local .70
 
 - Prevalece sobre estados anteriores.

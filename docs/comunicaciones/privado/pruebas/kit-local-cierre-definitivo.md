@@ -189,3 +189,11 @@ Primer bloque: estabilidad del flujo.
 - P04/P05: check-agent-9761c4d55049409db1a0d8eff49b4c9b confirma sesión 3 seleccionada y descendiente agy.
 - P06/P19: Eyes procesado sin captura recibida; cola vinculada vacía. Causa no confirmada.
 - No se modifican las casillas de aceptación definitiva.
+
+### Evidencias adicionales .71 y .72
+
+- P09/P20: recuperación real de generador fallido, cuarentena sin sobrescritura y nueva descarga verificada.
+- P06/P19: selección manual aprobada por JP, captura autorizada y recibida; sin ampliación automática de permisos.
+- P04/P05/P08: ia-ag1 visualmente disponible; comprobación técnica confirma sesión, no identidad inequívoca de AGY ni cierre seguro.
+- P12/P16/P18: Watchdog reanudado tras actualización; avisos reales y revocación por vencimiento comprobados. Autonomía integral y prueba sin foco pendientes.
+- Ninguna casilla de aceptación definitiva se modifica.
