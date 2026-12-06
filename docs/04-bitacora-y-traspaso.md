@@ -1,5 +1,18 @@
 # Bitácora y traspaso entre asistentes
 
+## 2026-12-06 — Kit: auditoría del cierre definitivo .76
+
+Recuperado el estado tras cambio de chat. PR 75 y 76 fusionadas; versión .76 instalada e íntegra. Nueva sesión Continuity con checkpoint verificado. Watchdog de metadatos activo y ciclo de descargas revocado.
+
+JP ordena completar exclusivamente los 20 pendientes originales, evitando mejoras indefinidas y archivando las actuaciones que requieran su intervención.
+
+Auditoría individual en docs/comunicaciones/privado/pruebas/kit-local-auditoria-cierre-76.md. P01 y P10 acreditados técnicamente por Kit. Pruebas complementarias: 27 satisfactorias, tres errores de inicialización Node/V8. No se produjo una nueva versión.
+
+Registradas las incidencias de sintaxis del primer comando y reconocimiento ambiguo del transcript al vincular un chat nuevo. Causa estructural exacta no confirmada.
+
+Revisión de Cat solicitada en K-018. Cierre oficial pendiente. Mantener C-E003 abierto, fase 0 y M01 sin iniciar.
+
+
 ## Kit — Avance del cierre definitivo .74
 
 PR 73 y 74 fusionadas, instaladas y recargadas. Corregido el defecto reproducido de recibos Markdown; lecturas extensas y multipartes comprobadas sin conciliación manual. Watchdog recuperado automáticamente. Cierre integral y revisión de Cat pendientes. Mantener fase 0 y C-E003 abierto.

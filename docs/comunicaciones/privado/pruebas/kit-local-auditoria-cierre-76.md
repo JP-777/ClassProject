@@ -1,5 +1,51 @@
 # Auditoría de cierre definitivo — Kit Local .76
 
+## Consolidación de evidencias — 2026-12-06
+
+### Acreditación técnica de Kit
+
+- P01: acreditado. Publicaciones ordinarias con temporizador confirmado, vencimientos y revocaciones verificados. Se mantienen permisos manuales imprescindibles.
+- P10: acreditado. Validación de sintaxis, parámetros, estructura documental, hashes, anclas y protección contra pérdidas. INVALID_COMMAND bloqueó realmente una instrucción incorrecta durante esta sesión.
+
+Resultado: 2/12 principales acreditados técnicamente; 0/8 históricos acreditados definitivamente. No equivale a aceptación independiente de Cat.
+
+### Pruebas complementarias
+
+Exec Lab f7b34a6829cd40d1ae5f97038c26b451: 12/12 satisfactorias, retorno 0.
+
+Cobertura: reconciliación compatible, rechazo de cambios de autoridad, recuperación de despachos, fusión de PR, recuperación de actualización, portal y diagnóstico de shell.
+
+Exec Lab e481c906a73d4bf28e05c17a9d632b40: 15 pruebas satisfactorias y tres errores de inicialización Node/V8 por memoria virtual. Retorno 1. Salida truncada.
+
+No se atribuyen estos tres errores a defectos funcionales ni se declaran aprobados. No se relajan los límites de aislamiento.
+
+### Actuaciones pendientes de intervención o condiciones reales
+
+- P02, P03, P07, P11 y P12: validación integrada de concurrencia, resultados de agentes y recuperación de despachos. La simulación anterior no tuvo solapamiento.
+- P04, P05 y P08: verificar identidad y disponibilidad del agente existente, conservar su contexto y validar recuperación y cierre sin duplicados.
+- P06 y P19: conservar consentimiento de selección visual. No automatizar permisos del portal sin identidad garantizada.
+- P13: recuperación de audio ante fallo real o escenario seguro autorizado.
+- P14: reproducir SESSION_UNKNOWN para confirmar su causa histórica.
+- P15: recuperación ante agotamiento inequívoco del contexto; no confundir inactividad con límite alcanzado.
+- P16: recuperación de una actualización realmente interrumpida.
+- P17: PR legítima de agente con avance compatible de main.
+- P18: validación real entre escritorios virtuales sin interferencia.
+- P20: distribución verificada de un archivo a un agente autorizado.
+- P09: diagnóstico causal del reconocimiento inicial intermitente.
+
+### Investigación del inicio de chats nuevos
+
+La omisión de delimitadores y el parámetro no admitido de CHECK-AGENT fueron errores de generación de instrucciones de Kit. No constituyen por sí mismos defectos del puente.
+
+El código vigente muestra que el indicador ? puede aparecer cuando el transcript o los límites del turno no son inequívocos. La recarga recuperó RDY en esta sesión. No se observó cuál de las condiciones estructurales causó el bloqueo.
+
+Se incorpora una referencia explícita al primer comando correcto en las notas de contexto. Mantener las guardas contra ejecución del historial.
+
+### Estado
+
+Dos objetivos principales acreditados técnicamente. Dieciocho conservan evidencia parcial o condiciones pendientes. No se declara el cierre oficial. Se solicita revisión de Cat y resolución de los impedimentos con JP.
+
+
 Fecha: 2026-12-06
 Responsable: Kit
 Autorización: JP

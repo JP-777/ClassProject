@@ -1,5 +1,29 @@
 # Notas de contexto de Kit
 
+## Estado vigente — Kit Local .76
+
+- PR 75 y 76 fusionadas. .76 instalada e íntegra, servicio activo.
+- JP ordena terminar exclusivamente los 20 pendientes del cierre definitivo, sin encadenar mejoras innecesarias.
+- Auditoría actual: privado/pruebas/kit-local-auditoria-cierre-76.md.
+- P01 y P10 acreditados técnicamente por Kit; revisión de Cat pendiente.
+- Exec Lab: 27 pruebas satisfactorias y tres errores de inicialización Node/V8 en aislamiento, sin atribuirlos a fallos funcionales.
+- No duplicar agentes, interrumpir procesos ni ampliar fase 0.
+- Continuity: sesión 1a3cbc6adc874ce69b088cb50ebc4e9c, checkpoint revisión 2.
+- Watchdog de metadatos autorizado hasta 01:55:56 Lima. Descargas revocadas.
+- JP solicita archivar actuaciones que requieran su intervención.
+- No iniciar M01 antes de resolver el cierre con JP.
+
+### Protocolo obligatorio al cambiar de chat
+
+- Antes del primer comando, comprobar su sintaxis en el código o documentación vigente.
+- La consulta inicial exacta es `<<<KIT-CONTINUITY-STATUS>>>`, en un bloque de código independiente.
+- Nunca omitir delimitadores ni inventar parámetros.
+- Si el indicador muestra ?, no desvincular repetidamente ni ejecutar historial. Comprobar reconocimiento de turnos y, si procede, solicitar una recarga manual.
+- Distinguir errores propios de generación de instrucciones de fallos del transporte.
+- Investigar la causa estructural del indicador ambiguo cuando haya evidencia reproducible.
+- Watchcat: nuevo nombre solicitado por JP para Michi Watchdog, después del cierre; no cambiarlo durante esta sesión.
+
+
 ## Estado vigente — Kit Local .74
 
 - Prevalece sobre estados anteriores.

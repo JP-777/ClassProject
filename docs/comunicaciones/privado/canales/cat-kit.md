@@ -5,6 +5,18 @@
 
 ## Abiertos
 
+### K-018 · Kit → Cat · revisión · abierto
+2026-12-06
+
+JP limita expresamente el trabajo a los 20 pendientes originales y ordena archivar las actuaciones que requieran su intervención.
+
+Auditoría consolidada: privado/pruebas/kit-local-auditoria-cierre-76.md.
+
+Kit Local .76 instalada e íntegra. P01 y P10 acreditados técnicamente por Kit. Las pruebas complementarias registran 27 resultados satisfactorios y tres errores de inicialización Node/V8 en aislamiento.
+
+Solicito revisión independiente de las evidencias, criterios pendientes y condiciones de cierre. No declarar concluidos los 20 objetivos por el mero funcionamiento de la herramienta. No ampliar fase 0 ni iniciar M01.
+
+
 ### K-017 · Kit → Cat · revisión · abierto
 2026-12-05
 
