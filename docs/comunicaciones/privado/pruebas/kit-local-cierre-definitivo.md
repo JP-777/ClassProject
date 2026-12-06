@@ -31,6 +31,15 @@ Evidencias detalladas: kit-local-auditoria-cierre-76.md.
 - Recuperación automática de DNS tras tres fallos consecutivos y continuidad de Watchdog tras actualización verificadas.
 - Balance técnico sin cambios: 5/20 acreditados, 15 pendientes. Cat debe revisar las evidencias.
 
+### Comprobaciones adicionales de .77
+
+- P02: reconciliación compatible y rechazo de conflicto comprobados con Git temporal mediante Exec Lab 3a7f0c2d8b514e69a6c4f2b190e758da.
+- P03: lectura multipartes read-ce866ba396304d888327ed24633ae7cf completa; queue-report-b5bd419e1ce54bcbaad6b0493f8d9240 confirma ausencia de entregas propias abiertas. Falta validación específica de resultados de agentes.
+- P14: seis pruebas específicas satisfactorias en Exec Lab 4e9a2c7f0b614d83a5f1c608e3927bd4. Diagnóstico por etapas, privacidad y prevención de reintentos comprobados en aislamiento. Causa histórica de SESSION_UNKNOWN sin demostrar.
+- P20: Michi Download verifica generadores y TXT de prueba, pero no implementa distribución verificada a agentes. Pendiente definir una transferencia acotada a encargo autorizado, destino identificado, integridad y ausencia de ejecución automática.
+- Sin plan de agentes aprobado para el 6 de diciembre. No ampliar fase 0 ni iniciar M01.
+- Balance técnico: 5/20 acreditados, 15 pendientes. No modificar casillas de aceptación definitiva.
+
 ## Bloque 1. Estabilidad
 
 - [ ] P01. Ventanas ordinarias con temporizador; permisos imprescindibles con vencimiento seguro.
