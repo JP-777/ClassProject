@@ -40,6 +40,32 @@ Evidencias detalladas: kit-local-auditoria-cierre-76.md.
 - Sin plan de agentes aprobado para el 6 de diciembre. No ampliar fase 0 ni iniciar M01.
 - Balance técnico: 5/20 acreditados, 15 pendientes. No modificar casillas de aceptación definitiva.
 
+### Registro consolidado de pendientes .77
+
+| Pendiente | Actuación restante |
+|---|---|
+| P02 | Publicación concurrente efectiva; reconciliación aislada satisfactoria. |
+| P03 | Recepción completa y deduplicación de resultados reales de agentes. |
+| P04 | Contrastar identidad verificable de interfaz activa con terminal sin agente. |
+| P05 | Recuperar o iniciar ia-ag1 bajo plan aprobado. |
+| P07 | Recuperar un despacho fallido sin repetir efectos inciertos. |
+| P08 | Verificar cierre de agente libre con contexto y trabajo conservados. |
+| P11 | Excepción temporal autorizada y solapamiento comprobado de tres agentes. |
+| P12 | Completar una sesión integral conforme al plan sin intervención ordinaria. |
+| P13 | Recuperación de un fallo real de audio, sin provocar una caída destructiva. |
+| P14 | Diagnóstico causal de SESSION_UNKNOWN histórico o nueva incidencia equivalente. |
+| P15 | Continuidad ante agotamiento real e inequívoco del contexto. |
+| P16 | Recuperación de actualización realmente interrumpida. |
+| P17 | Fusión de PR legítima de agente con avance compatible de main. |
+| P18 | Validación de autonomía entre escritorios sin interferencia. |
+| P20 | Implementación y validación de distribución verificada de archivos a agentes. |
+
+Agrupar P02, P03, P04, P05, P07, P08, P11, P12 y P17 en una sesión de validación aprobada cuando existan las condiciones necesarias. P11 requiere excepción específica de JP. No ampliar fase 0 por inferencia.
+
+P13 a P16 requieren condiciones reales que no deben provocarse de manera destructiva. P18 requiere comprobación controlada del entorno gráfico. P20 requiere definir el alcance de transferencia antes de ampliar permisos.
+
+Este registro no declara terminados los pendientes ni sustituye sus criterios originales. Conserva las actuaciones bloqueadas para revisión con JP y Cat.
+
 ## Bloque 1. Estabilidad
 
 - [ ] P01. Ventanas ordinarias con temporizador; permisos imprescindibles con vencimiento seguro.
