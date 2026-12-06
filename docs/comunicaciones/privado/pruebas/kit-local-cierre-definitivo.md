@@ -197,3 +197,12 @@ Primer bloque: estabilidad del flujo.
 - P04/P05/P08: ia-ag1 visualmente disponible; comprobación técnica confirma sesión, no identidad inequívoca de AGY ni cierre seguro.
 - P12/P16/P18: Watchdog reanudado tras actualización; avisos reales y revocación por vencimiento comprobados. Autonomía integral y prueba sin foco pendientes.
 - Ninguna casilla de aceptación definitiva se modifica.
+
+### Validaciones complementarias .72
+
+- Exec Lab 1b5a6cc42f1e4b11a26eeb32b2b1457d: diez pruebas correctas y dos errores de inicialización Node/V8; retorno 1.
+- P01/P02: seis pruebas aisladas satisfactorias.
+- P13: audio activo y conectividad comprobada; recuperación real pendiente.
+- P19: portal v6 sin garantía de identidad de ventana nueva.
+- P03: read-061ca8b57cc642949f8482e1c9787e25 recibido pero clasificado uncertain; RECEIPT58 w=2342 i=2334 t=2333. Conciliado como submitted. El defecto persiste en recibos cortos.
+- P18: prueba entre escritorios pendiente.

@@ -1,5 +1,11 @@
 # Bitácora y traspaso entre asistentes
 
+## 2026-12-05 — Kit: avance del cierre definitivo
+
+Kit Local .72 instalada y recargada. PR 72 fusionada; 714 ejecuciones satisfactorias. Recuperación de Build, captura autorizada de ia-ag1 y continuidad de Watchdog comprobadas. Persiste defecto intermitente de confirmación de recibos.
+
+Detalles en el plan de cierre y notas de Kit. Revisión de Cat pendiente. C-E003 continúa abierto. No iniciar M01 ni ampliar fase 0.
+
 > Actualizado: 2026-12-02
 > Sirve para que Cat (mano derecha, Claude) y Kit (mano izquierda, ChatGPT) sepan siempre lo mismo, aunque trabajen en chats distintos que no se ven entre sí. Los mensajes van por los canales y las tareas por encargos: `docs/comunicaciones/README.md`.
 
