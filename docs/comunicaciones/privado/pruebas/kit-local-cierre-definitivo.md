@@ -206,3 +206,15 @@ Primer bloque: estabilidad del flujo.
 - P19: portal v6 sin garantía de identidad de ventana nueva.
 - P03: read-061ca8b57cc642949f8482e1c9787e25 recibido pero clasificado uncertain; RECEIPT58 w=2342 i=2334 t=2333. Conciliado como submitted. El defecto persiste en recibos cortos.
 - P18: prueba entre escritorios pendiente.
+
+### Evidencias .73 y .74
+
+- Ambas PR fusionadas, instaladas y recargadas; 718 ejecuciones satisfactorias por versión.
+- P03: .73 corrigió el recibo mínimo, pero persistió incertidumbre con envoltura de virgulillas.
+- .74 utiliza delimitadores adaptativos de acentos graves.
+- Lectura extensa read-e6d9bd760f864be7b7a863e3f76c3547 confirmada sin conciliación manual.
+- Lectura read-41931066e77f49b59fdf4988863cd905 recibida en cuatro partes consecutivas.
+- Informe queue-report-2661809429c54ebda621355094be79ea sin incertidumbres nuevas.
+- Validación real del transporte de lecturas satisfactoria; aceptación integral de P03 pendiente de resultados de agentes y revisión de Cat.
+- P16: continuidad automática de Watchdog verificada en ambas actualizaciones.
+- Bloqueo auxiliar histórico y otras 17 entregas ajenas preservados.

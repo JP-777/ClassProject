@@ -1,5 +1,9 @@
 # Bitácora y traspaso entre asistentes
 
+## Kit — Avance del cierre definitivo .74
+
+PR 73 y 74 fusionadas, instaladas y recargadas. Corregido el defecto reproducido de recibos Markdown; lecturas extensas y multipartes comprobadas sin conciliación manual. Watchdog recuperado automáticamente. Cierre integral y revisión de Cat pendientes. Mantener fase 0 y C-E003 abierto.
+
 ## 2026-12-05 — Kit: avance del cierre definitivo
 
 Kit Local .72 instalada y recargada. PR 72 fusionada; 714 ejecuciones satisfactorias. Recuperación de Build, captura autorizada de ia-ag1 y continuidad de Watchdog comprobadas. Persiste defecto intermitente de confirmación de recibos.

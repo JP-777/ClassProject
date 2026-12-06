@@ -1,5 +1,15 @@
 # Notas de contexto de Kit
 
+## Estado vigente — Kit Local .74
+
+- Prevalece sobre estados anteriores.
+- PR 74 fusionada en de626d201ec333d49cbb5d34a8b7762010f20eca; instalación y recarga confirmadas.
+- Build: 718 ejecuciones satisfactorias.
+- P03: defecto de transporte Markdown reproducido y corregido; lecturas extensas y multipartes verificadas sin conciliación manual.
+- Watchdog recuperado, vencimiento original 2026-12-06 00:22:52 Lima.
+- Siguiente: completar evidencias de gestión de agentes y pendientes del plan de cierre.
+- No iniciar M01, duplicar agentes ni ampliar fase 0.
+
 ## Estado vigente — Kit Local .72
 
 - Prevalece sobre estados anteriores.
