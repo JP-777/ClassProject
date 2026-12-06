@@ -4,6 +4,13 @@
 
 ## Vigentes
 
+### 2026-12-06 · JP · Simulación temporal de Kit Local
+- JP autoriza exclusivamente la simulación de recepción de tres agentes del 2026-12-06; no cambia la fase 0.
+- Instancias: app-cx1, plat-cl1 e ia-ag1. Encargos K-E025, K-E026 y K-E027.
+- Plan: docs/comunicaciones/privado/sesiones/2026-12-06-simulacion-2.md.
+- Retirar esta excepción al finalizar la prueba. Pendiente de revisión de Cat.
+
+
 ### 2026-11-26 · JP · Fase 0 (validación)
 - Todavía no hay código: solo documentación y pruebas de OpenMAIC.
 - Máximo una instancia trabajando a la vez (IA y contenido).
