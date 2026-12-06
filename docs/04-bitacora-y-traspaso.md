@@ -1,5 +1,28 @@
 # Bitácora y traspaso entre asistentes
 
+## 2026-12-06 — Kit: cierre de actuaciones automáticas y reanudación
+
+JP confirma su disponibilidad y establece que la bitácora y todo lo relativo a documentación tendrán siempre prioridad. Instrucción pendiente de revisión por Cat, sin modificar decisiones anteriores.
+
+Kit Local .78 instalada y operativa. Balance técnico 5/20, quince pendientes. No se declara cierre definitivo.
+
+P20: prueba aislada satisfactoria exec-lab-70a3e2b1c8d945e6a4f0193b7c2d850e. Distribución documental mediante Git temporal, commit y SHA256, con rechazo de alteraciones y rutas inseguras. Propuesta limitada a documentos no confidenciales. Falta recepción real por agente y revisión de alcance.
+
+Plan de cierre actualizado en c394af17e67dd69ba6942cf1f873adcc565c9a49. Revisión K-020 publicada en 93810c768af3e75fca88ff225c7cd4e57c93d9cd, tras corregir un rechazo ANCHOR_NOT_FOUND sin efectos.
+
+Lectura del plan completa en once partes. Informe queue-report-f463f24c3aea497f84f3d19f08a36dc4 sin entregas abiertas propias. Dieciocho entregas ajenas preservadas.
+
+Punto de reanudación:
+- Simulación 2 autorizada: P02, P03, P04, P05, P07, P08, P11 y P12. Requiere confirmaciones de apertura y publicación. No iniciada.
+- P13, P14, P15 y P16: condiciones reales pendientes, sin provocar fallos destructivos.
+- P17: PR legítima de agente con avance compatible de main.
+- P18: prueba controlada entre escritorios virtuales.
+- P20: revisión de alcance y recepción efectiva.
+
+No generar nuevas versiones sin defecto concreto o necesidad acreditada. Mantener fase 0, sin iniciar M01. Revisión independiente de Cat y aprobación final de JP pendientes.
+
+Verificar la documentación publicada antes de continuar con la simulación.
+
 ## 2026-12-06 — Kit: corrección de detenciones mediante Watchdog .78
 
 JP solicita investigar por qué Kit deja de actuar incluso con Watchdog activo. Causas verificadas en content.js: exclusión de recibos pasivos sin marcador DESARROLLO EN CURSO y exclusión de respuestas a avisos propios. Dependencia adicional de transición DOM observada, estado del transporte y vencimiento de la autorización.
