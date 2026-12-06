@@ -178,3 +178,14 @@ Primer bloque: estabilidad del flujo.
 - P16: recuperación automática de Watchdog verificada.
 - Siguiente: verificar el agente existente sin duplicarlo.
 - No se modifican las casillas de aceptación definitiva.
+
+### Evidencia .70
+
+- PR 70, merge ae7ab8e0783d2a6b832016430ae8ed2c323ca300.
+- Build: 702 ejecuciones; instalación y recarga confirmadas.
+- Recuperación DNS real: seis fallos consecutivos, consulta recuperada.
+- Watchdog: detección, entrega y reanudación verificadas mediante watchdog-c1f96d868a2ed98a04fedf8b3fd9cc01.
+- Supervisión sin foco y continuidad sostenida pendientes.
+- P04/P05: check-agent-9761c4d55049409db1a0d8eff49b4c9b confirma sesión 3 seleccionada y descendiente agy.
+- P06/P19: Eyes procesado sin captura recibida; cola vinculada vacía. Causa no confirmada.
+- No se modifican las casillas de aceptación definitiva.

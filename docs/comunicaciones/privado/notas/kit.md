@@ -1,5 +1,17 @@
 # Notas de contexto de Kit
 
+## Estado vigente — Kit Local .70
+
+- Prevalece sobre estados anteriores.
+- PR 70 fusionada, instalada y recargada; 702 ejecuciones satisfactorias.
+- Watchdog: aviso real c1f96d868a2ed98a04fedf8b3fd9cc01 recibido y atendido.
+- Prueba sin foco pendiente. El recibo de activación queda excluido del detector.
+- Autorización vigente hasta las 23:22:16; renovación delegada.
+- ia-ag1 seleccionado y verificado; descendiente agy, disponibilidad desconocida.
+- Eyes procesado sin captura recibida ni entrega abierta. Investigar cancelaciones silenciosas.
+- No duplicar agente, iniciar M01 ni ampliar fase.
+
+
 ## Estado vigente — Kit Local .69
 
 - Prevalece sobre estados anteriores.
