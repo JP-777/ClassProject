@@ -147,3 +147,14 @@ Primer bloque: estabilidad del flujo.
 - P16: instalación, recarga y recuperación automática de Watchdog verificadas.
 - Siguiente: acotar tamaño de recibos de lectura sin relajar confirmación completa y continuar recuperación segura de ia-ag1.
 - No se modifican las casillas de aceptación definitiva.
+
+## Avance .67
+
+- PR 67 fusionada, instalada y recargada. Build: 690 ejecuciones satisfactorias.
+- P03: lectura real read-44ba42b802864ed29a35c4165f2cf4e7 recibida en seis partes consecutivas, con grupo, SHA y marcador final correctos.
+- Informe queue-report-2d584a2b3143493ab275a4fcfe43d567 sin entregas abiertas.
+- Sin duplicados observados ni conciliación manual.
+- P16: recuperación automática de Watchdog verificada.
+- P10: publicación documental anterior rechazada por MISSING_FIN, sin ejecución.
+- Siguiente: P04 y P05.
+- No se modifican las casillas de aceptación definitiva.

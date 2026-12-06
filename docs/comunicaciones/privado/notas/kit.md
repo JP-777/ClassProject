@@ -1,5 +1,18 @@
 # Notas de contexto de Kit
 
+## Estado vigente — Kit Local .67
+
+- Prevalece sobre estados anteriores.
+- PR 67 fusionada en 2ac23d4f2e698fb134b86b8c8c079f1d25e7cd39.
+- Instalación y recarga verificadas. Build: 690 pruebas satisfactorias.
+- P03: seis fragmentos recibidos sin duplicados ni conciliación manual.
+- Cola verificada sin entregas abiertas.
+- Watchdog recuperado tras actualizar; autorización original ya vencida. Renovación delegada a Kit.
+- Siguiente: recuperación segura de interfaz ia-ag1.
+- No iniciar M01 ni ampliar fase.
+- Cierre integral y revisión de Cat pendientes.
+
+
 ## Estado vigente — Kit Local .66
 
 - Esta sección prevalece sobre los estados anteriores.
