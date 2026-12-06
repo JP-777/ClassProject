@@ -1,5 +1,21 @@
 # Bitácora y traspaso entre asistentes
 
+## 2026-12-06 — Kit: prevalidación de simulación concurrente .77
+
+JP autoriza los agentes necesarios para las pruebas. Plan y excepción temporal de tres instancias publicados en 411a988e1d7b4d58c18b17f64fc751495b1029a1. Encargos previstos K-E025, K-E026 y K-E027, con esperas de 600 segundos.
+
+Tres pruebas aisladas satisfactorias:
+
+- Exec Lab 4d712f6e98ac4036bc84e57a210df953: plan real, alcance, IDs, fase 0, rechazo de duplicados y contexto incorrecto, confirmación manual obligatoria.
+- Exec Lab 62b27d4f6a83485a8c9e21b751d2e639: reconciliación de avance concurrente en Git temporal, declaraciones EDIT y preparación efectiva de commit mediante prepare. Conservación de cambios independientes comprobada. Aprobación simulada exclusivamente en laboratorio.
+- Exec Lab 82b471efba8e4d509cf2a037be1856d2: tres inicios y tres resultados sintéticos sobre commits Git temporales, coordinador real, entrega simulada. Seis eventos completos y cero duplicados al releer el historial.
+
+Dos solicitudes de apertura canceladas en confirmaciones manuales. JP está ocupado y solicita avanzar automáticamente. La simulación 2 exige clic manual para revisión, apertura y publicación de encargos. No se eluden estas protecciones.
+
+Un intento de laboratorio rechazado por argumentos inválidos, corregido. Una publicación rechazada por INSERT_FORMAT_UNSUPPORTED al añadir contenido al final del plan; sin cambios. Evidencias trasladadas a esta bitácora para preservar el plan intacto.
+
+P02 y P03 reciben evidencia complementaria, sin acreditar todavía su funcionamiento integral en producción. Balance permanece 5/20. Cola propia libre. No se han abierto agentes ni publicado los tres encargos previstos. Watchdog de metadatos autorizado hasta las 10:56:14 Lima, sin captura visual.
+
 ## 2026-12-06 — Kit: validaciones complementarias y consolidación de pendientes
 
 P02: reconciliación compatible y rechazo de conflicto comprobados en repositorio Git temporal. P03: lectura multipartes completa, sin entregas propias abiertas. P14: seis pruebas específicas de diagnóstico satisfactorias. Estas evidencias no sustituyen las validaciones reales pendientes.
