@@ -81,11 +81,31 @@ browser.menus.onClicked.addListener(async(info,tab)=>{
     else await badge('!','Michi Watchdog: sesión no iniciada; comprueba si ya hay una activa','#A33');
   } catch (_) {await badge('!','Michi Watchdog: operación local no confirmada','#A33');}
 });
+// .70: a Kit-issued development lease may observe metadata without focus.
+// This branch cannot capture, activate, insert or send anything to the chat.
+async function michi70MetadataWatchdog(status,tab,session) {
+  const valid=s=>s?.ok && s.target===session.url && s.watchdogLease===session.lease && s.watchdogSource==='kit' && s.watchdogCaptureAllowed===false && s.watchdogMode==='development' && !s.guiBusy && michi26Session===session;
+  const unique=async()=>{const ts=(await browser.tabs.query({url:'https://chatgpt.com/*'})).filter(t=>canonical(t.url)===session.url);return ts.length===1&&ts[0].id===tab.id&&canonical((await browser.tabs.get(tab.id)).url)===session.url;};
+  if(!valid(status)||!await unique()) return false;
+  const probe=await browser.tabs.sendMessage(tab.id,{op:'watchdogProbe',target:session.url,metadataOnly:true});
+  if(!probe||!Number.isFinite(probe.observedAt)||probe.observedAt<session.startTime) return false;
+  const base={url:session.url,lease:session.lease,turn:probe.turn,reason:probe.reason};
+  const r=await native({op:'watchdogObserve',...base});
+  if(r?.action!=='emit') return false;
+  if(!await unique()) return false;
+  const again=await browser.tabs.sendMessage(tab.id,{op:'watchdogProbe',target:session.url,metadataOnly:true});
+  if(!again||again.turn!==probe.turn||again.reason!==probe.reason||again.observedAt!==probe.observedAt||!valid(await native({op:'peek'}))||!await unique()) return false;
+  const done=await native({op:'watchdogEmit',...base,image:null});
+  if(done?.ok&&done.emitted){await badge('WD','Michi Watchdog: aviso de metadatos registrado');return true;}
+  return false;
+}
+
 async function michi26Watchdog(status,tab) {
   const session=michi26Session;
   if(!session||session.url!==status.target||status.guiBusy) return false;
   if(session.source!=='kit'&&session.tab!==tab.id) return false;
   try {
+    if(session.source==='kit' && session.captureAllowed===false && session.mode==='development') return await michi70MetadataWatchdog(status,tab,session);
     const probe=await browser.tabs.sendMessage(tab.id,{op:'watchdogProbe',target:status.target});
     if(!probe||!Number.isFinite(probe.observedAt)||probe.observedAt<session.startTime) return false;
     const base={url:status.target,lease:session.lease,turn:probe.turn,reason:probe.reason};
@@ -250,6 +270,7 @@ async function tick() {
       }
       const reconcilePending=!!status.review?.length || !!status.captureReview;
       if (!status.id && !probe?.needsFocus && !reconcilePending) {
+        if(michi26Session?.source==='kit' && michi26Session.captureAllowed===false && michi26Session.mode==='development' && await michi26Watchdog(status,tab)) return;
         if (michi31DesktopPending) {await native({op:'desktopClear',url:status.target});michi31DesktopPending=false;}
         return;
       }

@@ -490,3 +490,7 @@ KIT-CHECK-AGENT añade una categoría acotada de metadatos solo para ia-ag1 con 
 ## .69 — Descendientes de shell
 
 Separa hilos adicionales, hijos presentes y descendientes con nombre agy mediante recorrido acotado (24 descendientes, cuatro niveles, máximo 32 hilos por proceso), propietario, relación padre e inicio. Requiere dos muestras coincidentes, sin exponer identificadores ni leer argumentos, entorno o terminal. Nombre agy no prueba ejecutable, disponibilidad ni ausencia de trabajo. Error, límite o cambio: desconocido. No inicia, cierra ni envía instrucciones. Validación real pendiente.
+
+## .70 — Supervisión de metadatos sin foco
+
+Solo la autorización Kit de desarrollo sin captura permite observar un turno nuevo del chat exacto sin foco. Se verifica URL única, turno, autorización y estado nuevamente antes de registrar un aviso textual. Los recibos pasivos únicamente generan aviso si la respuesta contiene DESARROLLO EN CURSO; se mantienen exclusiones de avisos propios y deduplicación del host. No activa ventanas, no captura, no envía al chat directamente, no cambia las barreras de entrega ni de operaciones. Validación real pendiente.

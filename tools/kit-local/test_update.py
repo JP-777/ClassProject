@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.69')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.70')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.69')
+        self.assertEqual(manifest['version'],'0.3.36.70')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.70-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.69-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.71-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.70-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.69',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.70',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.70'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.71'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.69','contentVersion':'0.3.36.69'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.70','contentVersion':'0.3.36.70'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -4425,6 +4425,21 @@ class Michi69DescendantMetadata(unittest.TestCase):
             (task/'children').write_text('43 '); self.assertIsNone(kit.michi69_shell_children('42',root))
             (task/'children').write_text(' '.join(str(i) for i in range(43,70))); self.assertIsNone(kit.michi69_shell_children('42',root))
             (task/'children').write_text(''); self.assertEqual(kit.michi69_shell_children('42',root),('shell_candidate_snapshot',()))
+
+
+class Michi70MetadataWatchdog(unittest.TestCase):
+    def node(self,script):
+        import shutil
+        if not shutil.which('node'): self.skipTest('Node no disponible')
+        subprocess.run(['node','-e',script],check=True,timeout=15)
+    def test_background_metadata_without_focus_and_guards(self):
+        js=kit.FIREFOX_FILES['background.js']; js=js[js.index('async function michi70MetadataWatchdog'):js.index('async function michi26Watchdog')]
+        self.node("""const assert=require('node:assert/strict');let michi26Session={url:'chat',lease:'lease',startTime:1};const s=michi26Session;let status={ok:true,target:'chat',watchdogLease:'lease',watchdogSource:'kit',watchdogCaptureAllowed:false,watchdogMode:'development',guiBusy:false};let tabs=[{id:1,url:'chat'}],probe={turn:'turn-abcdefgh',reason:'no_command',observedAt:2},calls=[],fresh=status;const canonical=x=>x;const browser={tabs:{query:async()=>tabs,get:async()=>tabs[0],sendMessage:async(id,m)=>{assert.equal(m.metadataOnly,true);return probe;}}};const native=async m=>{calls.push(m);return m.op==='peek'?fresh:m.op==='watchdogObserve'?{action:'emit'}:{ok:true,emitted:true};};const badge=async()=>{};
+"""+js+"""(async()=>{assert.equal(await michi70MetadataWatchdog(status,tabs[0],s),true);assert.equal(calls.at(-1).image,null);calls=[];tabs.push({id:2,url:'chat'});assert.equal(await michi70MetadataWatchdog(status,tabs[0],s),false);assert.equal(calls.length,0);tabs.pop();fresh={...status,watchdogLease:'changed'};assert.equal(await michi70MetadataWatchdog(status,tabs[0],s),false);assert.ok(!calls.some(x=>x.op==='watchdogEmit'));calls=[];assert.equal(await michi70MetadataWatchdog({...status,watchdogCaptureAllowed:true},tabs[0],s),false);assert.equal(calls.length,0);})().catch(e=>{console.error(e);process.exitCode=1;});""")
+    def test_development_receipt_probe_and_exclusions(self):
+        js=kit.FIREFOX_FILES['content.js']; js=js[js.index('function michi26Probe('):js.index('// Observe without issuing operations')]
+        self.node("""const assert=require('node:assert/strict');let focused=false,ready=true,user='KITLOCAL-ID: read-example',body='DESARROLLO EN CURSO.',codes=[];const canonical=()=> 'chat',delivering=false,busy=()=>false,focusedPage=()=>focused,readyState=(target,requireFocus=true)=>({ok:ready&&(!requireFocus||focused)}),michi26Track={url:'chat',fresh:'turn-abcdefgh',freshAt:2};const semanticUserSelector='user',visible=()=>true,norm=s=>s.trim(),codeText=x=>x,isAutoBlock=x=>x==='operation',michi21Assessment=()=>false,michi26Live=()=>true;const semanticSnapshot=()=>({valid:true,key:'turn-abcdefgh',complete:true,turn:{querySelectorAll:()=>[{innerText:user}]},body:{innerText:body},codes});
+"""+js+"""const m={target:'chat',metadataOnly:true};assert.equal(michi26Probe(m).reason,'no_command');assert.equal(michi26Probe(m).image,false);assert.equal(michi26Probe({target:'chat'}),null);body='Recibo confirmado.';assert.equal(michi26Probe(m),null);body='DESARROLLO EN CURSO.';user='KITLOCAL-ID: watchdog-example';assert.equal(michi26Probe(m),null);user='KITLOCAL-ID: read-example';ready=false;assert.equal(michi26Probe(m),null);ready=true;focused=true;codes=['operation'];assert.equal(michi26Probe({target:'chat'}).reason,'no_activity');""")
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
