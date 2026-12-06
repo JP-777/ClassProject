@@ -1,5 +1,20 @@
 # Notas de contexto de Kit
 
+## Estado vigente — Kit Local .65
+
+- Esta sección prevalece sobre los estados anteriores.
+- PR 65 revisada y fusionada en 773d8af5edab0b0116ff2edf12d6deea95504663.
+- .65 instalada, servicio activo y extensión recargada. Build: 680 ejecuciones satisfactorias.
+- JP delegó expresamente en Kit la autorización ordinaria de Michi Watchdog durante el desarrollo, dentro de las protecciones vigentes.
+- Watchdog activo hasta las 20:35:40 del 2026-12-05, sin captura visual.
+- P05 y P08: diagnóstico real del clon de ia-ag1 devuelve clean_snapshot y checkout_relation unknown.
+- Identidad verificada, tablero vacío, shell_name y protecciones despejadas.
+- No interpretar la limpieza del clon como prueba de contexto guardado ni como autorización de arranque o cierre.
+- Siguiente: determinar la causa de la relación desconocida con main y diseñar una recuperación acotada.
+- No iniciar M01 ni duplicar agentes. Preservar las entregas de otros chats.
+- Mantener el criterio de cierre integral y revisión independiente de Cat.
+
+
 ## Estado vigente — Kit Local .64
 
 - Esta sección prevalece sobre los estados anteriores.

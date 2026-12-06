@@ -119,3 +119,15 @@ Primer bloque: estabilidad del flujo.
 - P16: instalación, recarga y recuperación de Watchdog verificadas, conservando el vencimiento original.
 - Siguiente: P04 y P05, interfaz activa y recuperación segura de ia-ag1.
 - No se modifican las casillas de aceptación definitiva.
+
+## Avance .65
+
+- PR 65 revisada, fusionada, instalada y recargada. Build: 680 ejecuciones satisfactorias y sintaxis JavaScript verificada.
+- P05 y P08: diagnóstico local de solo lectura incorporado para el clon fijo de ia-ag1.
+- Prueba real check-agent-f566051466ca41fc9a85a14d22675c72: checkout clean_snapshot, checkout_relation unknown, board empty, foreground_kind shell_name, identity verified, guards clear.
+- La relación desconocida con main impide considerar verificada la compatibilidad del clon.
+- No se certifica contexto guardado, ausencia de trabajo concurrente ni disponibilidad del agente. No se autoriza cierre ni recuperación automática.
+- P16: actualización y recarga satisfactorias, con recuperación de Watchdog dentro del vencimiento original.
+- JP delegó en Kit las autorizaciones ordinarias de Watchdog durante el desarrollo, sin ampliar permisos visuales ni eliminar protecciones.
+- Siguiente: caracterizar la relación desconocida con main y avanzar en recuperación segura.
+- No se modifican las casillas de aceptación definitiva.
