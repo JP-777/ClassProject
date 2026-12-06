@@ -510,3 +510,7 @@ Las entregas read válidas, simples o por partes, se envían con una valla Markd
 ## .74 — Delimitador literal de lecturas
 
 La prueba real de .73 confirmó el recibo mínimo con acentos graves, pero una lectura extensa con virgulillas quedó incierta. Se utiliza exclusivamente una valla de acentos graves estrictamente más larga que cualquier secuencia interna. No se amplían las equivalencias de recibos, no se modifica el payload persistido ni se autorizan reintentos. Validación real pendiente.
+
+## .75 — Coincidencia de ejecutable local AGY
+
+Diagnóstico acotado de descendientes de la shell verificada de ia-ag1. Solo un candidato agy puede obtener shell_descendant_agy_executable_match si coincide con el ejecutable resuelto por PATH del monitor, sesión y terminal de la shell, y carpeta fija del agente. Dos muestras conservan huella de metadatos de ejecutable sin divulgarla. No acredita procedencia del proveedor, identidad de conversación, disponibilidad, contexto guardado ni autorización de despacho o cierre. Si falta referencia o hay ambigüedad conserva diagnóstico por nombre. Sin leer argumentos, entorno o terminal, ni ejecutar el agente. Validación real pendiente.
