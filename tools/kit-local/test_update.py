@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.70')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.71')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.70')
+        self.assertEqual(manifest['version'],'0.3.36.71')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.71-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.70-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.72-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.71-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.70',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.71',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.71'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.72'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.70','contentVersion':'0.3.36.70'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.71','contentVersion':'0.3.36.71'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -4440,6 +4440,37 @@ class Michi70MetadataWatchdog(unittest.TestCase):
         js=kit.FIREFOX_FILES['content.js']; js=js[js.index('function michi26Probe('):js.index('// Observe without issuing operations')]
         self.node("""const assert=require('node:assert/strict');let focused=false,ready=true,user='KITLOCAL-ID: read-example',body='DESARROLLO EN CURSO.',codes=[];const canonical=()=> 'chat',delivering=false,busy=()=>false,focusedPage=()=>focused,readyState=(target,requireFocus=true)=>({ok:ready&&(!requireFocus||focused)}),michi26Track={url:'chat',fresh:'turn-abcdefgh',freshAt:2};const semanticUserSelector='user',visible=()=>true,norm=s=>s.trim(),codeText=x=>x,isAutoBlock=x=>x==='operation',michi21Assessment=()=>false,michi26Live=()=>true;const semanticSnapshot=()=>({valid:true,key:'turn-abcdefgh',complete:true,turn:{querySelectorAll:()=>[{innerText:user}]},body:{innerText:body},codes});
 """+js+"""const m={target:'chat',metadataOnly:true};assert.equal(michi26Probe(m).reason,'no_command');assert.equal(michi26Probe(m).image,false);assert.equal(michi26Probe({target:'chat'}),null);body='Recibo confirmado.';assert.equal(michi26Probe(m),null);body='DESARROLLO EN CURSO.';user='KITLOCAL-ID: watchdog-example';assert.equal(michi26Probe(m),null);user='KITLOCAL-ID: read-example';ready=false;assert.equal(michi26Probe(m),null);ready=true;focused=true;codes=['operation'];assert.equal(michi26Probe({target:'chat'}).reason,'no_activity');""")
+
+
+class Michi71EyesReceipt(unittest.TestCase):
+    def test_selection_and_preview_declined(self):
+        with patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'select_agent_tab',return_value=True),patch.object(kit,'dialog',return_value=False),patch.object(kit,'eyes_portal_capture') as portal:
+            self.assertEqual(kit.eyes_capture(),'selection_declined');portal.assert_not_called()
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'select_agent_tab',return_value=True),patch.object(kit,'dialog',return_value=True),patch.object(kit,'eyes_portal_capture',return_value=b'png'),patch.object(kit,'eyes_image',return_value=b'jpeg'),patch.object(kit,'eyes_preview',return_value=None),patch.object(kit,'eyes_queue') as q:
+            self.assertEqual(kit.eyes_capture(),'preview_declined');q.assert_not_called()
+    def test_receipt_target_dedupe_and_no_raw_error(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)):
+            with contextlib.closing(kit.delivery_db()) as d,d:
+                d.execute("INSERT OR REPLACE INTO settings VALUES ('target',?)",(NEW,))
+                self.assertFalse(kit.michi71_eyes_result(d,OLD,'op-wrong','failed'))
+                self.assertTrue(kit.michi71_eyes_result(d,NEW,'op-one','CAPTURE_CANCELLED'))
+                self.assertTrue(kit.michi71_eyes_result(d,NEW,'op-one','CAPTURE_CANCELLED'))
+                self.assertFalse(kit.michi71_eyes_result(d,NEW,'op-one','queued_auto'))
+                self.assertTrue(kit.michi71_eyes_result(d,NEW,'op-two','secret raw error'))
+                rows=d.execute('SELECT id,target,message,state FROM jobs ORDER BY rowid').fetchall()
+                self.assertEqual(len(rows),2);self.assertIn('CAPTURE_CANCELLED',rows[0][2]);self.assertIn('unknown',rows[1][2]);self.assertNotIn('secret raw error',rows[1][2]);self.assertTrue(all(r[0].startswith('michi-query-') and r[1]==NEW and r[3]=='pending' for r in rows))
+                self.assertEqual(d.execute('SELECT COUNT(*) FROM images').fetchone()[0],0)
+    def test_native_cancel_and_failure_without_doctor(self):
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)),patch.object(kit,'log'),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'report_operation_failure'):
+            for i,result in enumerate(('selection_declined',kit.OperationError('CAPTURE_TIMEOUT','raw private error'))):
+                ident='op-'+str(uuid.uuid4())
+                with contextlib.closing(kit.delivery_db()) as d,d:
+                    d.execute("INSERT OR REPLACE INTO settings VALUES ('target',?)",(NEW,));d.execute("INSERT INTO outgoing (id,target,payload,state) VALUES (?,?,?,'pending')",(ident,NEW,kit.EYES_REQUEST))
+                kw={'side_effect':result} if isinstance(result,Exception) else {'return_value':result}
+                with patch.object(kit,'handle',**kw):kit.process_outgoing(None)
+                with contextlib.closing(kit.delivery_db()) as d:
+                    self.assertEqual(d.execute('SELECT state FROM outgoing WHERE id=?',(ident,)).fetchone()[0],'failed' if i else 'processed')
+                    msg=d.execute('SELECT message FROM jobs WHERE target=? ORDER BY rowid DESC LIMIT 1',(NEW,)).fetchone()[0];self.assertIn('CAPTURE_TIMEOUT' if i else result,msg);self.assertNotIn('raw private error',msg)
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
