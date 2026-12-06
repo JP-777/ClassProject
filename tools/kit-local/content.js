@@ -262,7 +262,24 @@ async function michi42_waitSend(m,p,marker) {
 // .54: a prefix is not a receipt. Require unique complete normalized text.
 // Preserve uncertainty for partial rendering, duplicated IDs, or ambiguous DOM.
 function michi54ReceivedText(message, marker) {
-  return matchingUserCount(message,marker)===1 && matchingUserCount(message,marker,true)===1;
+  if(matchingUserCount(message,marker)!==1) return false;
+  if(matchingUserCount(message,marker,true)===1) return true;
+  const wire=michi73ReadWire(message,marker);
+  return wire!==message && matchingUserCount(wire,marker,true)===1;
+}
+// .73: literal transport for new read deliveries only. The persisted payload
+// is unchanged; the two accepted representations differ only by our fence.
+function michi73ReadWire(message,marker) {
+  if(!/^KITLOCAL-ID: read-[a-f0-9]{32}(?:-p[0-9]{4})?$/.test(marker) || typeof message!=='string' || !message.startsWith(marker+'\n\n')) return message;
+  const body=message.slice(marker.length+2), id=marker.slice('KITLOCAL-ID: '.length);
+  const part=/-p[0-9]{4}$/.test(id);
+  if(part) {
+    if(!body.startsWith('KIT LOCAL · Entrega '+id.slice(0,-6)+' · Parte ') || !body.includes('\n<<<PARTE>>>\n') || !body.endsWith('\n<<<FIN-PARTE>>>')) return message;
+  } else if(!body.startsWith('<<<KIT-READ-RESULT>>>\n') || !body.trimEnd().endsWith('\n<<<END-KIT-READ-RESULT>>>')) return message;
+  const longest=ch=>Math.max(2,...Array.from(body.matchAll(ch==='`'?/`+/g:/~+/g),m=>m[0].length));
+  const ticks=longest('`'), tildes=longest('~');
+  const fence=(ticks<=tildes?'`':'~').repeat(1+Math.min(ticks,tildes));
+  return marker+'\n\n'+fence+'\n'+body+(body.endsWith('\n')?'':'\n')+fence;
 }
 // .58: bounded receipt diagnostics only; never grant receipt or permission.
 // .64: bounded comparison metadata for operation-status and read receipts only.
@@ -347,12 +364,15 @@ async function deliver(m) {
   const marker = 'KITLOCAL-ID: ' + m.id;
   // Do not alter the persistent payload or the read/commit delimiters inside it.
   m = {...m, message: marker + '\n\n' + m.message};
+  const wire=michi73ReadWire(m.message,marker);
+  if(wire.length>30000) return {state:'blocked',note:'Lectura literal supera el límite; no se envió'};
+  const outgoing={...m,message:wire};
   delivering = true;
   let clicked=false;
   try {
     const p = composer();
     const previous = matchingUserCount(m.message, marker);
-    if (previous===1 && matchingUserCount(m.message,marker,true)===1) return {state:'submitted',note:'Mensaje e ID ya visibles en mensaje de usuario; no se repitió'};
+    if (previous===1 && michi54ReceivedText(m.message,marker)) return {state:'submitted',note:'Mensaje e ID ya visibles en mensaje de usuario; no se repitió'};
     if (previous>0) return {state:'uncertain',note:'ID ya presente sin confirmación inequívoca del texto; no se repitió'};
     // Firefox needs a genuinely focused document. Never raise a different window,
     // overwrite a draft, or synthesize a trusted user gesture.
@@ -372,19 +392,19 @@ async function deliver(m) {
     }
     if (!ready(m.target) || p !== composer() || !focusedEditor(p)) return {state:'blocked',note:'Cambió el foco antes de insertar; no se insertó texto'};
     const method = 'insertText';
-    const inserted = document.execCommand('insertText',false,m.message);
+    const inserted = document.execCommand('insertText',false,wire);
     // The return value of execCommand is not proof of insertion. Inspect the actual text.
     for (let i=0;i<15;i++) {
       if (canonical() !== m.target || !focusedEditor(p) || busy() || p !== composer() || hasAttachments(p)) return {state:'uncertain',note:'Cambió el editor durante la inserción; no se enviará'};
       const actual = norm(text(p) || '');
-      if (actual === norm(m.message)) break;
+      if (actual === norm(wire)) break;
       if (actual) return {state:'uncertain',note:'Texto distinto tras '+method+'; revisa el borrador'};
       await sleep(100);
     }
-    if (norm(text(p) || '') !== norm(m.message)) return {state:'uncertain',note:'insertText retornó '+inserted+' sin insertar el texto; no se pulsó Enviar'};
-    const result=await michi42_waitSend(m,p,marker);
+    if (norm(text(p) || '') !== norm(wire)) return {state:'uncertain',note:'insertText retornó '+inserted+' sin insertar el texto; no se pulsó Enviar'};
+    const result=await michi42_waitSend(outgoing,p,marker);
     const button=result.button;
-    const reason=result.reason || michi42_sendGuard(m,p,marker);
+    const reason=result.reason || michi42_sendGuard(outgoing,p,marker);
     const controls=reason?[]:sendButtons(p);
     if (reason || !button || controls.length!==1 || controls[0]!==button) return {state:'uncertain',note:'PRECLICK '+(reason||'control')+': no se pulsó Enviar; comprobar borrador y cola'};
     clicked=true; // Set before click: exceptions after this point are ambiguous.
@@ -414,7 +434,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.73-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.74-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -906,7 +926,7 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.72'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.73'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
   if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));

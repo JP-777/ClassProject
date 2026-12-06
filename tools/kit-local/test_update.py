@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.72')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.73')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.72')
+        self.assertEqual(manifest['version'],'0.3.36.73')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.73-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.72-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.74-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.73-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.72',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.73',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.73'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.74'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.72','contentVersion':'0.3.36.72'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.73','contentVersion':'0.3.36.73'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -4496,6 +4496,48 @@ class Michi72EyesSelection(unittest.TestCase):
         self.assertIn("approval_record['mode']='cancelled' if not ok",src)
         self.assertIn("if not manual:",src)
         self.assertIn("outcome_record['outcome']",src)
+
+
+class Michi73ReadLiteral(unittest.TestCase):
+    def test_literal_wire_and_exact_receipt(self):
+        import shutil
+        if not shutil.which('node'): self.skipTest('node no disponible')
+        js=kit.FIREFOX_FILES['content.js']
+        helper=js[js.index('function michi54ReceivedText('):js.index('// .58: bounded receipt diagnostics')]
+        mock=r"""const assert=require('node:assert/strict');
+const norm=s=>s.replace(/\s+/g,' ').trim();
+let users=[];
+function matchingUserCount(m,k,exact=false){return users.filter(u=>norm(u)===norm(m)||(!exact&&(norm(u)===k||norm(u).startsWith(k+' ')))).length;}
+"""
+        checks=r"""
+const id='read-'+'a'.repeat(32), marker='KITLOCAL-ID: '+id;
+const raw=marker+'\n\n<<<KIT-READ-RESULT>>>\nBase: '+'b'.repeat(40)+'\nReferencia: `docs/comunicaciones/README.md`.\n<<<END-KIT-READ-RESULT>>>\n';
+const wire=michi73ReadWire(raw,marker);
+assert.equal(wire,marker+'\n\n```\n'+raw.slice(marker.length+2)+'```');
+for(const u of [raw,wire]) {users=[u];assert.equal(michi54ReceivedText(raw,marker),true);}
+for(const u of [raw.replace(/`/g,''),wire.replace('README.md','README2.md'),wire.slice(0,-20),wire+' extra']) {users=[u];assert.equal(michi54ReceivedText(raw,marker),false);}
+users=[raw,wire];assert.equal(michi54ReceivedText(raw,marker),false);
+users=[wire,marker];assert.equal(michi54ReceivedText(raw,marker),false);
+users=[];assert.equal(michi54ReceivedText(raw,marker),false);
+const other='KITLOCAL-ID: op-status-'+'a'.repeat(32);assert.equal(michi73ReadWire(raw.replace(marker,other),other),raw.replace(marker,other));
+assert.equal(michi73ReadWire(marker+'\n\nother',marker),marker+'\n\nother');
+const partMarker=marker+'-p0001';
+const part=partMarker+'\n\nKIT LOCAL · Entrega '+id+' · Parte 1/2 · SHA '+'b'.repeat(40)+'\nNo proceses ni respondas con operaciones hasta recibir todas las partes.\n<<<PARTE>>>\n``````\n~~~\n`texto`\n<<<FIN-PARTE>>>';
+const partWire=michi73ReadWire(part,partMarker);
+assert.equal(partWire,partMarker+'\n\n~~~~\n'+part.slice(partMarker.length+2)+'\n~~~~');
+users=[partWire];assert.equal(michi54ReceivedText(part,partMarker),true);
+users=[partWire.replace('`texto`','texto')];assert.equal(michi54ReceivedText(part,partMarker),false);
+"""
+        subprocess.run(['node','-e',mock+helper+checks],check=True,timeout=15)
+    def test_transport_keeps_single_click_and_original_receipt(self):
+        js=kit.FIREFOX_FILES['content.js'];body=js[js.index('async function deliver(m)'):js.index('// Autocopy is deliberately restricted')]
+        self.assertIn('const wire=michi73ReadWire(m.message,marker)',body)
+        self.assertIn("document.execCommand('insertText',false,wire)",body)
+        self.assertIn('michi42_waitSend(outgoing,p,marker)',body)
+        self.assertIn('michi42_sendGuard(outgoing,p,marker)',body)
+        self.assertEqual(body.count('button.click()'),1)
+        self.assertIn('michi54ReceivedText(m.message,marker)',body)
+        self.assertIn('michi58ReceiptDiagnostic(m.message,marker)',body)
 
 
 if __name__=='__main__': unittest.main(verbosity=2)

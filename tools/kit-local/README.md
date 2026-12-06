@@ -502,3 +502,7 @@ La solicitud nativa KIT-EYES-CAPTURE registra un resultado textual acotado, vinc
 ## .72 — Resultado de selección manual de Eyes
 
 Distingue rechazo o cierre manual, vencimiento sin aprobar y fallo del diálogo inicial. Solo una aprobación manual positiva permite abrir el selector del portal. Conserva el límite de 120 segundos, permisos visuales, estados de aprobación de otras operaciones y ausencia de reintentos automáticos. Validación real pendiente.
+
+## .73 — Transporte literal de lecturas
+
+Las entregas read válidas, simples o por partes, se envían con una valla Markdown más larga que las secuencias del delimitador en el contenido. El payload persistido no cambia. Se exige marcador único y comparación completa normalizada con el original o su envoltura determinista; no se eliminan acentos graves del texto ni se aceptan prefijos. El editor se verifica contra el texto exacto a enviar. No se cambian permisos, reintentos, imágenes ni otros recibos. Validación real pendiente.
