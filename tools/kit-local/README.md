@@ -506,3 +506,7 @@ Distingue rechazo o cierre manual, vencimiento sin aprobar y fallo del diálogo 
 ## .73 — Transporte literal de lecturas
 
 Las entregas read válidas, simples o por partes, se envían con una valla Markdown más larga que las secuencias del delimitador en el contenido. El payload persistido no cambia. Se exige marcador único y comparación completa normalizada con el original o su envoltura determinista; no se eliminan acentos graves del texto ni se aceptan prefijos. El editor se verifica contra el texto exacto a enviar. No se cambian permisos, reintentos, imágenes ni otros recibos. Validación real pendiente.
+
+## .74 — Delimitador literal de lecturas
+
+La prueba real de .73 confirmó el recibo mínimo con acentos graves, pero una lectura extensa con virgulillas quedó incierta. Se utiliza exclusivamente una valla de acentos graves estrictamente más larga que cualquier secuencia interna. No se amplían las equivalencias de recibos, no se modifica el payload persistido ni se autorizan reintentos. Validación real pendiente.

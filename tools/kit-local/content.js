@@ -276,9 +276,11 @@ function michi73ReadWire(message,marker) {
   if(part) {
     if(!body.startsWith('KIT LOCAL · Entrega '+id.slice(0,-6)+' · Parte ') || !body.includes('\n<<<PARTE>>>\n') || !body.endsWith('\n<<<FIN-PARTE>>>')) return message;
   } else if(!body.startsWith('<<<KIT-READ-RESULT>>>\n') || !body.trimEnd().endsWith('\n<<<END-KIT-READ-RESULT>>>')) return message;
-  const longest=ch=>Math.max(2,...Array.from(body.matchAll(ch==='`'?/`+/g:/~+/g),m=>m[0].length));
-  const ticks=longest('`'), tildes=longest('~');
-  const fence=(ticks<=tildes?'`':'~').repeat(1+Math.min(ticks,tildes));
+  // .74: the real chat confirmed backtick fences but not tilde fences.
+  // Keep all original characters and choose a strictly longer backtick run.
+  let longest=2;
+  for(const run of body.matchAll(/`+/g)) longest=Math.max(longest,run[0].length);
+  const fence='`'.repeat(longest+1);
   return marker+'\n\n'+fence+'\n'+body+(body.endsWith('\n')?'':'\n')+fence;
 }
 // .58: bounded receipt diagnostics only; never grant receipt or permission.
@@ -434,7 +436,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.74-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.75-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -926,7 +928,7 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.73'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.74'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
   if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));
