@@ -518,3 +518,7 @@ Diagnóstico acotado de descendientes de la shell verificada de ia-ag1. Solo un 
 ## .76 — Motivo acotado de referencia AGY
 
 El diagnóstico real de .75 conservó la categoría por nombre. .76 distingue la primera barrera de coincidencia mediante categorías fijas: sesión, terminal, referencia PATH, carpeta, ejecutable, metadatos o multiplicidad. Mantiene dos muestras estables y el mismo criterio de coincidencia positiva; no transmite rutas, PID, argumentos ni contenido. No altera despacho, cierre ni disponibilidad. Validación real pendiente.
+
+### .77 — Michi Validator: archivo de encargos
+
+El preflight de Firefox admite un MOVER de activos a terminados con ARCHIVO del destino del mismo nombre, en un único bloque. Conserva el rechazo de duplicados, escritura al origen movido, inserciones en ambos extremos, rutas inválidas y movimientos a otro nombre. La validación Python compara el nuevo contenido del destino contra el origen de main; los cambios requieren EDIT exactos declarados para la ruta de destino. Se mantienen las comprobaciones de origen existente, destino ausente, base, diff y revisión antes de publicar. No se alteran autorizaciones, permisos, temporizadores ni límites de fase. Pruebas de regresión positivas y negativas; comprobación real pendiente tras instalar la candidata.
