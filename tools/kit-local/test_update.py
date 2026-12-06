@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.73')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.74')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.73')
+        self.assertEqual(manifest['version'],'0.3.36.74')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.74-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.73-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.75-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.74-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.73',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.74',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.74'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.75'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.73','contentVersion':'0.3.36.73'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.74','contentVersion':'0.3.36.74'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -4524,7 +4524,13 @@ assert.equal(michi73ReadWire(marker+'\n\nother',marker),marker+'\n\nother');
 const partMarker=marker+'-p0001';
 const part=partMarker+'\n\nKIT LOCAL · Entrega '+id+' · Parte 1/2 · SHA '+'b'.repeat(40)+'\nNo proceses ni respondas con operaciones hasta recibir todas las partes.\n<<<PARTE>>>\n``````\n~~~\n`texto`\n<<<FIN-PARTE>>>';
 const partWire=michi73ReadWire(part,partMarker);
-assert.equal(partWire,partMarker+'\n\n~~~~\n'+part.slice(partMarker.length+2)+'\n~~~~');
+assert.equal(partWire,partMarker+'\n\n```````\n'+part.slice(partMarker.length+2)+'\n```````');
+const long=raw.replace('Referencia:', 'Bloque: **negrita**\n```text\nabc\n```\n~~~\n'+('línea de prueba\n'.repeat(125))+'Referencia:');
+const longWire=michi73ReadWire(long,marker);
+assert.equal(longWire,marker+'\n\n````\n'+long.slice(marker.length+2)+'````');
+for(const u of [long,longWire]) {users=[u];assert.equal(michi54ReceivedText(long,marker),true);}
+for(const u of [longWire.replace('abc','abd'),longWire.slice(0,-1),longWire.replace('````','~~~'),longWire+' extra']) {users=[u];assert.equal(michi54ReceivedText(long,marker),false);}
+users=[longWire,longWire];assert.equal(michi54ReceivedText(long,marker),false);
 users=[partWire];assert.equal(michi54ReceivedText(part,partMarker),true);
 users=[partWire.replace('`texto`','texto')];assert.equal(michi54ReceivedText(part,partMarker),false);
 """
