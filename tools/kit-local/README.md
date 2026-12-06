@@ -494,3 +494,7 @@ Separa hilos adicionales, hijos presentes y descendientes con nombre agy mediant
 ## .70 — Supervisión de metadatos sin foco
 
 Solo la autorización Kit de desarrollo sin captura permite observar un turno nuevo del chat exacto sin foco. Se verifica URL única, turno, autorización y estado nuevamente antes de registrar un aviso textual. Los recibos pasivos únicamente generan aviso si la respuesta contiene DESARROLLO EN CURSO; se mantienen exclusiones de avisos propios y deduplicación del host. No activa ventanas, no captura, no envía al chat directamente, no cambia las barreras de entrega ni de operaciones. Validación real pendiente.
+
+## .71 — Resultado explícito de Eyes
+
+La solicitud nativa KIT-EYES-CAPTURE registra un resultado textual acotado, vinculado a la solicitud y al chat original, en la misma transacción que su terminación. Distingue cancelación de selección, descarte de vista previa, captura en cola manual o automática, fallos conocidos del portal e identidad y fallo genérico. No contiene imagen, datos de ventana ni errores sin filtrar. No confirma entrega de la captura, no cambia permisos, no repite solicitudes. Validación real pendiente.
