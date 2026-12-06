@@ -1,5 +1,19 @@
 # Bitácora y traspaso entre asistentes
 
+## 2026-12-06 — Kit: validaciones complementarias y consolidación de pendientes
+
+P02: reconciliación compatible y rechazo de conflicto comprobados en repositorio Git temporal. P03: lectura multipartes completa, sin entregas propias abiertas. P14: seis pruebas específicas de diagnóstico satisfactorias. Estas evidencias no sustituyen las validaciones reales pendientes.
+
+P20: distribución externa de archivos a agentes todavía no implementada. Alternativa propuesta, pendiente de revisión: distribución documental mediante Git, con ruta, commit y hash asociados al encargo autorizado. No ampliar permisos de descarga ni ejecutar archivos automáticamente.
+
+Registro consolidado de los quince pendientes y solicitud de revisión K-019 publicados en fcdfb7425d0c5fe6ffbca4549e2d25935b23bf4f. Notas vigentes actualizadas y checkpoint 4 guardado.
+
+Balance: 5/20 acreditados técnicamente por Kit. C-E003 archivado. Sin plan de agentes aprobado para hoy. No se abrieron agentes, no se inició M01 y no se preparó otra versión después de .77.
+
+Validator bloqueó errores de generación de Kit antes de ejecutarlos. Las pruebas aisladas posteriores fueron satisfactorias. Se mantienen las restricciones de seguridad.
+
+Watchdog conserva su autorización original hasta las 09:14:53 Lima, sin captura visual. Descargas revocadas. No modificar las dieciocho entregas abiertas de otras conversaciones.
+
 ## 2026-12-06 — Kit: cierre administrativo C-E003 y versión .77
 
 PR 77 fusionada, instalada y recargada. 728 ejecuciones de pruebas satisfactorias. Corregida la incompatibilidad entre validadores de archivado de encargos, sin relajar las comprobaciones de integridad.
