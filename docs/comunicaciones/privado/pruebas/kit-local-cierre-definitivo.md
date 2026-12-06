@@ -108,3 +108,14 @@ Primer bloque: estabilidad del flujo.
 - P09: publicación documental anterior no registrada; main intacto. Reemisión tras consultar operaciones.
 - Siguiente: investigar reincidencia del reconocimiento de recibos y recuperación acotada de ia-ag1.
 - No se modifican las casillas de aceptación definitiva.
+
+## Avance .64
+
+- PR 64 revisada, fusionada, instalada y recargada. Build: 674 ejecuciones satisfactorias y sintaxis JavaScript verificada.
+- P03: comparación diagnóstica acotada ampliada a recibos read, sin transmitir texto ni relajar la coincidencia completa.
+- P03: lectura real read-1cab9e7fd17f45f5b9ae8ff890b66fa1 recibida íntegramente. Informe queue-report-a0fc423c905f43e08500e7bc3bbe90e0 sin entregas abiertas. No requirió conciliación manual.
+- P03: defecto intermitente todavía pendiente de reproducir y caracterizar.
+- P09: recarga inicialmente demorada con consultas sucesivas y cola pendiente. Se completó después de cesar consultas. Posible contribución de la saturación de operaciones; causalidad no demostrada.
+- P16: instalación, recarga y recuperación de Watchdog verificadas, conservando el vencimiento original.
+- Siguiente: P04 y P05, interfaz activa y recuperación segura de ia-ag1.
+- No se modifican las casillas de aceptación definitiva.

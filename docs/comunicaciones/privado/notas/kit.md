@@ -1,5 +1,18 @@
 # Notas de contexto de Kit
 
+## Estado vigente — Kit Local .64
+
+- Esta sección prevalece sobre los estados anteriores.
+- PR 64 revisada y fusionada en b8221d43657c2b365506e4e0ca2b657d0a677d4e.
+- .64 instalada, servicio activo y extensión recargada. Build: 674 ejecuciones satisfactorias.
+- Watchdog recuperado automáticamente sin ampliar vencimiento ni permisos.
+- P03: diagnóstico ampliado a recibos de lectura. Lectura extensa real recibida y cola despejada sin conciliación manual; defecto intermitente todavía no reproducido.
+- P09: consultas consecutivas durante la recarga contribuyeron posiblemente a retrasar el vaciado de la cola. La recarga se completó al cesar las consultas.
+- Durante futuras actualizaciones evitar generar consultas redundantes que impidan la condición de cola vacía.
+- Siguiente: recuperación acotada de ia-ag1 y validación de interfaz activa.
+- Mantener fase 0, preservar las 17 entregas ajenas y conservar el criterio integral de cierre.
+
+
 ## Estado vigente — Kit Local .63
 
 - Esta sección prevalece sobre los estados anteriores.
