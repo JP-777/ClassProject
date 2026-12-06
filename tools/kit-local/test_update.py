@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.68')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.69')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.68')
+        self.assertEqual(manifest['version'],'0.3.36.69')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.69-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.68-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.70-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.69-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.68',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.69',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.69'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.70'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.68','contentVersion':'0.3.36.68'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.69','contentVersion':'0.3.36.69'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -4380,7 +4380,7 @@ class Michi68ShellSnapshot(unittest.TestCase):
                 (p/'stat').write_text('42 (bash) '+' '.join(f))
             with patch.object(kit,'ROOT',root/'repo'):
                 statline(); self.assertEqual(kit.michi68_shell_sample('42',proc)[1],'shell_candidate_snapshot')
-                (task/'children').write_text('43 '); self.assertEqual(kit.michi68_shell_sample('42',proc)[1],'shell_children_or_threads')
+                (task/'children').write_text('43 '); self.assertIsNone(kit.michi68_shell_sample('42',proc))
                 (task/'children').write_text(''); statline(foreground='43'); self.assertEqual(kit.michi68_shell_sample('42',proc)[1],'shell_not_foreground')
                 statline(state='R'); self.assertEqual(kit.michi68_shell_sample('42',proc)[1],'shell_not_waiting')
                 statline(); (p/'cwd').unlink(); (p/'cwd').symlink_to(root); self.assertEqual(kit.michi68_shell_sample('42',proc)[1],'shell_cwd_other')
@@ -4398,6 +4398,33 @@ class Michi68ShellSnapshot(unittest.TestCase):
         self.assertEqual(probe([sample,sample]),'shell_candidate_snapshot')
         self.assertEqual(probe([sample,('124',*sample[1:])]),'unknown')
         self.assertIn("'close_eligible':False",__import__('inspect').getsource(kit.michi53_close_status))
+
+
+class Michi69DescendantMetadata(unittest.TestCase):
+    def test_bounded_descendants_and_name_only(self):
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            def proc(pid,ppid,name,children='',start='123'):
+                p=root/pid; task=p/'task'/pid; task.mkdir(parents=True,exist_ok=True)
+                (task/'children').write_text(children)
+                f=['S',ppid,pid,pid,'34816',pid]+['0']*13+[start]
+                (p/'stat').write_text(pid+' ('+name+') '+' '.join(f))
+            proc('42','1','bash','43 '); proc('43','42','bash','44 '); proc('44','43','agy')
+            a=kit.michi69_shell_children('42',root)
+            self.assertEqual(a[0],'shell_descendant_agy_name')
+            proc('44','43','other'); self.assertEqual(kit.michi69_shell_children('42',root)[0],'shell_children_present')
+            proc('44','99','agy'); self.assertIsNone(kit.michi69_shell_children('42',root))
+            proc('44','43','agy','42 '); self.assertIsNone(kit.michi69_shell_children('42',root))
+            proc('44','43','agy',start='124'); self.assertNotEqual(kit.michi69_shell_children('42',root),a)
+            (root/'42'/'task'/'45').mkdir(); self.assertEqual(kit.michi69_shell_children('42',root)[0],'shell_threads_present')
+    def test_unavailable_or_over_limit_fails_closed(self):
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); task=root/'42'/'task'/'42'; task.mkdir(parents=True)
+            (task/'children').write_text('43 '); self.assertIsNone(kit.michi69_shell_children('42',root))
+            (task/'children').write_text(' '.join(str(i) for i in range(43,70))); self.assertIsNone(kit.michi69_shell_children('42',root))
+            (task/'children').write_text(''); self.assertEqual(kit.michi69_shell_children('42',root),('shell_candidate_snapshot',()))
 
 
 if __name__=='__main__': unittest.main(verbosity=2)

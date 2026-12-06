@@ -486,3 +486,7 @@ Los identificadores read de 32 hex mantienen la entrega única si el texto no su
 ## .68 — Diagnóstico de shell candidata
 
 KIT-CHECK-AGENT añade una categoría acotada de metadatos solo para ia-ag1 con identidad y clon compatibles, tablero vacío y protecciones despejadas. Comprueba dos muestras del proceso en primer plano, ejecutable bash fijo, grupo de terminal, estado S, directorio del clon y ausencia de hijos e hilos adicionales en ambas muestras. No lee texto de terminal, argumentos ni entorno. Una shell_candidate_snapshot no demuestra prompt vacío, ausencia de trabajo concurrente ni contexto guardado; no autoriza entrada, arranque o cierre. Otros resultados identifican barreras, sin transmitir PID ni rutas. Validación real pendiente.
+
+## .69 — Descendientes de shell
+
+Separa hilos adicionales, hijos presentes y descendientes con nombre agy mediante recorrido acotado (24 descendientes, cuatro niveles, máximo 32 hilos por proceso), propietario, relación padre e inicio. Requiere dos muestras coincidentes, sin exponer identificadores ni leer argumentos, entorno o terminal. Nombre agy no prueba ejecutable, disponibilidad ni ausencia de trabajo. Error, límite o cambio: desconocido. No inicia, cierra ni envía instrucciones. Validación real pendiente.
