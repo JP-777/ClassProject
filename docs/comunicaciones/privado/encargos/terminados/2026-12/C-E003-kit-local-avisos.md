@@ -3,10 +3,10 @@ id: C-E003
 titulo: Kit Local abre la sesión, avisa a los agentes y avisa a Kit cuando terminan
 para: Kit
 de: Cat
-estado: en-curso
+estado: terminado
 prioridad: alta
 creado: 2026-11-28
-terminado:
+terminado: 2026-12-06
 enlaces: pedido de JP del 2026-11-28; tools/agentes/encargo-nuevo.sh
 ---
 
@@ -56,8 +56,8 @@ Kit Local solo tiene que llamar a ese script. Si prefiere hacer la llamada D-Bus
 - [x] Kit publica un encargo de prueba para `ia-ag1`; su pestaña recibe "encargo nuevo" sola (con `/clear` antes si el encargo dice `contexto: nuevo`) y el agente lo toma.
 - [x] Con un encargo En curso, un segundo encargo para el mismo agente **no** dispara el aviso.
 - [x] Cuando `ia-ag1` hace el commit `encargo: <ID> terminado`, a JP le llega la notificación y "Enviar a Kit" deja el mensaje listo.
-- [ ] El código de Kit Local queda en el repo (`tools/kit-local/`, por PR) con un README de instalación y uso.
-- [ ] Cat revisa los commits de la prueba.
+- [x] El código de Kit Local queda en el repo (`tools/kit-local/`, por PR) con un README de instalación y uso.
+- [x] Cat revisa los commits de la prueba.
 
 ## Leer antes de empezar
 
@@ -78,3 +78,9 @@ Los cuatro criterios funcionales iniciales han sido comprobados en las dos simul
 Cat aceptó los criterios funcionales iniciales en K-009; la indicación de revisión de la simulación 2 pendiente en el avance anterior es histórica. Simulaciones 3 y 4 ejecutadas, con autonomía parcial. K-E010 a K-E013 terminados; lectura final de S13/S14 y tablero de ia-ag1 confirmada en `86ac9512f214fc8f478c4a2217d588bd45c223bf`. Revisión visual por encargo, reparación del transporte nativo tras cambios de DOM de Firefox, cierre remoto de sesión activa con revocación persistente y migración segura de una entrega sintética comprobados. 40 pruebas automatizadas de regresión registradas. Ver K-010 y `privado/sesiones/2026-11-30-simulacion.md` para el alcance, evidencia, intervención manual y limitaciones.
 
 Se conserva `estado: en-curso`. Falta publicar código, README y pruebas en `tools/kit-local/` por PR y revisión de Cat; probar de forma concluyente las cuentas regresivas de 3 s y 15 s con pausa y un error controlado entregado al chat. La prueba de recuperación DNS no sustituye esta última. Las diez capturas históricas inciertas se conservan; no se reenviarán automáticamente. No se cierra C-E003 ni se altera su tablero, la fase 0 o las decisiones registradas. Retomar el benchmark oficial con JP sin retrasarlo por las mejoras no imprescindibles.
+
+### Cierre administrativo · 2026-12-06
+
+Cat aceptó C-E003 en C-010 el 2026-12-05: código y README por PR 4 a 52, cuenta regresiva real de 3 s con pausa y reanudación y error controlado INVALID_READ_RANGE entregado al chat. Se archiva conforme a su instrucción y al registro de decisiones.
+
+Las veinte mejoras posteriores siguen el plan kit-local-cierre-definitivo.md. Este cierre administrativo no certifica su finalización ni autoriza iniciar M01 o ampliar la fase 0.
