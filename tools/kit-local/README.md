@@ -498,3 +498,7 @@ Solo la autorización Kit de desarrollo sin captura permite observar un turno nu
 ## .71 — Resultado explícito de Eyes
 
 La solicitud nativa KIT-EYES-CAPTURE registra un resultado textual acotado, vinculado a la solicitud y al chat original, en la misma transacción que su terminación. Distingue cancelación de selección, descarte de vista previa, captura en cola manual o automática, fallos conocidos del portal e identidad y fallo genérico. No contiene imagen, datos de ventana ni errores sin filtrar. No confirma entrega de la captura, no cambia permisos, no repite solicitudes. Validación real pendiente.
+
+## .72 — Resultado de selección manual de Eyes
+
+Distingue rechazo o cierre manual, vencimiento sin aprobar y fallo del diálogo inicial. Solo una aprobación manual positiva permite abrir el selector del portal. Conserva el límite de 120 segundos, permisos visuales, estados de aprobación de otras operaciones y ausencia de reintentos automáticos. Validación real pendiente.

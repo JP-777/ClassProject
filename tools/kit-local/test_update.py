@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.71')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.72')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.71')
+        self.assertEqual(manifest['version'],'0.3.36.72')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.72-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.71-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.73-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.72-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.71',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.72',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.72'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.73'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.71','contentVersion':'0.3.36.71'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.72','contentVersion':'0.3.36.72'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -3948,7 +3948,7 @@ class Michi56BoundedFlow(unittest.TestCase):
         import inspect
         src=inspect.getsource(kit.timed_dialog)
         expiry=src[src.index('def expire_tick():'):src.index('root.mainloop()')]
-        self.assertIn('finish(False)',expiry);self.assertNotIn('finish(True',expiry)
+        self.assertIn("finish(False, outcome='expired')",expiry);self.assertNotIn('finish(True',expiry)
         self.assertIn('120 if manual',src)
     def test_rebase_rejects_generic_document_and_moves(self):
         p=kit.Michi21Parsed(('x','a'*40,{'docs/x.md':'x'},[],''),{})
@@ -4444,9 +4444,9 @@ class Michi70MetadataWatchdog(unittest.TestCase):
 
 class Michi71EyesReceipt(unittest.TestCase):
     def test_selection_and_preview_declined(self):
-        with patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'select_agent_tab',return_value=True),patch.object(kit,'dialog',return_value=False),patch.object(kit,'eyes_portal_capture') as portal:
+        with patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'select_agent_tab',return_value=True),patch.object(kit,'michi72_eyes_selection',return_value='selection_declined'),patch.object(kit,'eyes_portal_capture') as portal:
             self.assertEqual(kit.eyes_capture(),'selection_declined');portal.assert_not_called()
-        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'select_agent_tab',return_value=True),patch.object(kit,'dialog',return_value=True),patch.object(kit,'eyes_portal_capture',return_value=b'png'),patch.object(kit,'eyes_image',return_value=b'jpeg'),patch.object(kit,'eyes_preview',return_value=None),patch.object(kit,'eyes_queue') as q:
+        with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)),patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'select_agent_tab',return_value=True),patch.object(kit,'michi72_eyes_selection',return_value='approved'),patch.object(kit,'eyes_portal_capture',return_value=b'png'),patch.object(kit,'eyes_image',return_value=b'jpeg'),patch.object(kit,'eyes_preview',return_value=None),patch.object(kit,'eyes_queue') as q:
             self.assertEqual(kit.eyes_capture(),'preview_declined');q.assert_not_called()
     def test_receipt_target_dedupe_and_no_raw_error(self):
         with tempfile.TemporaryDirectory() as td,patch.object(kit,'DATA',pathlib.Path(td)):
@@ -4471,6 +4471,31 @@ class Michi71EyesReceipt(unittest.TestCase):
                 with contextlib.closing(kit.delivery_db()) as d:
                     self.assertEqual(d.execute('SELECT state FROM outgoing WHERE id=?',(ident,)).fetchone()[0],'failed' if i else 'processed')
                     msg=d.execute('SELECT message FROM jobs WHERE target=? ORDER BY rowid DESC LIMIT 1',(NEW,)).fetchone()[0];self.assertIn('CAPTURE_TIMEOUT' if i else result,msg);self.assertNotIn('raw private error',msg)
+
+
+class Michi72EyesSelection(unittest.TestCase):
+    def test_manual_outcomes_and_fail_closed(self):
+        for accepted,outcome,expected in ((True,'approved_manual','approved'),(False,'declined','selection_declined'),(False,'expired','selection_expired'),(True,'approved_timer','selection_dialog_failed'),(True,None,'selection_dialog_failed'),(False,None,'selection_dialog_failed'),(False,'approved_manual','selection_dialog_failed')):
+            def fake(*args,**kwargs):
+                self.assertIs(kwargs['manual'],True)
+                if outcome is not None: kwargs['outcome_record']['outcome']=outcome
+                return accepted
+            with patch.object(kit,'timed_dialog',side_effect=fake):
+                self.assertEqual(kit.michi72_eyes_selection(),expected)
+        with patch.object(kit,'timed_dialog',side_effect=RuntimeError('private')),patch.object(kit,'log') as log:
+            self.assertEqual(kit.michi72_eyes_selection(),'selection_dialog_failed')
+            self.assertNotIn('private',str(log.call_args))
+    def test_no_portal_without_manual_approval(self):
+        for result in ('selection_declined','selection_expired','selection_dialog_failed'):
+            with patch.object(kit,'delivery_target',return_value=NEW),patch.object(kit,'select_agent_tab',return_value=True),patch.object(kit,'michi72_eyes_selection',return_value=result),patch.object(kit,'eyes_portal_capture') as portal:
+                self.assertEqual(kit.eyes_capture(),result);portal.assert_not_called()
+    def test_expiry_path_sets_outcome_without_changing_approval_mode(self):
+        import inspect
+        src=inspect.getsource(kit.timed_dialog)
+        self.assertIn("finish(False, outcome='expired')",src)
+        self.assertIn("approval_record['mode']='cancelled' if not ok",src)
+        self.assertIn("if not manual:",src)
+        self.assertIn("outcome_record['outcome']",src)
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
