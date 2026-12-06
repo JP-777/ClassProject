@@ -1,5 +1,18 @@
 # Notas de contexto de Kit
 
+## Estado vigente — Kit Local .68
+
+- Prevalece sobre estados anteriores.
+- PR 68 fusionada, instalada y recargada.
+- Build: 694 ejecuciones satisfactorias.
+- P05: diagnóstico real shell_children_or_threads; recuperación bloqueada.
+- Identidad verificada, clon limpio, ascendencia compatible y tablero vacío.
+- No interrumpir procesos ni deducir disponibilidad.
+- Watchdog activo hasta las 22:21:12; renovación delegada a Kit.
+- Siguiente: distinguir procesos hijos e hilos mediante metadatos acotados.
+- No iniciar M01 ni ampliar fase.
+
+
 ## Estado vigente — Kit Local .67
 
 - Prevalece sobre estados anteriores.

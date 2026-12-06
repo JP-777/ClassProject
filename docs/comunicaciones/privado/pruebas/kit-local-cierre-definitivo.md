@@ -158,3 +158,13 @@ Primer bloque: estabilidad del flujo.
 - P10: publicación documental anterior rechazada por MISSING_FIN, sin ejecución.
 - Siguiente: P04 y P05.
 - No se modifican las casillas de aceptación definitiva.
+
+## Avance .68
+
+- PR 68 fusionada, instalada y recargada. Build: 694 ejecuciones satisfactorias.
+- P05: diagnóstico real check-agent-3d0b9eadba624b4bb0a16e5c31e240fa devuelve shell_children_or_threads.
+- Protecciones despejadas, identidad verificada y clon compatible.
+- Recuperación y cierre no autorizados.
+- P16: recuperación automática de Watchdog verificada.
+- Siguiente: identificar la naturaleza del impedimento sin interrumpir procesos.
+- No se modifican las casillas de aceptación definitiva.
