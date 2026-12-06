@@ -1,27 +1,27 @@
 # Notas de contexto de Kit
-## Vigente: cierre Kit Local .76 — 2026-12-06
+## Vigente: cierre Kit Local .77 — 2026-12-06
 - JP dirige, Kit mano izquierda, Cat mano derecha. Español.
 - Fuente única: JP-777/ClassProject main; GitHub solo lectura.
 - Inicio: notas, avisos Vigentes, tablero propio, canales Abiertos, decisiones y bitácora.
 - Respetar roles, topes y docs/comunicaciones/README.md.
 - Fase 0: solo ia-ag1. No iniciar M01 ni benchmark sin autorización.
-- C-E003 aceptado en C-010; cierre administrativo pendiente.
+- C-E003 aceptado en C-010 y archivado en 8c0617a0aec6f5d473f8e56c07d578d6a8a74009.
 - JP limita trabajo a P01-P20; archivar bloqueos de intervención. No encadenar mejoras.
 - Plan: privado/pruebas/kit-local-cierre-definitivo.md.
 - Evidencias: privado/pruebas/kit-local-auditoria-cierre-76.md y privado/notas/kit-bitacora.md.
-- .76 instalada íntegra; PR 76 merge 30083cba86b34fa829c32d457cec94ab4d818b8d.
-- Kit acredita P01/P06/P10/P19; 16 restantes. Cat K-018 y aprobación JP pendientes.
-- Exec Lab: 27 satisfactorias, 3 errores Node/V8; no ampliar aislamiento.
-- ia-ag1: tablero vacío, clon limpio, sesión verificada; ejecutable AGY discrepante. No duplicar ni cerrar.
+- .77 instalada íntegra; PR 77 merge bd0c2741c71dd9d32e445778dae8527b4ee4cc42; 728 pruebas satisfactorias.
+- Kit acredita P01/P06/P09/P10/P19; 15 restantes. Cat K-018 y aprobación JP pendientes.
+- Exec Lab: P02 reconciliación y rechazo de conflicto con Git temporal OK; falta concurrencia real. Tres errores Node/V8 previos; no ampliar aislamiento.
+- ia-ag1: tablero vacío, clon limpio, registro D-Bus no verificable tras reinicio. Sin plan aprobado hoy; no abrir, duplicar ni cerrar.
 - Audio operativo; recuperación real pendiente. Cola propia limpia; otras 18 entregas intocables.
-- Continuity 1a3cbc6adc874ce69b088cb50ebc4e9c, revisión 3.
-- Watchdog metadatos hasta 02:56:21 Lima, sin captura. Descargas revocadas.
+- Continuity 1a3cbc6adc874ce69b088cb50ebc4e9c, revisión 4.
+- Watchdog metadatos hasta 09:14:53 Lima, sin captura. Descargas revocadas.
 - Watchcat: renombrar Watchdog después del cierre con JP.
 ## Continuidad
 - Cada recibo debe avanzar al siguiente paso seguro; no afirmar trabajo sin eventos del puente.
 - Verificar sintaxis en tools/kit-local/README.md y content.js.
 - Primera consulta: KIT-CONTINUITY-STATUS entre tres signos menor y tres mayor, en bloque Markdown independiente.
-- Una operación por respuesta; delimitadores completos. KIT-READ requiere END-KIT-READ; CHECK-AGENT sin parámetros.
+- Una operación por respuesta; delimitadores completos. KIT-READ requiere END-KIT-READ; CHECK-AGENT sin parámetros. Cola: KIT-DELIVERY-STATUS. Exec Lab: máximo 2048 bytes por argumento.
 - Indicador ?: no ejecutar historial ni repetir escrituras; verificar estado y recargar si procede.
 - Publicar Markdown de docs/ con BASE y EDIT exacto o INSERTAR verificable.
 - No repetir efectos inciertos, reenviar imágenes ni tocar otros chats. Conservar permisos manuales.
