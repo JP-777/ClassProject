@@ -1,5 +1,19 @@
 # Bitácora y traspaso entre asistentes
 
+## 2026-12-06 — Kit: selección recurrente de ventanas y vencimientos
+
+JP reitera su solicitud de automatizar la selección de ventanas de Michi Eyes. La captura aportada muestra el selector KDE con la opción de recordar el consentimiento marcada.
+
+Código .78: persist_mode=1 para ventanas, restauración condicionada a la autorización y comprobación de identidad existentes. La causa de la reaparición del selector todavía no está demostrada.
+
+Dos solicitudes reales sin imagen recibida:
+- op-103471e1-9f9f-41ff-a03f-0af81306ae92: CAPTURE_TIMEOUT.
+- op-c78e7243-4f61-4e2a-82f8-1c51451bfb8d: selection_expired.
+
+Investigar la conservación de sesiones, disponibilidad del token de restauración y comportamiento del portal KDE. No exponer tokens, automatizar consentimiento ni seleccionar ventanas ambiguas. Revisar las posibilidades de persistencia autorizada antes de modificar el código.
+
+Mantener P19 acreditado únicamente respecto a selección segura; la automatización recurrente requiere evidencia adicional. No repetir capturas vencidas indefinidamente. La simulación sigue sin despachos confirmados.
+
 ## 2026-12-06 — Kit: detención del flujo al iniciar simulación 2
 
 JP confirma que las tres pestañas de agentes se abrieron, pero observa ausencia de progreso posterior. Solicita identificar la causa de esta detención.
