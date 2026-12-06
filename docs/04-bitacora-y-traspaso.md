@@ -1,5 +1,15 @@
 # Bitácora y traspaso entre asistentes
 
+## 2026-12-06 — Kit: límite de verificación visual concurrente
+
+JP solicita que Kit compruebe también la disponibilidad de Codex y Claude Code mediante capturas, sin trasladarle esa tarea.
+
+Revisión de kit-local.py: eyes_identity está limitado a ia-ag1. michi55_extra_identity y michi55_extra_verify permiten identificar las otras dos instancias autorizadas, pero no están integrados con Michi Eyes. La simulación 2 conserva revisión manual de disponibilidad antes de cada despacho.
+
+Pendiente dentro de P04, P06 y P12: evaluar captura individual de los agentes expresamente autorizados, reutilizando una ventana compartida cuando su identidad y pestaña puedan verificarse. No ampliar el consentimiento visual existente ni eliminar confirmaciones obligatorias.
+
+Watchdog de trabajo detenido mediante watchdog-status-3f216681d3c74a0ea9b65a98ac146b44. Doctor continúa activo según última comprobación. Sin encargos despachados. Falta verificar las dos interfaces restantes antes de continuar.
+
 ## 2026-12-06 — Kit: reutilización autónoma de Michi Eyes comprobada
 
 Causa identificada mediante revisión de kit-local.py: Kit estaba utilizando eyes_capture, que crea y cierra una sesión individual del portal. eyes_autonomous conserva la sesión autorizada, el nodo PipeWire y la identidad de Konsole.
