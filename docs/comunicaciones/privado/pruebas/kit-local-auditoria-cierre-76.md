@@ -2,6 +2,17 @@
 
 ## Consolidación de evidencias — 2026-12-06
 
+### Validación adicional .77
+
+- P02: Exec Lab 3a7f0c2d8b514e69a6c4f2b190e758da, retorno 0, salida completa. Reconciliación compatible y rechazo de cambio de plan verificados con commits Git en repositorio temporal. Falta publicación concurrente efectiva en main.
+- Dos solicitudes anteriores rechazadas sin ejecución por errores de generación de Kit: longitud de argumento y espacio accidental en Base64. Se conserva el límite de 2048 bytes por argumento.
+- P05/P08: check-agent-2af75442dfe249e390b69ce9e80c87e9 confirma registro regular, sesión D-Bus no verificable, tablero libre y cierre no elegible. No existe plan aprobado para el día; no abrir agentes.
+- P15: checkpoint revisión 4, SHA256 d18305708a4153e511f9228b77f6336362a666d191c58aa507ba77d7e10b1e70. Restauración READY comprobada antes de actualizarlo. Agotamiento real del contexto no acreditado.
+- P16: Build y Update finalizados; no existen intentos recuperables. No provocar interrupciones destructivas.
+- Watchdog activo sin captura hasta las 09:14:53 Lima.
+- C-E003 archivado y verificado. Balance técnico vigente: 5/20 acreditados, 15 pendientes. Revisión de Cat y aprobación de JP pendientes.
+
+
 ### Acreditación de P09 y compactación
 
 P09: acreditación técnica limitada al diagnóstico y recuperación segura de bloques no procesados, con comprobación previa de ausencia de ejecución y reemisión controlada. Evidencias reales acumuladas en .62, .63, .67 y .71, documentadas en el plan original. No se acredita la resolución causal de todos los fallos intermitentes.
