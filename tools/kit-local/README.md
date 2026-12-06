@@ -474,3 +474,7 @@ Amplía exclusivamente la comparación local de longitudes, prefijo/sufijo comú
 ## .65 — Diagnóstico de clon de ia-ag1
 
 KIT-CHECK-AGENT añade categorías de estado del clon fijo y relación de HEAD con el main ya verificado, únicamente en fase 0 con tablero vacío y vínculo vigente. Usa Git local de solo lectura, sin fetch, bloqueo opcional, fsmonitor ni salida cruda. Repite identidad de HEAD y rama; la limpieza es solo una instantánea. No certifica trabajo guardado, ramas ajenas, contexto, ausencia de procesos ni disponibilidad. No autoriza arranque, cierre, escritura en terminal ni despacho; esos criterios permanecen intactos. Validación KDE real pendiente.
+
+## .66 — Ascendencia en caché verificada
+
+Si la relación local con main es desconocida, consulta solo la caché fija agents.git ya refrescada. Exige main exacto antes y después, objeto commit presente, historial no superficial y ascendencia positiva; deshabilita reemplazos, grafts y fetch perezoso. No importa objetos ni modifica el clon, no deduce divergencia por ausencia de datos, no autoriza arranque ni cierre. Prueba real de Git en repositorio temporal y diagnóstico KDE pendiente.

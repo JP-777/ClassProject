@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.65')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.66')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.65')
+        self.assertEqual(manifest['version'],'0.3.36.66')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.66-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.65-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.67-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.66-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.65',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.66',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.66'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.67'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.65','contentVersion':'0.3.36.65'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.66','contentVersion':'0.3.36.66'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -4287,7 +4287,7 @@ class Michi65CheckoutDiagnostic(unittest.TestCase):
                 elif 'merge-base' in argv: return SimpleNamespace(returncode=state['ancestor'],stdout=b'')
                 else: self.fail('unexpected query')
                 return SimpleNamespace(returncode=0,stdout=out)
-            with patch.object(kit.subprocess,'run',side_effect=run):
+            with patch.object(kit.subprocess,'run',side_effect=run), patch.object(kit,'michi66_cached_ancestor',return_value=False):
                 self.assertEqual(kit.michi65_agent_checkout('a'*40),{'checkout':'clean_snapshot','checkout_relation':'equal_main'})
                 state['status']=b'?? private\0'; state['branch']=b'refs/heads/ia-ag1/test\n'
                 self.assertEqual(kit.michi65_agent_checkout('a'*40),{'checkout':'dirty','checkout_relation':'non_main'})
@@ -4301,6 +4301,35 @@ class Michi65CheckoutDiagnostic(unittest.TestCase):
         self.assertIn("'close_eligible':False",body)
         self.assertIn("'local_work_saved':'unknown'",body)
         self.assertIn('michi65_agent_checkout(sha)',body)
+
+
+class Michi66CachedAncestry(unittest.TestCase):
+    def test_verified_cache_with_real_git(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        if not Path('/usr/bin/git').is_file(): self.skipTest('git no disponible')
+        with tempfile.TemporaryDirectory() as t, patch.object(kit,'DATA',Path(t)):
+            p=Path(t)/'agents.git'
+            def g(*args,input=None):
+                return subprocess.run(['/usr/bin/git',*args],cwd=t,input=input,stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True,env={'PATH':'/usr/bin','HOME':t,'GIT_AUTHOR_NAME':'Test','GIT_AUTHOR_EMAIL':'test@example.invalid','GIT_COMMITTER_NAME':'Test','GIT_COMMITTER_EMAIL':'test@example.invalid','GIT_CONFIG_NOSYSTEM':'1'}).stdout.strip().decode()
+            g('init','--bare',str(p)); tree=g('--git-dir='+str(p),'mktree',input=b'')
+            a=g('--git-dir='+str(p),'commit-tree',tree,input=b'a\n')
+            b=g('--git-dir='+str(p),'commit-tree',tree,'-p',a,input=b'b\n')
+            g('--git-dir='+str(p),'update-ref','refs/heads/main',b)
+            self.assertTrue(kit.michi66_cached_ancestor(a,b))
+            self.assertFalse(kit.michi66_cached_ancestor(b,a))
+            self.assertFalse(kit.michi66_cached_ancestor('f'*40,b))
+            (p/'shallow').write_text(a+'\n')
+            self.assertFalse(kit.michi66_cached_ancestor(a,b))
+    def test_fallback_does_not_certify_work(self):
+        import inspect
+        s=inspect.getsource(kit.michi65_agent_checkout)
+        self.assertIn("result['checkout_relation']=='unknown'",s)
+        self.assertIn('michi66_cached_ancestor(before[0],main_sha)',s)
+        self.assertIn('if before!=sample()',s)
+        self.assertIn('GIT_NO_LAZY_FETCH',s)
+        self.assertIn('GIT_NO_REPLACE_OBJECTS',s)
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
