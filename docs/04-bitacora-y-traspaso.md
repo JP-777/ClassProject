@@ -1,5 +1,19 @@
 # Bitácora y traspaso entre asistentes
 
+## 2026-12-06 — Kit: detención del flujo al iniciar simulación 2
+
+JP confirma que las tres pestañas de agentes se abrieron, pero observa ausencia de progreso posterior. Solicita identificar la causa de esta detención.
+
+Evidencias:
+- Solicitud de apertura procesada, con revisión y aprobación manual.
+- Watchdog revocado automáticamente por doctor_started.
+- Diagnóstico check-agent-fc44bdf2857e4b6b9e23ad454bcbe9bb: ia-ag1 seleccionada, shell_name, clon igual a main y tablero vacío.
+- Diagnóstico michi-query-57ab321eab714bb3b6170ff42c9abff6: Doctor activo, Eyes y despacho inactivos, sin entrega reclamada.
+
+La revocación de Watchdog está comprobada; su relación causal con la detención no está demostrada. Investigar la transición entre apertura, verificación de disponibilidad y despacho, incluyendo las actuaciones esperadas de Kit y el mecanismo de supervisión durante Doctor activo.
+
+Pendiente de resolución dentro de P04, P05 y P12. No duplicar agentes, no enviar avisos a una shell y no ampliar permisos. Conservar la sesión existente mientras sea viable.
+
 ## 2026-12-06 — Kit: cierre de actuaciones automáticas y reanudación
 
 JP confirma su disponibilidad y establece que la bitácora y todo lo relativo a documentación tendrán siempre prioridad. Instrucción pendiente de revisión por Cat, sin modificar decisiones anteriores.
