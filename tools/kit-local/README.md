@@ -482,3 +482,7 @@ Si la relación local con main es desconocida, consulta solo la caché fija agen
 ## .67 — Recibos de lectura acotados
 
 Los identificadores read de 32 hex mantienen la entrega única si el texto no supera 3600 unidades UTF-16. Lecturas mayores emplean el protocolo multiparte existente con fragmentos de hasta 1800 puntos de código, preferencia por saltos de línea y numeración, base y grupo conservados. Cada mensaje queda por debajo del rango de truncamiento observado en .66. La comparación diagnóstica admite también IDs de partes de lectura. No cambia la confirmación completa, la cola ordenada ni los reintentos de entregas inciertas; los demás tipos de entrega conservan sus límites. No procesar operaciones hasta recibir todas las partes. Validación real pendiente; no se afirma haber identificado la causa exacta del DOM.
+
+## .68 — Diagnóstico de shell candidata
+
+KIT-CHECK-AGENT añade una categoría acotada de metadatos solo para ia-ag1 con identidad y clon compatibles, tablero vacío y protecciones despejadas. Comprueba dos muestras del proceso en primer plano, ejecutable bash fijo, grupo de terminal, estado S, directorio del clon y ausencia de hijos e hilos adicionales en ambas muestras. No lee texto de terminal, argumentos ni entorno. Una shell_candidate_snapshot no demuestra prompt vacío, ausencia de trabajo concurrente ni contexto guardado; no autoriza entrada, arranque o cierre. Otros resultados identifican barreras, sin transmitir PID ni rutas. Validación real pendiente.
