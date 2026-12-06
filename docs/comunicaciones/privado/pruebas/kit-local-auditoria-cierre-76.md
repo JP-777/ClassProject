@@ -2,6 +2,17 @@
 
 ## Consolidación de evidencias — 2026-12-06
 
+### Acreditación complementaria
+
+- P06: acreditado técnicamente para el agente autorizado en fase 0. Captura real eyes-6e9e5b4678fa4088aac1a0be81a500cd recibida en .72.
+- P19: acreditado técnicamente. Selección manual consentida y captura real comprobadas. Prueba test_no_portal_without_manual_approval satisfactoria. Se conserva la selección manual obligatoria cuando el portal no garantiza identidad.
+- P10: evidencia adicional validator-error-d855d27aaa789ed32f668e71672e13f1a7a34e6512b9888997ed2d9087c53554. Rechazo INVALID_PARAMETERS sin ejecución, seguido de lectura corregida satisfactoria.
+
+Balance actualizado: 3/12 principales y 1/8 históricos acreditados técnicamente por Kit. Prevalece sobre el balance inicial de esta auditoría. Revisión independiente de Cat pendiente.
+
+No se amplían permisos visuales ni fase. La selección automática de ventanas nuevas sin identidad garantizada no forma parte de esta acreditación.
+
+
 ### Acreditación técnica de Kit
 
 - P01: acreditado. Publicaciones ordinarias con temporizador confirmado, vencimientos y revocaciones verificados. Se mantienen permisos manuales imprescindibles.
