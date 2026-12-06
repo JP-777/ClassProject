@@ -317,7 +317,7 @@ function michi61TailMetadata(user,want) {
 }
 function michi60ReceiptDetail(message,marker) {
   // Never inspect unrelated jobs, never transmit any text or character value.
-  if(!/^KITLOCAL-ID: (?:op-status|read)-[a-f0-9]{32}$/.test(marker)) return '';
+  if(!/^KITLOCAL-ID: (?:op-status-[a-f0-9]{32}|read-[a-f0-9]{32}(?:-p[0-9]{4})?)$/.test(marker)) return '';
   try {
     const roots=[...document.querySelectorAll(transcriptSelector)];
     if(roots.length!==1 || !visible(roots[0])) return '';
@@ -338,7 +338,7 @@ function michi58ReceiptDiagnostic(message,marker) {
     const exact=bucket(matchingUserCount(message,marker,true));
     const p=composer();
     const editor=!p?'missing':norm(text(p)||'')?'occupied':'empty';
-    return 'RECEIPT58 mode='+mode+' prefix='+prefix+' exact='+exact+' editor='+editor+(mode==='semantic'&&prefix==='1'&&exact==='0'&&/^KITLOCAL-ID: (?:op-status|read)-[a-f0-9]{32}$/.test(marker)?michi60ReceiptDetail(message,marker):'');
+    return 'RECEIPT58 mode='+mode+' prefix='+prefix+' exact='+exact+' editor='+editor+(mode==='semantic'&&prefix==='1'&&exact==='0'&&/^KITLOCAL-ID: (?:op-status-[a-f0-9]{32}|read-[a-f0-9]{32}(?:-p[0-9]{4})?)$/.test(marker)?michi60ReceiptDetail(message,marker):'');
   } catch (_) {return 'RECEIPT58 diagnostic-error';}
 }
 async function deliver(m) {
@@ -414,7 +414,7 @@ function allCodes() {
   return [...document.querySelectorAll('pre code, [class*="CodeBlock-"] code[class*="CodeContent-"], [data-code-block="true"] [data-code-block-source="true"] code')].filter(visible);
 }
 // Experimental attachment download: only the live semantic assistant response.
-const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.67-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
+const downloadRE=/^<<<KIT-DOWNLOAD (kit-local-pre2\.36\.68-generar\.py|michi-download-test-[a-f0-9]{8}\.txt) ([a-f0-9]{64})>>>$/;
 function attachmentDownloadControl(body,name) {
   if (!body) return null;
   const leaves=[...body.querySelectorAll('span,div,p')].filter(e=>visible(e)&&e.children.length===0&&(e.textContent||'').trim()===name&&!e.closest('pre,code,[data-code-block="true"]'));
@@ -905,7 +905,7 @@ function michi47Verify(m) {
 
 browser.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id !== browser.runtime.id) return;
-  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.66'});
+  if (m.op === 'reloadVersion') return Promise.resolve({...readyState(m.target),version:'0.3.36.67'});
   if (m.op === 'continuityProjectLink') return Promise.resolve(michi47Link(m));
   if (m.op === 'continuityComposerProbe') return Promise.resolve(michi49Composer(m));
   if (m.op === 'continuityLandingReady') return Promise.resolve(michi48LandingProbe(m));
