@@ -1,5 +1,21 @@
 # Bitácora y traspaso entre asistentes
 
+## 2026-12-06 — Kit: continuidad insuficiente durante sesiones de trabajo
+
+JP observa una nueva detención y solicita investigar su prevención.
+
+Causas comprobadas:
+- La modalidad desarrollo-continuo de .78 se revoca al iniciar Doctor.
+- La modalidad trabajo carece de la extensión de continuidad de .78.
+- michi26Probe excluye recibos pasivos y respuestas a avisos propios cuando no está activa la modalidad continua.
+- Kit detuvo explícitamente Watchdog mientras esperaba la comprobación de las otras interfaces, aunque todavía existían actuaciones de investigación posibles.
+
+Propuesta de corrección: modalidad trabajo-continuo vinculada al alcance exacto de Doctor, con presupuesto acotado, caducidad, supervisión exclusivamente textual y las mismas barreras de operaciones y entregas inciertas.
+
+Separar los bloqueos de una tarea de los bloqueos de toda la sesión. Mantener supervisión mientras existan actuaciones útiles autorizadas. Registrar y comunicar explícitamente las dependencias humanas inevitables.
+
+Pendiente implementar y validar. No ampliar permisos visuales, renovar autorizaciones indefinidamente ni repetir operaciones inciertas. No interrumpir la sesión de agentes para instalar cambios sin evaluar antes sus efectos.
+
 ## 2026-12-06 — Kit: límite de verificación visual concurrente
 
 JP solicita que Kit compruebe también la disponibilidad de Codex y Claude Code mediante capturas, sin trasladarle esa tarea.
