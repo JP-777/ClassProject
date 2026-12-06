@@ -1,4 +1,13 @@
 # Notas de contexto de Kit
+## Actualización vigente: Kit Local .78 — 2026-12-06
+
+- Esta sección prevalece sobre estados operativos anteriores.
+- .78 instalada y extensión recargada; PR #78 merge 84e826965a0581068cce76c73f6a283dab9f577f. 734 ejecuciones de pruebas satisfactorias.
+- Watchdog desarrollo-continuo activo hasta 12:11:18 Lima; sin captura. Dos de doce avisos consumidos según diagnóstico confirmado. Verificar estado antes de cualquier nueva activación.
+- Modalidad nueva: KIT-WATCHDOG-START desarrollo-continuo 30. Rescata recibos pasivos y respuestas a avisos propios; ambos casos verificados realmente. No repetir operaciones inciertas. Detener Watchdog al completar trabajo o alcanzar bloqueo real.
+- Simulación concurrente del 06-12 autorizada por JP, plan publicado en docs/comunicaciones/privado/sesiones/2026-12-06-simulacion-2.md. Excepción limitada a app-cx1, plat-cl1 e ia-ag1. K-E025 a K-E027 todavía no publicados. Requiere confirmaciones manuales; JP pidió avanzar automáticamente mientras está ocupado.
+- Evidencias complementarias P02/P03 y corrección .78 registradas en bitácora. Balance permanece 5/20; revisión Cat pendiente. No iniciar M01.
+
 ## Vigente: cierre Kit Local .77 — 2026-12-06
 - JP dirige, Kit mano izquierda, Cat mano derecha. Español.
 - Fuente única: JP-777/ClassProject main; GitHub solo lectura.

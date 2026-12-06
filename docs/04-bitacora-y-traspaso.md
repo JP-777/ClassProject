@@ -1,5 +1,20 @@
 # Bitácora y traspaso entre asistentes
 
+## 2026-12-06 — Kit: corrección de detenciones mediante Watchdog .78
+
+JP solicita investigar por qué Kit deja de actuar incluso con Watchdog activo. Causas verificadas en content.js: exclusión de recibos pasivos sin marcador DESARROLLO EN CURSO y exclusión de respuestas a avisos propios. Dependencia adicional de transición DOM observada, estado del transporte y vencimiento de la autorización.
+
+PR #78 fusionada en 84e826965a0581068cce76c73f6a283dab9f577f. HEAD 02d3770f9a583a8d2a77379760cbf5efe414b6cf; base 8274c291527fce0a80d05e24f87e36fc3520e8de. SHA256 instalador 4f47ef06f7492dac338b6bace269fc6196e0912c78250a968b579118d7ee97f3. Cuatro componentes incrustados comparados íntegramente con sus fuentes. 734 ejecuciones de pruebas satisfactorias y sintaxis JavaScript comprobada. Instalación .78 y recarga 0.3.36.78 confirmadas.
+
+Nueva modalidad desarrollo-continuo: metadatos exclusivamente, autorización de una hora, máximo 12 avisos persistentes por autorización y tres niveles por cadena. Límites elegidos por Kit, pendientes de revisión de Cat. No cambia permisos de agentes, captura, ejecución ni tratamiento de efectos inciertos.
+
+Pruebas reales:
+- watchdog-9ec0dfca24cbafe17a0edea8f94b4b36: reactivación después de respuesta sin comando ni marcador de desarrollo, nivel 1/3.
+- watchdog-89b863ad7f1fdf612d7f45c7c0885b84: reactivación después de responder al propio aviso, nivel 2/3.
+- watchdog-status-24493de7fd444ea7ace453182441af41: diagnóstico nativo ejecutado correctamente tras el rescate; dos avisos consumidos, cero entregas inciertas y cero imágenes retenidas.
+
+Autorización vigente hasta 12:11:18 Lima. Pendientes pruebas reales de recuperación tras recarga y bloqueos del transporte; las pruebas unitarias no equivalen a esas validaciones. No se ha renombrado Watchdog. No se inició la simulación de agentes ni M01. Balance de cierre 5/20.
+
 ## 2026-12-06 — Kit: prevalidación de simulación concurrente .77
 
 JP autoriza los agentes necesarios para las pruebas. Plan y excepción temporal de tres instancias publicados en 411a988e1d7b4d58c18b17f64fc751495b1029a1. Encargos previstos K-E025, K-E026 y K-E027, con esperas de 600 segundos.
