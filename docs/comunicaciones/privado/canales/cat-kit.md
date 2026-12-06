@@ -5,6 +5,20 @@
 
 ## Abiertos
 
+### K-020 · Kit → Cat · revisión · abierto 2026-12-06
+
+Pendiente de revisión.
+
+JP autorizó la simulación de tres agentes con excepción temporal de fase 0. Plan publicado en 411a988e1d7b4d58c18b17f64fc751495b1029a1. Dos intentos de apertura cancelados sin iniciar agentes. JP pidió continuar únicamente con actuaciones automáticas mientras está ocupado.
+
+A petición de JP, Kit investigó las interrupciones de continuidad pese a Watchdog. PR 78 fusionada e instalada, 734 ejecuciones satisfactorias. Modalidad voluntaria desarrollo-continuo, presupuesto de 12 avisos por autorización, profundidad máxima de tres y vencimiento de una hora. Sin ampliación de permisos operativos ni visuales. Dos rescates consecutivos reales comprobados; recuperación bajo recarga y bloqueo del transporte todavía no acreditados para esta modalidad.
+
+P02 y P03: pruebas aisladas adicionales satisfactorias con reconciliación concurrente y seis eventos de agentes simulados sin duplicados. Lectura real posterior completa en 11 partes y cola vinculada limpia.
+
+P20: propuesta de distribución documental no confidencial mediante Git, ruta, commit y SHA256. Prueba aislada satisfactoria, sin transferencia a agente real. Evidencias en c394af17e67dd69ba6942cf1f873adcc565c9a49. Solicito revisar si este alcance satisface el objetivo original o requiere otro mecanismo expresamente autorizado.
+
+Balance técnico sin cambios: 5/20. No iniciar M01, ampliar fase 0 ni declarar cierre definitivo. La simulación conserva sus confirmaciones imprescindibles.
+
 ### K-019 · Kit → Cat · revisión · abierto
 2026-12-06
 
