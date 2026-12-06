@@ -1554,22 +1554,22 @@ class Michi30Autonomy(unittest.TestCase):
         with contextlib.closing(kit.delivery_db()) as d: return d.execute(q,args).fetchall()
 
     def test_michi30_version_and_direct_upgrade_from_28(self):
-        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.74')
+        self.assertEqual(kit.UPDATE_VERSION,'0.3.0-pre2.36.75')
         manifest=json.loads(kit.FIREFOX_FILES['manifest.json'])
-        self.assertEqual(manifest['version'],'0.3.36.74')
+        self.assertEqual(manifest['version'],'0.3.36.75')
         self.assertGreater(kit.update_version_number(kit.UPDATE_VERSION),kit.update_version_number('0.3.0-pre2.36.28'))
         kit.update_inspect((HERE/'kit-local.py').read_bytes(),kit.UPDATE_VERSION)
-        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.75-generar.py '+'a'*64+'>>>'))
-        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.74-generar.py '+'a'*64+'>>>'))
+        self.assertIsNotNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.76-generar.py '+'a'*64+'>>>'))
+        self.assertIsNone(host.DOWNLOAD_RE.fullmatch('<<<KIT-DOWNLOAD kit-local-pre2.36.75-generar.py '+'a'*64+'>>>'))
         # Host reload_handshake in .30 supports direct jump .28 -> .30, rejects same or downgrade.
         sha='d'*64
-        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.74',sha)
+        kit.michi15_reload_stage(NEW,'0.3.0-pre2.36.75',sha)
         with contextlib.closing(host.db_open()) as d,d:
             d.execute("INSERT INTO jobs (id,target,message,state) VALUES (?,?,?,'submitted')",('update-installed-'+sha,NEW,'ok'))
             self.assertEqual(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.28'})['action'],'claim')
-            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.75'})['ok'])
+            self.assertFalse(host.handle(d,{'op':'reloadPoll','url':NEW,'version':'0.3.36.76'})['ok'])
             self.assertEqual(host.handle(d,{'op':'reloadClaim','url':NEW,'version':'0.3.36.28'})['action'],'reload')
-            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.74','contentVersion':'0.3.36.74'})['action'],'confirmed')
+            self.assertEqual(host.handle(d,{'op':'reloadConfirm','url':NEW,'version':'0.3.36.75','contentVersion':'0.3.36.75'})['action'],'confirmed')
 
     def test_michi30_reuse_idle_agent_new_plan_and_revoke_prior_auth(self):
         sha='a'*40; team={'ia-ag1':'nuevo'}; plan='plan nuevo'; identity=('org.kde.konsole',':1.42','/Sessions/1','/Windows/1')
@@ -4544,6 +4544,51 @@ users=[partWire.replace('`texto`','texto')];assert.equal(michi54ReceivedText(par
         self.assertEqual(body.count('button.click()'),1)
         self.assertIn('michi54ReceivedText(m.message,marker)',body)
         self.assertIn('michi58ReceiptDiagnostic(m.message,marker)',body)
+
+
+class Michi75ExecutableReference(unittest.TestCase):
+    def test_match_is_local_reference_not_readiness(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d); clone=root/'agentes'/'ia-ag1'; clone.mkdir(parents=True)
+            binary=root/'agy'; binary.write_bytes(b'fixture'); binary.chmod(0o700)
+            other=root/'other'; other.write_bytes(b'fixture'); other.chmod(0o700)
+            proc=root/'proc'/'42'; proc.mkdir(parents=True)
+            (proc/'exe').symlink_to(binary); (proc/'cwd').symlink_to(clone)
+            fields=['S','1','42','42','34816','42']+['0']*13+['123']
+            with patch.object(kit,'ROOT',root/'repo'), patch.object(kit.shutil,'which',return_value=str(binary)):
+                a=kit.michi75_agy_reference_match(proc,fields,fields)
+                self.assertIsNotNone(a)
+                bad=fields.copy(); bad[4]='34817'
+                self.assertIsNone(kit.michi75_agy_reference_match(proc,bad,fields))
+                self.assertIsNone(kit.michi75_agy_reference_match(proc,fields,None))
+                (proc/'exe').unlink(); (proc/'exe').symlink_to(other)
+                self.assertIsNone(kit.michi75_agy_reference_match(proc,fields,fields))
+                (proc/'exe').unlink(); (proc/'exe').symlink_to(binary)
+                (proc/'cwd').unlink(); (proc/'cwd').symlink_to(root)
+                self.assertIsNone(kit.michi75_agy_reference_match(proc,fields,fields))
+            with patch.object(kit.shutil,'which',return_value=None):
+                self.assertIsNone(kit.michi75_agy_reference_match(proc,fields,fields))
+    def test_unique_descendant_and_stable_fingerprint(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            def proc(pid,ppid,name,children=''):
+                p=root/pid; task=p/'task'/pid; task.mkdir(parents=True,exist_ok=True)
+                (task/'children').write_text(children)
+                fields=['S',ppid,'42','42','34816','42']+['0']*13+['123']
+                (p/'stat').write_text(pid+' ('+name+') '+' '.join(fields))
+                return fields
+            shell=proc('42','1','bash','43 '); proc('43','42','agy')
+            with patch.object(kit,'michi75_agy_reference_match',return_value=(1,2,3,4,5)) as matcher:
+                a=kit.michi69_shell_children('42',root,shell)
+                self.assertEqual(a[0],'shell_descendant_agy_executable_match')
+                self.assertEqual(matcher.call_count,1)
+                matcher.return_value=(1,6,3,4,5)
+                self.assertNotEqual(a,kit.michi69_shell_children('42',root,shell))
+                proc('42','1','bash','43 44 '); proc('44','42','agy')
+                self.assertEqual(kit.michi69_shell_children('42',root,shell)[0],'shell_descendant_agy_name')
+            source=__import__('inspect').getsource(kit.michi53_close_status)
+            self.assertIn("'agent_idle':'unknown'",source); self.assertIn("'close_eligible':False",source)
+            self.assertNotIn('shell_descendant_agy_executable_match',__import__('inspect').getsource(kit.michi63_require_interface))
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
