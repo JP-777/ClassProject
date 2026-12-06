@@ -1,5 +1,21 @@
 # Bitácora y traspaso entre asistentes
 
+## 2026-12-06 — Kit: reutilización autónoma de Michi Eyes comprobada
+
+Causa identificada mediante revisión de kit-local.py: Kit estaba utilizando eyes_capture, que crea y cierra una sesión individual del portal. eyes_autonomous conserva la sesión autorizada, el nodo PipeWire y la identidad de Konsole.
+
+JP seleccionó inicialmente ia-ag1. Dos capturas reales satisfactorias:
+- eyes-ab82810cef6e47be91827aad580659a9: selección inicial revisada.
+- eyes-bec8944152774839b8515f63364c8ba6: misma sesión y nodo PipeWire reutilizados, sin nuevo selector.
+
+Antigravity identificado visualmente, inicialización completa y esperando instrucciones. Las otras dos pestañas existen, pero su disponibilidad individual no se ha comprobado.
+
+Corrección operativa: preferir Michi Eyes autónomo durante sesiones de trabajo autorizadas. No requiere nueva versión para reutilizar la misma ventana dentro de la sesión vigente.
+
+Portal KDE v6 con protocolo de restauración disponible, pero sin garantía comprobada de identidad entre sesiones diferentes. No eliminar esa protección ni ampliar persistencia sin revisión.
+
+P19 recibe evidencia complementaria. No modifica el balance 5/20. Continúan pendientes la automatización entre sesiones, el diagnóstico de la detención inicial y la validación concurrente de agentes.
+
 ## 2026-12-06 — Kit: selección recurrente de ventanas y vencimientos
 
 JP reitera su solicitud de automatizar la selección de ventanas de Michi Eyes. La captura aportada muestra el selector KDE con la opción de recordar el consentimiento marcada.
