@@ -21,7 +21,7 @@ function michi27Sync(status) {
     }
   }
   if (status?.ok && status.target && status.watchdogLease && status.watchdogSource==='kit' && status.watchdogCaptureAllowed===false) {
-    michi26Session={lease:status.watchdogLease,url:status.target,tab:null,startTime:Date.now(),source:'kit',captureAllowed:false,mode:status.watchdogMode||'development'};
+    michi26Session={lease:status.watchdogLease,url:status.target,tab:null,startTime:Date.now(),source:'kit',captureAllowed:false,mode:status.watchdogMode||'development',continuation:status.watchdogContinuation===true};
     return false;
   }
   return false;
@@ -84,17 +84,18 @@ browser.menus.onClicked.addListener(async(info,tab)=>{
 // .70: a Kit-issued development lease may observe metadata without focus.
 // This branch cannot capture, activate, insert or send anything to the chat.
 async function michi70MetadataWatchdog(status,tab,session) {
-  const valid=s=>s?.ok && s.target===session.url && s.watchdogLease===session.lease && s.watchdogSource==='kit' && s.watchdogCaptureAllowed===false && s.watchdogMode==='development' && !s.guiBusy && michi26Session===session;
+  const valid=s=>s?.ok && s.target===session.url && s.watchdogLease===session.lease && s.watchdogSource==='kit' && s.watchdogCaptureAllowed===false && s.watchdogMode==='development' && !!s.watchdogContinuation===!!session.continuation && !s.guiBusy && michi26Session===session;
   const unique=async()=>{const ts=(await browser.tabs.query({url:'https://chatgpt.com/*'})).filter(t=>canonical(t.url)===session.url);return ts.length===1&&ts[0].id===tab.id&&canonical((await browser.tabs.get(tab.id)).url)===session.url;};
   if(!valid(status)||!await unique()) return false;
-  const probe=await browser.tabs.sendMessage(tab.id,{op:'watchdogProbe',target:session.url,metadataOnly:true});
+  const request={op:'watchdogProbe',target:session.url,metadataOnly:true,continuation:session.continuation===true,lease:session.lease,startedAt:session.startTime};
+  const probe=await browser.tabs.sendMessage(tab.id,request);
   if(!probe||!Number.isFinite(probe.observedAt)||probe.observedAt<session.startTime) return false;
-  const base={url:session.url,lease:session.lease,turn:probe.turn,reason:probe.reason};
+  const base={url:session.url,lease:session.lease,turn:probe.turn,reason:probe.reason,...(probe.parent?{parent:probe.parent}:{})};
   const r=await native({op:'watchdogObserve',...base});
   if(r?.action!=='emit') return false;
   if(!await unique()) return false;
-  const again=await browser.tabs.sendMessage(tab.id,{op:'watchdogProbe',target:session.url,metadataOnly:true});
-  if(!again||again.turn!==probe.turn||again.reason!==probe.reason||again.observedAt!==probe.observedAt||!valid(await native({op:'peek'}))||!await unique()) return false;
+  const again=await browser.tabs.sendMessage(tab.id,request);
+  if(!again||again.turn!==probe.turn||again.reason!==probe.reason||again.parent!==probe.parent||again.observedAt!==probe.observedAt||!valid(await native({op:'peek'}))||!await unique()) return false;
   const done=await native({op:'watchdogEmit',...base,image:null});
   if(done?.ok&&done.emitted){await badge('WD','Michi Watchdog: aviso de metadatos registrado');return true;}
   return false;
@@ -353,7 +354,7 @@ async function tick() {
       try {
         const scan=await browser.tabs.sendMessage(tab.id,{op:'autoScan',target:status.target,allowCopy:true,nativeQueue:true});
         const raw=scan?.outgoing?.payload;
-        if (typeof raw==='string' && (raw==='<<<KIT-DELIVERY-STATUS>>>' || raw==='<<<KIT-DIAG-WATCHDOG>>>' || raw==='<<<KIT-WATCHDOG-STOP>>>' || /^<<<KIT-WATCHDOG-START (desarrollo|trabajo) (30|60)>>>$/.test(raw) || /^<<<KIT-DELIVERY-RESOLVE queue-report-[a-f0-9]{32} [A-Za-z0-9_-]{1,180} (submitted|cancelled|retry)>>>$/.test(raw))) {
+        if (typeof raw==='string' && (raw==='<<<KIT-DELIVERY-STATUS>>>' || raw==='<<<KIT-DIAG-WATCHDOG>>>' || raw==='<<<KIT-WATCHDOG-STOP>>>' || /^<<<KIT-WATCHDOG-START (desarrollo|desarrollo-continuo|trabajo) (30|60)>>>$/.test(raw) || /^<<<KIT-DELIVERY-RESOLVE queue-report-[a-f0-9]{32} [A-Za-z0-9_-]{1,180} (submitted|cancelled|retry)>>>$/.test(raw))) {
           const result=await native({op:'submitBlock',url:status.target,...scan.outgoing});
           if (result.ok) await browser.tabs.sendMessage(tab.id,{op:'autoAck',target:status.target,id:scan.outgoing.id});
           return;
