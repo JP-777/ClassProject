@@ -66,6 +66,14 @@ P13 a P16 requieren condiciones reales que no deben provocarse de manera destruc
 
 Este registro no declara terminados los pendientes ni sustituye sus criterios originales. Conserva las actuaciones bloqueadas para revisión con JP y Cat.
 
+### Validaciones complementarias .78
+
+- Watchdog: modalidad de continuidad acotada instalada y validada mediante dos rescates reales consecutivos y diagnóstico posterior. Evidencias en bitácora, publicación 0d325e98ae360908c87a00108e3e01ca64a7b4e2.
+- P03: lectura read-2a2aa249212548d2831e4dd53b9a047f completa en 11 partes, sin duplicados observados.
+- P20: Exec Lab 70a3e2b1c8d945e6a4f0193b7c2d850e, retorno 0. Distribución mediante Git temporal con ruta, commit y SHA256 verificados. Rechazo de contenido alterado, hash incorrecto y traversal. El avance posterior del repositorio no invalida el documento fijado al commit original.
+- Alternativa propuesta para P20: documentos no confidenciales vinculados a encargos autorizados, utilizando el repositorio existente. Sin nuevas facultades de descarga, ejecución o acceso a archivos locales. Pendiente revisión de alcance por JP y Cat, y recepción efectiva por un agente.
+- Balance permanece 5/20. No modificar las casillas de aceptación definitiva.
+
 ## Bloque 1. Estabilidad
 
 - [ ] P01. Ventanas ordinarias con temporizador; permisos imprescindibles con vencimiento seguro.
