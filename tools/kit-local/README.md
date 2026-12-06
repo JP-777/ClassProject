@@ -470,3 +470,7 @@ Bloquea una shell detectada y la identidad no verificable antes de seleccionar o
 ## .64 — Diagnóstico de recibos de lectura
 
 Amplía exclusivamente la comparación local de longitudes, prefijo/sufijo común, categorías de caracteres y control final de expansión a identificadores read- de 32 hexadecimales, además de op-status. Solo ante un recibo semántico único con prefijo presente y coincidencia completa ausente. No transmite texto, cambia la confirmación, reenvía ni concede permisos. Conserva el esquema de metadatos limitado y su lista de admisión. Pendiente reproducir el fallo real para localizar la discrepancia.
+
+## .65 — Diagnóstico de clon de ia-ag1
+
+KIT-CHECK-AGENT añade categorías de estado del clon fijo y relación de HEAD con el main ya verificado, únicamente en fase 0 con tablero vacío y vínculo vigente. Usa Git local de solo lectura, sin fetch, bloqueo opcional, fsmonitor ni salida cruda. Repite identidad de HEAD y rama; la limpieza es solo una instantánea. No certifica trabajo guardado, ramas ajenas, contexto, ausencia de procesos ni disponibilidad. No autoriza arranque, cierre, escritura en terminal ni despacho; esos criterios permanecen intactos. Validación KDE real pendiente.
