@@ -2,6 +2,22 @@
 
 ## Consolidación de evidencias — 2026-12-06
 
+### Acreditación de P09 y compactación
+
+P09: acreditación técnica limitada al diagnóstico y recuperación segura de bloques no procesados, con comprobación previa de ausencia de ejecución y reemisión controlada. Evidencias reales acumuladas en .62, .63, .67 y .71, documentadas en el plan original. No se acredita la resolución causal de todos los fallos intermitentes.
+
+Notas compactadas y publicación confirmada en 4fd957ae56f521d5598a538b8b03f90c6fdb2ea4. Se conserva el historial íntegro en Git.
+
+Comprobaciones recientes:
+
+- queue-report-bde3b2911c9c43e7926928999403249e: ninguna entrega propia abierta.
+- check-agent-c069b6a7350e45fba6797d100dd3ea4f: persiste discrepancia del ejecutable AGY; cierre y despacho no autorizados.
+- michi-query-708b1937f9794e028081aac1e8ef9e5a: servicio y componentes íntegros, audio operativo.
+- Watchdog: vencimiento seguro comprobado y renovación autorizada sin captura visual.
+
+Balance técnico vigente: 4/12 principales y 1/8 históricos. Quedan 15 objetivos por acreditar y la revisión independiente de Cat.
+
+
 ### Acreditación complementaria
 
 - P06: acreditado técnicamente para el agente autorizado en fase 0. Captura real eyes-6e9e5b4678fa4088aac1a0be81a500cd recibida en .72.

@@ -10,6 +10,18 @@ Revisión independiente: Cat, pendiente
 
 Resolver los 20 pendientes identificados antes de retomar M01. Maximizar la automatización sin eliminar las comprobaciones de seguridad ni ampliar la fase del proyecto.
 
+## Balance técnico — 2026-12-06
+
+- Principales acreditados por Kit: P01, P06, P09 y P10 (4/12).
+- Históricos acreditados por Kit: P19 (1/8).
+- Total: 5/20 acreditados técnicamente, 15 pendientes.
+- Notas de continuidad compactadas de 460 a 32 líneas, publicación 4fd957ae56f521d5598a538b8b03f90c6fdb2ea4.
+- Revisión independiente de Cat solicitada en K-018.
+
+Las acreditaciones técnicas no sustituyen la aceptación definitiva. Se mantienen los criterios originales y las condiciones de cierre.
+
+Evidencias detalladas: kit-local-auditoria-cierre-76.md.
+
 ## Bloque 1. Estabilidad
 
 - [ ] P01. Ventanas ordinarias con temporizador; permisos imprescindibles con vencimiento seguro.
