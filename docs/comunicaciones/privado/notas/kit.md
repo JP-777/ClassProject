@@ -1,5 +1,17 @@
 # Notas de contexto de Kit
 
+## Estado vigente — Kit Local .69
+
+- Prevalece sobre estados anteriores.
+- PR 69 fusionada, instalada y recargada.
+- Build: 698 ejecuciones satisfactorias.
+- P04 y P05: shell_descendant_agy_name confirmado en KDE real.
+- No abrir otra instancia ni interrumpir procesos.
+- Falta verificar identidad y disponibilidad del agente existente.
+- Watchdog activo hasta las 22:21:12; renovación delegada a Kit.
+- No iniciar M01 ni ampliar fase.
+
+
 ## Estado vigente — Kit Local .68
 
 - Prevalece sobre estados anteriores.
